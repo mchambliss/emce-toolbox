@@ -90,7 +90,7 @@ Finished: <full commit>
 The outline gives the size.
 
 - **Small:** build the tasks yourself, in order, running each one's tests. Commit
-  each one.
+  each behavior by itself.
 - **Medium, or a wave of that size:** give each group, in order, to its own
   `emce-toolbox:builder` agent. Pass `model: sonnet` and `effort: medium` for a
   group with no marked risk and nothing the spec leaves to the builder. Otherwise
@@ -107,9 +107,8 @@ The outline gives the size.
   `emce-toolbox:reviewer` agent. Its prompt holds the task, the risk, the commits,
   and the grades: `must-fix` blocks a merge, the rest is `should-fix`, and an
   unlikely case with little cost isn't a finding. Have whoever built it fix each
-  `must-fix`, and each `should-fix` that someone using the software would meet or
-  that is copied logic, a broken architecture rule or a weak check, by resuming
-  that builder. Then resume the reviewer to check the fix.
+  `must-fix`, and each `should-fix` that someone using the software would meet, by
+  resuming that builder. Then resume the reviewer to check the fix.
 - **Run the real thing early,** as soon as there is something to run.
 
 ## Don't wait for the owner

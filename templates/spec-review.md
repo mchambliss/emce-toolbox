@@ -55,12 +55,15 @@ from memory.
 - No task needs something that a later one builds.
 - A piece that two or more tasks need has one home in the shape, not a copy in
   each task.
-- Each rule or decision sits in the layer the project's architecture gives it.
+- Each rule the code applies sits in the layer the project's
+  architecture gives it.
 - Behavior that depends on time, input or outside services has a way for tests to
   control it.
+- The outline gives no function's body, and no steps to write one.
 - Each requirement has the cheapest check that proves it. Work left for a person
   says so.
-- Each task that risks data loss, a security hole or a concurrency bug is marked.
+- Each task that risks data loss, a security hole or a concurrency bug is marked,
+  and no other.
 - The inputs most likely to break it are listed, each with its test.
 - When the project has no quick way to run one test, or no CI running the same
   commands, the first group sets that up, or the spec says why not.

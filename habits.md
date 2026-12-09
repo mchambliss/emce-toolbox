@@ -14,8 +14,8 @@ code, break the code once to see the test fail.
 - has an expected value worked out by hand, never by the code under test;
 - uses the real thing, and fakes only what is slow or outside the project;
 - never checks the fake itself;
-- controls time through an injected clock, never by sleeping;
-- shares its helpers: one a second test file needs moves to the shared test code;
+- controls time with an injected clock, or waits for a condition, never
+  a fixed sleep;
 - is the cheapest one that proves the requirement.
 
 **Check before you claim.** Say something works only after you ran the

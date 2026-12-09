@@ -45,8 +45,8 @@ a weak check. Report it, marked `spec-mandated`. The owner decides.
 2. **The spec.** Requirements that aren't built, stubs, quietly narrowed scope,
    and behavior nobody asked for.
 3. **Integration.** Interfaces that disagree between tasks, duplicated machinery,
-   unclear ownership of state or lifecycle, and a rule or decision in a layer the
-   project's architecture gives to another.
+   unclear ownership of state or lifecycle, such as several flags guarding one
+   transition, and a rule in a layer the project's architecture gives to another.
 4. **Maintainability** you would block a merge over: swallowed errors, copied
    logic, a unit doing two jobs, a file made much larger when the new code has a
    home of its own.

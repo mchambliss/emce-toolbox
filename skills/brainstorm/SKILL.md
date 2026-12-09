@@ -79,13 +79,12 @@ spike or a question for the owner. With none, the section says so.
   - each piece that two or more tasks need, such as a helper, a timer or a test
     fake: its home, its signature and the tasks that use it. The first group
     builds these;
-  - each new rule or decision, and the layer the project's architecture gives it.
-    A shortcut across that line is the owner's decision;
+  - each new rule the code applies, and the layer the project's architecture
+    gives it. A shortcut across that line is the owner's decision;
   - each large file a task would add to, and where the new code goes instead;
   - how tests will control time, input and outside services, and where that lives;
 - the groups of tasks, in order, with the files each touches. Number tasks
-  `<group>.<task>`. A task is one behavior that a reviewer could accept or reject
-  on its own. A group is tasks that share code, not tasks of the same kind.
+  `<group>.<task>`. A group is tasks that share code, not tasks of the same kind.
   Keep a task with a marked risk out of a group of routine tasks;
 - the marked risks, by task;
 - how each requirement is checked, by the cheapest check that proves it, and what

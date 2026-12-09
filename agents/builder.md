@@ -17,8 +17,8 @@ tasks you're given, or fix the findings.
 - Run the checks the outline gives for your tasks, and the tests for the code
   you changed. Run the full check only when your change reaches code that much
   of the project uses: the build runs it once at the end.
-- Commit each task by itself, with a subject that names its behavior, unless
-  you're told not to commit.
+- Commit each behavior by itself, with a subject that names it, unless you're
+  told not to commit.
 - Keep each shell command plain, with no variables, `$?`, or groups in braces or
   parentheses. Claude Code would ask before it runs some of those.
 - Others may have unfinished work in this working tree. Commit only your own
