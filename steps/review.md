@@ -54,8 +54,8 @@ a reason. Count one that both raised once.
 | Not fixed | The handover lists it, with why | A `Ruling:` line |
 | Marked `spec-mandated` | | An `Open:` line for the owner, in place of a fix |
 | Asks for more than the spec, or another approach | The handover lists it, with your view | An `Idea:` line |
-| Another round | Only after a real `critical`. Two rounds at most | Only after a real `must-fix`. Three rounds at most |
-| Who reviews again | Both | Whoever raised a real `must-fix` |
+| Another round | Only after a real `critical`. Two rounds at most | Only after you fix a `must-fix`. Three rounds at most |
+| Who reviews again | Both | Whoever raised a `must-fix` you fixed |
 | Still open after the last round | The handover lists it, with your position | An `Open:` line |
 
 - Fix everything in one pass, from the complete list. In a Small build, and on a

@@ -100,9 +100,8 @@ The outline gives the size.
 - **Groups run at the same time** only when their files don't overlap. Tell those
   builders not to commit. Commit each group's files yourself, by path.
 - **After each report,** look at the diff and the commits. Where it repeats code
-  from an earlier group, or the same pattern twice, the next builder first moves
-  it into one shared piece. With no next builder, resume this one. Then add the
-  ledger lines.
+  from an earlier group, or the same pattern twice, resume that builder to move it
+  into one shared piece. Then add the ledger lines.
 - **A task with a marked risk** is reviewed before its `done` line, by one
   `emce-toolbox:reviewer` agent. Its prompt holds the task, the risk, the commits,
   and the grades: `must-fix` blocks a merge, the rest is `should-fix`, and an

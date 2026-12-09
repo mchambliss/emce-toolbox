@@ -61,7 +61,8 @@ a weak check. Report it, marked `spec-mandated`. The owner decides.
    - asserts a value someone chose, such as a color, a size or a delay, rather
      than a behavior;
    - inspects structure: a framework's type names, reflection or private wiring;
-   - waits on the wall clock where it could control time;
+   - uses a fixed sleep, or waits on the wall clock where it could control
+     time;
    - needs a test-only hook in production code;
    - copies a helper that the shared test code should hold.
 
