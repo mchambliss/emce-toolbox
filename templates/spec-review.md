@@ -57,9 +57,11 @@ from memory.
   each task.
 - Each rule the code applies sits in the layer the project's
   architecture gives it.
+- A task that would add to a large file says where the new code goes instead.
 - Behavior that depends on time, input or outside services has a way for tests to
   control it.
-- The outline gives no function's body, and no steps to write one.
+- The outline is about a page. It gives no function's body, and no steps to
+  write one.
 - Each requirement has the cheapest check that proves it. Work left for a person
   says so.
 - Each task that risks data loss, a security hole or a concurrency bug is marked,
