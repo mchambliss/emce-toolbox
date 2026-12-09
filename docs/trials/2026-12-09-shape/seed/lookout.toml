@@ -1,0 +1,62 @@
+timezone = "America/Denver"
+state_file = "state/lookout.json"
+
+[web]
+host = "0.0.0.0"
+port = 8321
+
+[notify.email]
+host = "smtp.example.net"
+port = 587
+username = "lookout@example.net"
+password_env = "LOOKOUT_SMTP_PASSWORD"
+from = "lookout@example.net"
+to = ["me@example.net"]
+
+[notify.webhook]
+url = "https://hooks.example.net/lookout"
+
+[[service]]
+name = "router"
+probe = "tcp"
+target = "192.168.1.1:443"
+interval = "30s"
+tags = ["critical"]
+
+[[service]]
+name = "pihole"
+probe = "tcp"
+target = "192.168.1.2:53"
+interval = "30s"
+tags = ["critical"]
+depends_on = "router"
+
+[[service]]
+name = "nas"
+probe = "http"
+target = "http://192.168.1.20:5000/"
+interval = "1m"
+tags = ["critical", "storage"]
+depends_on = "router"
+
+[[service]]
+name = "plex"
+probe = "http"
+target = "http://192.168.1.20:32400/identity"
+interval = "2m"
+failures_before_down = 3
+depends_on = "nas"
+
+[[service]]
+name = "home-assistant"
+probe = "http"
+target = "http://192.168.1.30:8123/"
+interval = "1m"
+depends_on = "router"
+
+[[service]]
+name = "backups"
+probe = "http"
+target = "http://192.168.1.20:8200/"
+interval = "5m"
+depends_on = "nas"
