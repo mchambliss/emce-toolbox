@@ -50,8 +50,9 @@ a reason. Count one that both raised once.
 | | Spec or outline | Branch |
 |---|---|---|
 | Grades | `critical`: it would have built the wrong thing. Otherwise `minor` | `must-fix`: it blocks a merge. Otherwise `should-fix` |
-| Fix | Every `critical`, and each `minor` worth taking | Every `must-fix`, and each `should-fix` that someone using the software would meet |
+| Fix | Every `critical`, and each `minor` worth taking | Every `must-fix`, and each `should-fix` that someone using the software would meet, or that is copied logic, a broken architecture rule or a weak check |
 | Not fixed | The handover lists it, with why | A `Ruling:` line |
+| Marked `spec-mandated` | | An `Open:` line for the owner, in place of a fix |
 | Asks for more than the spec, or another approach | The handover lists it, with your view | An `Idea:` line |
 | Another round | Only after a real `critical`. Two rounds at most | Only after a real `must-fix`. Three rounds at most |
 | Who reviews again | Both | Whoever raised a real `must-fix` |

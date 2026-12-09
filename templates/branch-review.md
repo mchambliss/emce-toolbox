@@ -30,6 +30,9 @@ Read the ledger, the record of the build:
   a ruling already names. If a ruling looks wrong, report that: quote it and say
   what it costs.
 
+Neither the spec nor a ruling excuses a broken architecture rule, copied logic or
+a weak check. Report it, marked `spec-mandated`. The owner decides.
+
 ## Grades
 
 - `must-fix` blocks a merge.
@@ -42,9 +45,11 @@ Read the ledger, the record of the build:
 2. **The spec.** Requirements that aren't built, stubs, quietly narrowed scope,
    and behavior nobody asked for.
 3. **Integration.** Interfaces that disagree between tasks, duplicated machinery,
-   and unclear ownership of state or lifecycle.
+   unclear ownership of state or lifecycle, and a rule or decision in a layer the
+   project's architecture gives to another.
 4. **Maintainability** you would block a merge over: swallowed errors, copied
-   logic, a unit doing two jobs.
+   logic, a unit doing two jobs, a file made much larger when the new code has a
+   home of its own.
 5. **Missing checks.**
    - `must-fix`: a requirement or a real risk that nothing checks, when the spec
      doesn't give it to an agent run or a person. Name the behavior, what
@@ -52,9 +57,19 @@ Read the ledger, the record of the build:
    - `should-fix` at most: the spec left it to an agent run or a person, and you
      see a reasonable test.
    - Not a finding: a generic request for more coverage.
+6. **Weak checks.** A test that:
+   - asserts a value someone chose, such as a color, a size or a delay, rather
+     than a behavior;
+   - inspects structure: a framework's type names, reflection or private wiring;
+   - waits on the wall clock where it could control time;
+   - needs a test-only hook in production code;
+   - copies a helper that the shared test code should hold.
+
+   It is `must-fix` when it is a requirement's only check.
 
 Report only what you can point at. These aren't findings: an unlikely case with
-little cost, a style preference, and anything the spec rules out.
+little cost, a style preference, and anything the spec rules out that isn't
+`spec-mandated`.
 
 ## Your report
 

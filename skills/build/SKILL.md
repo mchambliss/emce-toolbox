@@ -99,14 +99,17 @@ The outline gives the size.
   what earlier builders said it must know. It repeats nothing the spec says.
 - **Groups run at the same time** only when their files don't overlap. Tell those
   builders not to commit. Commit each group's files yourself, by path.
-- **After each report,** look at the diff and the commits. Then add the ledger
-  lines.
+- **After each report,** look at the diff and the commits. Where it repeats code
+  from an earlier group, or the same pattern twice, the next builder first moves
+  it into one shared piece. With no next builder, resume this one. Then add the
+  ledger lines.
 - **A task with a marked risk** is reviewed before its `done` line, by one
   `emce-toolbox:reviewer` agent. Its prompt holds the task, the risk, the commits,
   and the grades: `must-fix` blocks a merge, the rest is `should-fix`, and an
   unlikely case with little cost isn't a finding. Have whoever built it fix each
-  `must-fix`, and each `should-fix` that someone using the software would meet, by
-  resuming that builder. Then resume the reviewer to check the fix.
+  `must-fix`, and each `should-fix` that someone using the software would meet or
+  that is copied logic, a broken architecture rule or a weak check, by resuming
+  that builder. Then resume the reviewer to check the fix.
 - **Run the real thing early,** as soon as there is something to run.
 
 ## Don't wait for the owner

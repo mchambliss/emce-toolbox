@@ -53,6 +53,11 @@ from memory.
 
 - Every requirement reaches a task, and every task traces to a requirement.
 - No task needs something that a later one builds.
+- A piece that two or more tasks need has one home in the shape, not a copy in
+  each task.
+- Each rule or decision sits in the layer the project's architecture gives it.
+- Behavior that depends on time, input or outside services has a way for tests to
+  control it.
 - Each requirement has the cheapest check that proves it. Work left for a person
   says so.
 - Each task that risks data loss, a security hole or a concurrency bug is marked.
