@@ -83,6 +83,10 @@ a reason. Count one that both raised once.
    `Read <folder>/review-<round>.md and follow it.` If that agent is gone, start a
    fresh one on the whole range, with a new prompt from `review-prep`.
 
+4. Wait for whichever reviewers ran. Until then, change nothing in the working
+   tree. In a build, add the new `Review <round>:` line to the ledger once they
+   finish.
+
 ## When a reviewer fails
 
 A `fail` line from `review-check` or `agy-review` means Gemini failed. So does a

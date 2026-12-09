@@ -159,8 +159,8 @@ Stop only for:
 ## Finish
 
 1. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md` and have the branch reviewed.
-2. Once the review's last fixes are committed, run the full check once, as at
-   Start. If anything that passed at Start fails, fix it and run the full check
+2. When the review is over, with no round running or to come and its last fixes
+   committed, run the full check once, as at Start. If anything that passed at Start fails, fix it and run the full check
    again. Have a fix that touches a marked risk reviewed, as in Build.
 3. If another wave follows, write its outline into the spec on this branch, in the
    form the `emce-toolbox:brainstorm` skill gives. Commit it and have it reviewed.
