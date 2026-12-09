@@ -62,8 +62,8 @@ a reason. Count one that both raised once.
   `model: sonnet` and `effort: medium` when no fix touches a marked risk.
 - Then run the tests for the fixes, and commit. Outside a build, run the
   project's full check.
-- Check each risk a branch review names. One that proves real is a finding. The
-  rest go in the closing report.
+- Check each risk a branch review names. One that proves real is a finding. Drop
+  one that the build's own checks settle. The rest go in the closing report.
 
 ## A later round
 
