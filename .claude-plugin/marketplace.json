@@ -1,0 +1,13 @@
+{
+  "name": "emce-toolbox",
+  "description": "One plugin for design, build and review",
+  "owner": {
+    "name": "Michael Chambliss"
+  },
+  "plugins": [
+    {
+      "name": "emce-toolbox",
+      "source": "./"
+    }
+  ]
+}

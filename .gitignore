@@ -1,0 +1,5 @@
+.DS_Store
+.claude/
+.toolbox/
+*.log
+CLAUDE.local.md

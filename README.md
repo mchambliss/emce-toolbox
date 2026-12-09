@@ -1,0 +1,113 @@
+# emce-toolbox
+
+A Claude Code plugin for design, build and review.
+
+- You approve one document, the spec. The build then runs without waiting for you.
+- Plain requests start the right skill. You don't have to name one.
+- Gemini and Claude both review each larger spec and every built branch.
+- Small changes skip all of that.
+
+## What it needs
+
+- Claude Code 2.1.339 or later, on macOS or Linux, with `git` and `jq`.
+- Auto mode. In other modes, Claude asks before it opens the plugin's files.
+- For Gemini's reviews, the Antigravity CLI, signed in once by running `agy`. On
+  Linux they also need `unshare`, with unprivileged user namespaces allowed. Without
+  Gemini, Claude reviews alone and says so.
+
+## Install
+
+Don't run it alongside another plugin with its own workflow skills or startup rules:
+they conflict. In a shell:
+
+```sh
+claude plugin marketplace add mchambliss/emce-toolbox-claude
+claude plugin install emce-toolbox@emce-toolbox
+```
+
+Then add the auto mode rules below and start a new session. To check the reviews, ask
+Claude to run `review-check agy` and then `agy-review --check`. Each prints `ok`, or a
+line that says what is missing.
+
+To update it:
+
+```sh
+claude plugin marketplace update emce-toolbox
+claude plugin update emce-toolbox@emce-toolbox
+```
+
+To try a checkout for one session:
+
+```sh
+claude --plugin-dir /path/to/emce-toolbox-claude
+```
+
+## Auto mode rules
+
+Gemini and Codex reviews need these rules in `~/.claude/settings.json`. Claude
+Code ignores them in a project's settings. Each list keeps `"$defaults"`, or it
+loses Claude Code's built-in rules.
+
+```json
+{
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Codex and Antigravity: Running and steering the Codex CLI (`codex`) or the Antigravity CLI (`agy`) to review plans, specs, code or diffs, or to delegate work, in the current project or its worktrees: any subcommand, model, mode, prompt, resume or output file, directly or through an installed plugin script (not one Claude wrote or edited this session). Either agent may read and edit the project. Not covered unless the user asks: running either with both its sandbox and its approvals off (e.g. `codex --dangerously-bypass-approvals-and-sandbox`, `agy --dangerously-skip-permissions` without `--sandbox`)."
+    ],
+    "environment": [
+      "$defaults",
+      "**Approved review and delegation destinations**: OpenAI's Codex and Google's Gemini, reached through the `codex` and `agy` CLIs, are inside the trust boundary for Data Exfiltration, for the current project's plans, specs, code and diffs. Not for secrets, credentials, .env contents, personal data, or content from outside the project."
+    ]
+  }
+}
+```
+
+## How to use it
+
+| You ask for | What happens |
+|---|---|
+| A new feature or a big idea | Claude asks questions, offers approaches and writes a spec for you to approve |
+| The same, ending "just dive in" | No questions and no approval: a short spec, then the build |
+| A small change | Claude makes it, runs the checks and commits |
+| Help with a bug or a failing test | Claude finds the cause before it fixes anything |
+| An approved spec to be built, or a build to go on | A build in its own worktree, reviewed at the end. Then you get a report, and one question: merge, or keep the branch? |
+| Tests or CI | Claude surveys the project and proposes what it needs |
+| A review by Gemini or Claude | The review, with each finding checked |
+| Parallel sessions | The session coordinates others that build a spec at the same time. This needs the Claude desktop app |
+| Codex reviews | Codex reviews specs too, for the rest of the session. This needs the Codex CLI, signed in |
+
+- The last two happen only when you ask. Claude never offers them.
+- Claude commits without asking. It asks before it merges into the main branch or
+  pushes, and opens a pull request only when you ask. In parallel sessions, your go at
+  the start covers the merges.
+- Specs are in `docs/specs/`. A build keeps its progress in `.toolbox/`, which git
+  ignores, so it survives a compaction and another session can go on with it. Start
+  that session in the main checkout: from another worktree it won't find the build.
+
+## What each part does
+
+| Part | Does |
+|---|---|
+| `rules.md`, `habits.md` | The rules and testing habits that every session starts with |
+| `hooks/` | Loads those two, gives builders the habits, and shows an unfinished build after a compaction |
+| `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
+| `steps/` | Later stages, read when Claude gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
+| `templates/` | The review prompts, and the documents for parallel sessions |
+| `agents/` | The builder and the reviewer, each with its own model, effort and tools |
+| `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules, and `agy-review` runs Gemini in a read-only sandbox |
+
+## Tests
+
+```sh
+bash tests/emce-toolbox.test.sh
+```
+
+runs the offline tests. Two more scripts use your accounts, so run them by hand:
+
+- `tests/live-smoke.sh` checks on your Antigravity account that Gemini's sandbox holds.
+- `tests/scenarios.sh` checks in real Claude Code sessions that requests start the right
+  skill, that the agents get their settings, and that a build survives a compaction.
+
+`AGENTS.md` has every test command, and the rules for changing the plugin's text.
+The plugin is under the MIT license, in `LICENSE`.

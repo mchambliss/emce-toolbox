@@ -1,0 +1,48 @@
+#!/bin/bash
+# review-check: confirms Claude Code's auto mode rules let an outside reviewer
+# run.
+#   review-check agy|codex
+# Prints one line, "ok" (exit 0) or "fail <reason>" (exit 1). codex also needs
+# to be installed and signed in.
+
+set -u
+
+SHAPE='length == 1 and (.[0] | type == "object"
+  and (.allow | type == "array" and all(type == "string"))
+  and (.environment | type == "array" and all(type == "string")))'
+NAMES='any(.[0][$list][]; test("(^|[^A-Za-z0-9_-])" + $tool + "([^A-Za-z0-9_-]|$)"; "i"))'
+FIX="add the README's auto mode rules to ~/.claude/settings.json"
+
+# result <line>: prints the line and exits 0 for "ok" or 1.
+result() {
+  printf '%s\n' "$1"
+  [ "$1" = ok ] && exit 0
+  exit 1
+}
+
+# names <list> <config>: succeeds when a rule in <list> names $tool.
+names() {
+  printf '%s\n' "$2" | jq -s -e --arg tool "$tool" --arg list "$1" \
+    "$NAMES" > /dev/null 2>&1
+}
+
+[ "$#" -eq 1 ] && { [ "$1" = agy ] || [ "$1" = codex ]; } || result 'fail usage: review-check agy|codex'
+tool=$1
+
+command -v jq > /dev/null 2>&1 || result 'fail jq not installed'
+command -v claude > /dev/null 2>&1 || result 'fail cannot read auto mode rules: claude not found'
+
+config=$(claude auto-mode config < /dev/null 2> /dev/null)
+rc=$?
+[ "$rc" -eq 0 ] || result "fail cannot read auto mode rules: claude auto-mode config exited $rc"
+printf '%s\n' "$config" | jq -s -e "$SHAPE" > /dev/null 2>&1 \
+  || result 'fail cannot read auto mode rules: unexpected output'
+
+names allow "$config" || result "fail no auto mode allow rule names $tool: $FIX"
+names environment "$config" || result "fail no auto mode environment rule names $tool: $FIX"
+
+if [ "$tool" = codex ]; then
+  command -v codex > /dev/null 2>&1 || result 'fail codex not installed'
+  codex login status < /dev/null > /dev/null 2>&1 || result 'fail not signed in to codex: run codex login'
+fi
+result ok

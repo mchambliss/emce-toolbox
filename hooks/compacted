@@ -1,0 +1,13 @@
+#!/bin/bash
+# The desktop app runs a worktree session's hooks in the main checkout, so the
+# session's directory comes from the event on stdin.
+dir=$(jq -r '.cwd // empty' 2> /dev/null)
+[ -d "$dir" ] && cd "$dir"
+
+status=$("$CLAUDE_PLUGIN_ROOT/bin/build-status" --here 2> /dev/null)
+if [ -n "$status" ]; then
+  printf 'This conversation was just compacted. Before your next step, load the\n`emce-toolbox:build` skill and read the spec again.\n\n%s\n' "$status"
+else
+  printf 'This conversation was just compacted. Before your next step, read again\nthe skill or steps file you were following, and the spec.\n'
+fi
+exit 0

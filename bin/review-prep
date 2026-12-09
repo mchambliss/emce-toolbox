@@ -1,0 +1,134 @@
+#!/bin/bash
+# review-prep: fills in the prompt for a review.
+#   review-prep spec --doc <spec> [--wave <n>]
+#   review-prep branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>]
+# For a branch, the ledger gives what isn't passed. Prints prompt=<path>, and
+# for a branch range=<base>..<tip>. With a ledger, uncommitted work is a failure.
+# On failure it prints one "fail <reason>" line, exits 1 and changes nothing.
+
+set -u
+
+fail() {
+  printf 'fail %s\n' "$*"
+  exit 1
+}
+
+usage() {
+  fail 'usage: review-prep spec --doc <spec> [--wave <n>] | branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>]'
+}
+
+# absolute <file>: its full path, because reviewers start at the top of the
+# working tree.
+absolute() {
+  local dir
+  [ -f "$1" ] && [ -r "$1" ] || return 1
+  dir=$(CDPATH= cd -- "$(dirname -- "$1")" && pwd -P) || return 1
+  printf '%s/%s\n' "$dir" "$(basename -- "$1")"
+}
+
+# from_ledger <label>: the text of the ledger's first line that starts with it.
+from_ledger() {
+  [ -z "$ledger" ] || awk -v label="$1" 'index($0, label) == 1 { print substr($0, length(label) + 1); exit }' "$ledger"
+}
+
+# fill <template>: replaces each @NAME@ with $FILL_NAME, in one pass and
+# literally, because a path can hold any character.
+fill() {
+  awk '{
+    rest = $0
+    line = ""
+    while (match(rest, /@[A-Z]+@/)) {
+      name = "FILL_" substr(rest, RSTART + 1, RLENGTH - 2)
+      if (!(name in ENVIRON)) exit 1
+      line = line substr(rest, 1, RSTART - 1) ENVIRON[name]
+      rest = substr(rest, RSTART + RLENGTH)
+    }
+    print line rest
+  }' "$1" 2> /dev/null
+}
+
+# write_prompt <folder>: writes the prompt and prints its path.
+write_prompt() {
+  local template text prompt="$1/review-$kind.md"
+  template="$(dirname -- "${BASH_SOURCE[0]}")/../templates/$kind-review.md"
+  text=$(fill "$template") || fail "cannot fill in $template"
+  mkdir -p "$1" 2> /dev/null || fail "cannot write $prompt"
+  case "$1" in
+    "$top"/.toolbox/*)
+      [ -e "$top/.toolbox/.gitignore" ] || { printf '*\n' > "$top/.toolbox/.gitignore"; } 2> /dev/null \
+        || fail "cannot write $top/.toolbox/.gitignore"
+      ;;
+  esac
+  { printf '%s\n' "$text" > "$prompt"; } 2> /dev/null || fail "cannot write $prompt"
+  printf 'prompt=%s\n' "$prompt"
+}
+
+kind=${1:-}
+[ "$#" -eq 0 ] || shift
+doc="" wave="" spec="" ledger="" base="" part=""
+while [ "$#" -gt 0 ]; do
+  [ -n "${2:-}" ] || usage
+  case "$kind $1" in
+    'spec --doc') doc=$2 ;;
+    'spec --wave') wave=$2 ;;
+    'branch --spec') spec=$2 ;;
+    'branch --ledger') ledger=$2 ;;
+    'branch --base') base=$2 ;;
+    'branch --part') part=$2 ;;
+    *) usage ;;
+  esac
+  shift 2
+done
+case "$kind" in
+  spec) [ -n "$doc" ] || usage ;;
+  branch) ;;
+  *) usage ;;
+esac
+case "$wave" in *[!0-9]*) usage ;; esac
+
+top=$(git rev-parse --show-toplevel 2> /dev/null) || fail "not in a git repository"
+export FILL_TREE=$top
+
+if [ "$kind" = spec ]; then
+  path=$(absolute "$doc") || fail "cannot read $doc"
+  name=$(basename -- "$path" .md)
+  export FILL_SPEC="\`$path\`" FILL_SCOPE="${wave:+the outline of wave $wave}"
+  FILL_SCOPE=${FILL_SCOPE:-the whole spec}
+  write_prompt "$top/.toolbox/$name${wave:+-wave-$wave}"
+  exit 0
+fi
+
+if [ -n "$ledger" ]; then
+  path=$(absolute "$ledger") || fail "cannot read $ledger"
+  ledger=$path
+  folder=$(dirname -- "$ledger")
+  if [ -z "$spec" ]; then
+    spec=$(from_ledger '# Ledger: ')
+    case "$spec" in '' | /*) ;; *) spec="$top/$spec" ;; esac
+  fi
+else
+  branch=$(git branch --show-current)
+  branch=${branch:-detached}
+  folder="$top/.toolbox/${branch//\//-}"
+fi
+FILL_SPEC='none. Judge the change by its commit messages'
+if [ -n "$spec" ]; then
+  path=$(absolute "$spec") || fail "cannot read $spec"
+  FILL_SPEC="\`$path\`"
+fi
+
+base=${base:-$(from_ledger 'Base: ')}
+[ -n "$base" ] || fail "no base branch: pass --base"
+start=$(git merge-base "$base" HEAD 2> /dev/null) || fail "no common commit of $base and HEAD"
+tip=$(git rev-parse HEAD)
+[ "$start" != "$tip" ] || fail "no commits on this branch since $base"
+if [ -n "$ledger" ]; then
+  changes=$(git status --porcelain --untracked-files=normal 2> /dev/null) || fail "git status failed"
+  [ -z "$changes" ] || fail "uncommitted work, which the review would miss: see git status"
+fi
+
+part=${part:-$(from_ledger 'Part: ')}
+export FILL_SPEC FILL_RANGE="$start..$tip" FILL_PART="${part:-all of it}" FILL_LEDGER="${ledger:+\`$ledger\`}"
+FILL_LEDGER=${FILL_LEDGER:-none}
+write_prompt "$folder"
+printf 'range=%s\n' "$FILL_RANGE"

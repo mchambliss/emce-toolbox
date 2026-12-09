@@ -1,0 +1,80 @@
+#!/bin/bash
+# Fake `agy` for the offline agy-review tests, driven by STUB_AGY_* variables.
+# Every call n records, in $STUB_AGY_DIR: count (n), n.args (one argument per
+# line, with the -p value shown as <prompt> and the --settings value as
+# <settings>), n.prompt and n.settings (those values), n.cwd (pwd -P), and
+# n.tmpdir ($TMPDIR, then its mode).
+#
+#   models
+#       prints $STUB_AGY_MODELS_ERR to stderr, exits ${STUB_AGY_MODELS_EXIT:-0};
+#       on success also prints a model line on stdout.
+#   -p /permissions
+#       prints $STUB_AGY_PERMISSIONS_OUT if set; otherwise $STUB_AGY_INHERITED,
+#       then a "global<TAB><list><TAB><rule>" line per rule in the settings'
+#       permissions, leaving out $STUB_AGY_DROP. Exits
+#       ${STUB_AGY_PERMISSIONS_EXIT:-0}.
+#   anything else (a review)
+#       prints $STUB_AGY_STDERR to stderr, then $STUB_AGY_JSON if set, else an
+#       envelope with conversation_id ($STUB_AGY_CONVERSATION, the
+#       --conversation value, or conv-1) and response
+#       (${STUB_AGY_RESPONSE-Verdict: approved}). Exits ${STUB_AGY_EXIT:-0}.
+
+dir=${STUB_AGY_DIR:?}
+mkdir -p "$dir"
+n=$(($(cat "$dir/count" 2> /dev/null || echo 0) + 1))
+printf '%s\n' "$n" > "$dir/count"
+pwd -P > "$dir/$n.cwd"
+{
+  printf '%s\n' "${TMPDIR:-}"
+  ls -ld "${TMPDIR:-}" 2> /dev/null | cut -c1-10
+} > "$dir/$n.tmpdir"
+
+prompt="" settings="" conversation="" prev=""
+: > "$dir/$n.args"
+for arg in "$@"; do
+  shown=$arg
+  case "$prev" in
+    -p)
+      prompt=$arg
+      printf '%s' "$arg" > "$dir/$n.prompt"
+      shown='<prompt>'
+      ;;
+    --settings)
+      settings=$arg
+      printf '%s' "$arg" > "$dir/$n.settings"
+      shown='<settings>'
+      ;;
+    --conversation) conversation=$arg ;;
+  esac
+  printf '%s\n' "$shown" >> "$dir/$n.args"
+  prev=$arg
+done
+
+if [ "${1:-}" = models ]; then
+  [ -z "${STUB_AGY_MODELS_ERR:-}" ] || printf '%s\n' "$STUB_AGY_MODELS_ERR" >&2
+  rc=${STUB_AGY_MODELS_EXIT:-0}
+  [ "$rc" -ne 0 ] || printf 'gemini-4-neon-high\tGemini 4 Neon (High)\n'
+  exit "$rc"
+fi
+
+if [ "$prompt" = /permissions ]; then
+  if [ -n "${STUB_AGY_PERMISSIONS_OUT+set}" ]; then
+    printf '%s\n' "$STUB_AGY_PERMISSIONS_OUT"
+  else
+    [ -z "${STUB_AGY_INHERITED:-}" ] || printf '%s\n' "$STUB_AGY_INHERITED"
+    printf '%s' "$settings" | jq -r --arg drop "${STUB_AGY_DROP:-}" \
+      '.permissions as $p | ("allow", "ask", "deny") as $list
+       | $p[$list][] | select(. != $drop) | "global\t\($list)\t\(.)"'
+  fi
+  exit "${STUB_AGY_PERMISSIONS_EXIT:-0}"
+fi
+
+[ -z "${STUB_AGY_STDERR:-}" ] || printf '%s\n' "$STUB_AGY_STDERR" >&2
+if [ -n "${STUB_AGY_JSON+set}" ]; then
+  printf '%s\n' "$STUB_AGY_JSON"
+else
+  jq -n --arg c "${STUB_AGY_CONVERSATION:-${conversation:-conv-1}}" \
+    --arg r "${STUB_AGY_RESPONSE-Verdict: approved}" \
+    '{conversation_id: $c, status: "SUCCESS", response: $r, num_turns: 1}'
+fi
+exit "${STUB_AGY_EXIT:-0}"

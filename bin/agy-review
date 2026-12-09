@@ -1,0 +1,286 @@
+#!/bin/bash
+# agy-review: runs one Gemini review through Antigravity CLI (agy), in agy's
+# sandbox, from the working tree under review.
+#   agy-review --check
+#   agy-review --prompt <file> --out <file>.md [--resume <conversation>]
+# Prints one line, "ok…" (exit 0) or "fail <reason>" (exit 1). A run writes
+# agy's JSON to <file>.json, the review to <file>.md, and agy's stderr and the
+# result line to <file>.log. Sourcing it runs nothing and defines
+# read_allows and agy_settings.
+
+set -u
+
+MODEL="gemini-4-neon-high"
+USAGE='usage: agy-review --check | --prompt <file> --out <file>.md [--resume <conversation>]'
+UNCONFIRMED='fail cannot confirm agy permissions'
+BASE_DENIES=('write_file(*)' 'read_url(*)' 'execute_url(*)' 'mcp(*)')
+TAB=$'\t'
+NL=$'\n'
+
+LOG=""
+
+# result <line>: prints the line, appends it to $LOG once the run has set it,
+# and exits 0 for "ok…" or 1.
+result() {
+  printf '%s\n' "$1"
+  if [ -n "$LOG" ]; then
+    { printf '%s\n' "$1" >> "$LOG"; } 2> /dev/null
+  fi
+  case "$1" in
+    ok*) exit 0 ;;
+    *) exit 1 ;;
+  esac
+}
+
+# last_line: the last non-blank line of stdin.
+last_line() {
+  grep -v '^[[:space:]]*$' | tail -n 1
+}
+
+# read_allows <common dir or "">: prints the run's allow rules, one per line:
+# the git common directory when given, the resolved /tmp except on Linux, and
+# the resolved $TMPDIR when it is a directory elsewhere. They let Gemini's
+# file tool read Gemini's own temp files. On macOS they also make the sandbox
+# mount the temp folders read-only for commands.
+read_allows() {
+  local sys="" tmp
+  [ -z "$1" ] || printf 'read_file(%s)\n' "$1"
+  if [ "$(uname)" != Linux ] && sys=$(cd /tmp 2> /dev/null && pwd -P); then
+    printf 'read_file(%s)\n' "$sys"
+  fi
+  if [ -n "${TMPDIR:-}" ] && tmp=$(cd "$TMPDIR" 2> /dev/null && pwd -P) && [ "$tmp" != "$sys" ]; then
+    printf 'read_file(%s)\n' "$tmp"
+  fi
+}
+
+# agy_settings <common dir or ""> [<extra deny rule>...]: prints the run's
+# settings as one line of compact JSON. Its allows are read_allows'.
+# write_file(*) must stay their only write_file rule: one for any other path
+# makes agy mount the working tree read-write.
+agy_settings() {
+  local allows
+  allows=$(read_allows "$1" | jq -Rsc 'split("\n") | map(select(. != ""))') || return 1
+  shift
+  jq -nc --argjson allow "$allows" '{
+      agentMode: "", enableTerminalSandbox: true, toolPermission: "proceed-in-sandbox",
+      disableSlashCommands: false, modelProvider: "", allowNonWorkspaceAccess: false,
+      permissions: {
+        allow: $allow,
+        ask: [],
+        deny: $ARGS.positional}}' --args "${BASE_DENIES[@]}" "$@"
+}
+
+sandbox_check() {
+  local err probe
+  case "$(uname)" in
+    Darwin) probe=(/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true) ;;
+    Linux) probe=(unshare --user --map-root-user --net --mount true) ;;
+    *) result "fail sandbox unavailable: not macOS or Linux" ;;
+  esac
+  command -v "${probe[0]}" > /dev/null 2>&1 || result "fail sandbox unavailable: no ${probe[0]}"
+  if ! err=$("${probe[@]}" 2>&1 > /dev/null); then
+    result "fail sandbox unavailable: $(printf '%s\n' "$err" | head -n 1)"
+  fi
+}
+
+# private_temp <key>: sets TMPDIR to a folder named after <key>, removed on
+# exit. Sockets in the real /tmp, such as tmux's, lead out of agy's sandbox.
+private_temp() {
+  local base sum
+  base=$(cd "${TMPDIR:-/tmp}" 2> /dev/null && pwd -P) || result "fail cannot read or write ${TMPDIR:-/tmp}"
+  sum=$(printf '%s' "$1" | cksum)
+  PRIVATE_TMP="$base/agy-review-${sum%% *}"
+  mkdir -m 700 "$PRIVATE_TMP" 2> /dev/null \
+    || { [ -d "$PRIVATE_TMP" ] && [ ! -L "$PRIVATE_TMP" ] && [ -O "$PRIVATE_TMP" ]; } \
+    || result "fail cannot read or write $PRIVATE_TMP"
+  trap 'rm -rf "$PRIVATE_TMP"' EXIT
+  export TMPDIR="$PRIVATE_TMP"
+}
+
+agy_check() {
+  local err rc
+  command -v agy > /dev/null 2>&1 || result "fail agy not installed"
+  err=$(agy models < /dev/null 2>&1 > /dev/null)
+  rc=$?
+  [ "$rc" -ne 0 ] || return 0
+  if printf '%s\n' "$err" | grep -qi 'sign in'; then
+    result "fail not signed in to agy: run agy"
+  fi
+  result "fail agy exited $rc: $(printf '%s\n' "$err" | last_line)"
+}
+
+# list_rules: lists the rules in effect under $SETTINGS. Fails on a listing it
+# can't read or a rule it can't accept. Sets ALLOWED to the rules of the
+# "allow command(…)" lines, READS to those of the "allow read_file(…)" lines
+# and DENIED to those of the "deny" lines.
+list_rules() {
+  local out rest line scope list rule
+  out=$(agy -p /permissions --settings "$SETTINGS" < /dev/null 2> /dev/null) || result "$UNCONFIRMED"
+  ALLOWED=()
+  READS=()
+  DENIED=()
+  rest="$out$NL"
+  while [ -n "$rest" ]; do
+    line=${rest%%"$NL"*}
+    rest=${rest#*"$NL"}
+    [ -n "$line" ] || continue
+    case "$line" in *"$TAB"*"$TAB"*) ;; *) result "$UNCONFIRMED" ;; esac
+    scope=${line%%"$TAB"*}
+    rule=${line#*"$TAB"}
+    list=${rule%%"$TAB"*}
+    rule=${rule#*"$TAB"}
+    case "$rule" in *"$TAB"*) result "$UNCONFIRMED" ;; esac
+    case "$list" in allow | ask | deny) ;; *) result "$UNCONFIRMED" ;; esac
+    case "$list $rule" in
+      'deny write_file(*)' | 'allow command('*')' | 'allow read_file('*')') ;;
+      *' write_file('* | 'allow '*) result "fail agy rule $scope $list $rule: remove it to run reviews" ;;
+    esac
+    case "$list $rule" in
+      'allow command('*')') ALLOWED+=("$rule") ;;
+      'allow read_file('*')') READS+=("$rule") ;;
+      'deny '*) DENIED+=("$rule") ;;
+    esac
+  done
+}
+
+# check_rules <common dir or "">: sets SETTINGS to the run's settings, with a
+# deny for each "allow command(…)" in effect, once a listing confirms them
+# and every read_allows rule.
+check_rules() {
+  local rule denied found listed allows=()
+  while IFS= read -r rule; do
+    allows+=("$rule")
+  done < <(read_allows "$1")
+  SETTINGS=$(agy_settings "$1") || result "$UNCONFIRMED"
+  list_rules
+  if [ "${#ALLOWED[@]}" -gt 0 ]; then
+    SETTINGS=$(agy_settings "$1" "${ALLOWED[@]}") || result "$UNCONFIRMED"
+    list_rules
+  fi
+  for rule in "${BASE_DENIES[@]}" ${ALLOWED[@]+"${ALLOWED[@]}"}; do
+    found=no
+    for denied in ${DENIED[@]+"${DENIED[@]}"}; do
+      [ "$denied" = "$rule" ] && found=yes
+    done
+    [ "$found" = yes ] || result "$UNCONFIRMED"
+  done
+  for rule in ${allows[@]+"${allows[@]}"}; do
+    found=no
+    for listed in ${READS[@]+"${READS[@]}"}; do
+      [ "$listed" = "$rule" ] && found=yes
+    done
+    [ "$found" = yes ] || result "$UNCONFIRMED"
+  done
+}
+
+main() {
+  local check=no prompt="" out="" resume=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --check)
+        check=yes
+        shift
+        ;;
+      --prompt | --out | --resume)
+        [ "$#" -ge 2 ] || result "fail $USAGE"
+        case "$1" in
+          --prompt) prompt=$2 ;;
+          --out) out=$2 ;;
+          --resume) resume=$2 ;;
+        esac
+        shift 2
+        ;;
+      *) result "fail $USAGE" ;;
+    esac
+  done
+
+  local json log f d
+  if [ "$check" = yes ]; then
+    [ -z "$prompt$out$resume" ] || result "fail $USAGE"
+  else
+    [ -n "$prompt" ] && [ -n "$out" ] || result "fail $USAGE"
+    case "$out" in *.md) ;; *) result "fail $USAGE" ;; esac
+    case "$prompt" in /*) ;; *) prompt="$PWD/$prompt" ;; esac
+    case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+    json="${out%.md}.json"
+    log="${out%.md}.log"
+    for f in "$out" "$json" "$log"; do
+      [ ! "$prompt" -ef "$f" ] || result "fail $USAGE"
+    done
+
+    [ -f "$prompt" ] && [ -r "$prompt" ] || result "fail cannot read or write $prompt"
+    grep -q '[^[:space:]]' "$prompt" 2> /dev/null || result "fail empty prompt $prompt"
+    for f in "$out" "$json" "$log"; do
+      if [ -e "$f" ]; then
+        [ -f "$f" ] && [ -w "$f" ] || result "fail cannot read or write $f"
+      else
+        d=$(dirname "$f")
+        [ -d "$d" ] && [ -w "$d" ] && [ -x "$d" ] || result "fail cannot read or write $f"
+      fi
+    done
+  fi
+
+  sandbox_check
+  agy_check
+
+  # Every round of a review gets the same path: a resumed conversation may
+  # reopen an earlier temp file, and a path that isn't allowed ends the run.
+  if [ "$(uname)" = Linux ]; then
+    if [ "$check" = yes ]; then
+      private_temp "check $$"
+    else
+      private_temp "$(cd "$(dirname "$out")" && pwd -P)"
+    fi
+  fi
+
+  # agy runs from the top of the working tree. In a worktree, the git common
+  # directory lies outside it, and the settings allow reading it.
+  local top common=""
+  if top=$(git rev-parse --show-toplevel 2> /dev/null) && cd "$top" 2> /dev/null; then
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)
+  fi
+  check_rules "$common"
+  [ "$check" = no ] || result ok
+
+  for f in "$out" "$json" "$log"; do
+    { : > "$f"; } 2> /dev/null || result "fail cannot read or write $f"
+  done
+  LOG=$log
+
+  local conversation=() rc
+  [ -z "$resume" ] || conversation=(--conversation "$resume")
+  agy -p "$(cat "$prompt")" --model "$MODEL" --sandbox --settings "$SETTINGS" --output-format json \
+    ${conversation[@]+"${conversation[@]}"} < /dev/null > "$json" 2> "$log"
+  rc=$?
+
+  local object=no error="" status id denied
+  if jq -se 'length == 1 and (.[0] | type == "object")' "$json" > /dev/null 2>&1; then
+    object=yes
+    error=$(jq -r '.error | strings' "$json" | head -n 1)
+  fi
+  [ -n "$error" ] || error=$(last_line < "$log")
+  if printf '%s\n' "$error" | grep -qiE 'authentication required|sign in' \
+    || grep -qiE 'authentication required|sign in' "$log" 2> /dev/null; then
+    result "fail not signed in to agy: run agy"
+  fi
+  [ "$rc" -eq 0 ] || result "fail agy exited $rc: $error"
+  [ "$object" = yes ] || result "fail bad agy output: not JSON"
+  status=$(jq -r '.status | tostring' "$json")
+  [ "$status" = SUCCESS ] || result "fail agy exited $status: $error"
+  id=$(jq -r '.conversation_id | strings' "$json")
+  [ -n "$id" ] || result "fail bad agy output: no conversation_id"
+  [ -z "$resume" ] || [ "$id" = "$resume" ] || result "fail conversation $resume not resumed: got $id"
+  if ! jq -e '.response | strings | test("\\S")' "$json" > /dev/null 2>&1; then
+    # A denied action in the main agent ends the run with an empty review.
+    denied=$(jq -r '[.denied_actions | arrays[] | objects | .action | strings | select(test("\\S"))]
+      | reduce .[] as $a ([]; if index([$a]) then . else . + [$a] end) | join(", ")' "$json" 2> /dev/null)
+    [ -z "$denied" ] || result "fail denied $denied"
+    result "fail empty review"
+  fi
+  jq -r '.response' "$json" > "$out" 2> /dev/null || result "fail cannot read or write $out"
+  result "ok conversation=$id"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
+fi
