@@ -89,8 +89,9 @@ Finished: <full commit>
 ```
 
 A `Group` line holds what `git rev-parse HEAD` prints just before the group's
-first commit. Add it when you start a builder that commits, or before you commit
-a group's files yourself.
+first commit. A group gets one line, added when you start the first builder that
+commits, or before you commit the group's files yourself. Later builders that fix
+its findings add none.
 
 ## Build
 
