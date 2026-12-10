@@ -53,7 +53,8 @@ layers_names() {
 
 # layers_findings <root>: a line for each listed path that is missing, each
 # harness word in a listed file, even across a line break, and each placeholder
-# in contracts/ or harness/, whose files name no plugin file.
+# or path from its folder in contracts/ or harness/, whose files name no plugin
+# file.
 layers_findings() {
   local root=$1 file text word
   if [ ! -f "$root/shared-files.txt" ]; then
@@ -70,8 +71,11 @@ layers_findings() {
     layers_names "$file" "$text" "Antigravity" "${LAYERS_ANTIGRAVITY[@]}"
   done < <(layers_files "$root")
   while IFS= read -r file; do
-    for word in '@ROOT@' 'CLAUDE_PLUGIN_ROOT'; do
-      grep -qF "$word" "$root/$file" && printf '%s holds %s, and files there name no plugin file\n' "$file" "$word"
+    text=$(tr -s '\n ' ' ' < "$root/$file")
+    for word in '@ROOT@' 'CLAUDE_PLUGIN_ROOT' "this file's folder"; do
+      case "$text" in
+        *"$word"*) printf '%s holds %s, and files there name no plugin file\n' "$file" "$word" ;;
+      esac
     done
   done < <(cd "$root" && find contracts harness -type f 2> /dev/null | LC_ALL=C sort)
 }
@@ -93,7 +97,7 @@ test_layers_check_finds_each_fault() {
   printf 'Ask agy.\n' > "$root/contracts/deep/form.md"
   printf 'Read `${CLAUDE_PLUGIN_ROOT}/x` from <plugin-root>, not agyx or the pros.\n' \
     > "$root/contracts/paths.md"
-  printf 'Claude reads `@ROOT@/x`.\n' > "$root/harness/shell.md"
+  printf "Claude reads \`@ROOT@/x\`, then \`y.md\` in this\n  file's folder.\n" > "$root/harness/shell.md"
   printf 'Gemini.\n' > "$root/steps/other.md"
   assert_eq "rules.md names Bash tool, of Claude Code
 rules.md names \$ARGUMENTS, of Claude Code
@@ -102,5 +106,6 @@ contracts/deep/form.md names agy, of Antigravity
 contracts/paths.md names <plugin-root>, of Antigravity
 steps/gone.md is listed, and missing
 contracts/paths.md holds CLAUDE_PLUGIN_ROOT, and files there name no plugin file
-harness/shell.md holds @ROOT@, and files there name no plugin file" "$(layers_findings "$root")" "the findings"
+harness/shell.md holds @ROOT@, and files there name no plugin file
+harness/shell.md holds this file's folder, and files there name no plugin file" "$(layers_findings "$root")" "the findings"
 }

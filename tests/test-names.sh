@@ -24,17 +24,17 @@ nm_paths() {
 
 test_every_file_the_text_names_exists() {
   local named file path
-  named=$(cat "$REPO_ROOT"/{rules,habits}.md "$REPO_ROOT"/{contracts,harness}/*.md | nm_paths '@ROOT@/' '')
+  named=$(cat "$REPO_ROOT"/{rules,habits}.md | nm_paths '@ROOT@/' '')
   assert_contains "$named" "steps/parallel.md" "files the rules name"
   for path in $named; do assert_file "$REPO_ROOT/$path"; done
 
-  named=$(cat "$REPO_ROOT"/skills/*/SKILL.md "$REPO_ROOT"/{contracts,harness}/*.md |
+  named=$(cat "$REPO_ROOT"/skills/*/SKILL.md |
     nm_paths '[$][{]CLAUDE_PLUGIN_ROOT[}]/' '')
   assert_contains "$named" "steps/review.md" "files the skills name"
   for path in $named; do assert_file "$REPO_ROOT/$path"; done
 
   named=""
-  for file in "$REPO_ROOT"/{steps,contracts,harness}/*.md; do
+  for file in "$REPO_ROOT"/steps/*.md; do
     for path in $(nm_paths '`' "\`, (in|from) this file's folder" < "$file"); do
       named+="$path "
       assert_file "${file%/*}/$path"
