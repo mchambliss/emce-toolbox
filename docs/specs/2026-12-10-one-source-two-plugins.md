@@ -1,6 +1,6 @@
 # One source, two plugins
 
-Status: draft
+Status: approved 2026-12-10
 
 ## Intent and why
 
@@ -251,7 +251,7 @@ fetched them from a local repository.
 
 ## Wave 1 outline
 
-Status: draft
+Status: approved 2026-12-10
 
 **Size:** Medium, 6 tasks.
 
