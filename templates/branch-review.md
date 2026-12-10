@@ -20,12 +20,8 @@ built elsewhere: don't report it as missing, but check the interfaces with it.
 Read the code that the change touches and builds on. The code is the
 architecture.
 
-Read the ledger, the record of the build:
-
-- `Task <id>: set aside` means the task's commits were reverted on purpose. Its
-  requirements aren't missing.
-- A `Ruling:` line is a decision made for the owner. If a ruling looks wrong,
-  report that: quote it and say what it costs.
+Read the ledger, the record of the build. For a `Ruling:` line that looks
+wrong, quote it and say what it costs.
 
 The builders worked to the standard:
 

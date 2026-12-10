@@ -24,7 +24,7 @@ Finished: <full commit>
 | `# Ledger`, `Part`, `Base`, `Worktree` | The build's spec, the part of it built here, the branch it started from, and whether the build made its worktree. They come first |
 | `Group` | The commit before the group's first commit. A review of the group starts there. One per group |
 | `done` | The task's commits, once every review of its group is over |
-| `set aside` | The task's commits were reverted on purpose, so its requirements aren't missing. The why names the stash's commit |
+| `set aside` | The task's commits were reverted on purpose. The why names the stash's commit |
 | `Ruling` | A decision made for the owner |
 | `Idea` | Work beyond the spec, or another approach, not acted on |
 | `Open` | A review finding still open after the last round |
