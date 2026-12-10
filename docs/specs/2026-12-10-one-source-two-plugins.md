@@ -1,0 +1,367 @@
+# One source, two plugins
+
+Status: draft
+
+## Intent and why
+
+This plugin runs in Claude Code. A second one, `emce-toolbox-agy`, does the same
+job in Antigravity in its own words, and the two have drifted. The owner wants
+this plugin to serve both harnesses, with the same tuned text in each.
+
+One plugin folder for both harnesses would load in each, but only with
+workarounds in the text: extra startup rules, longer commands, and pointers that
+resolve in one harness and not the other. So this repository becomes the source,
+and a script builds a complete, native plugin for each harness from it.
+
+## Goals
+
+1. **One source.** Text that both harnesses can share is in one file, in
+   `shared/`. Where a harness forces different words, the shared text has a named
+   gap, and each harness fills it.
+2. **Native plugins.** Each built plugin is complete and speaks its own harness's
+   language: its tools, its paths, its way of naming skills.
+3. **Claude Code loses nothing.** What its sessions load stays byte for byte what
+   `v0.4.0` holds, but for the version and any change an approved outline lists.
+4. **Parity.** Antigravity gets all that Claude Code has, parallel sessions and
+   Codex reviews included.
+5. **No drift.** The build or a test fails when one harness's part changes without
+   the other's.
+6. **Simple installs.** Claude Code's install command stays the same.
+   Antigravity's is
+   `agy plugin install https://github.com/mchambliss/emce-toolbox/tree/antigravity`.
+7. **A documented layout.** `AGENTS.md` tells an agent where each file goes.
+
+## Non-goals
+
+- Better wording. Shared text changes only to put in a gap.
+- The wording and limits of `emce-toolbox-agy`, or its history.
+- CI. This repository has none, and the offline tests run by hand on macOS and
+  Linux, as the owner approved in `docs/specs/2026-12-09-one-standard.md`.
+- Antigravity's Marketplace, any third harness, and Windows.
+
+## Anti-goals
+
+- Shared text bent into words neither harness would choose.
+- A rule inside a gap, where the other harness misses it.
+- So many gaps that the shared text is hard to read.
+- A built copy on `main`, where someone could edit it by mistake.
+
+## Constraints
+
+- `AGENTS.md`. Scripts run on macOS bash 3.2 and on Linux, with `git`, `jq` and
+  `perl`.
+- Nothing under `docs/` is ever pushed, so no built plugin holds any of it.
+- The tag `v0.4.0` is the point to come back to.
+
+## Approaches
+
+| | Approach | Verdict |
+|---|---|---|
+| A | One folder that both harnesses install | Dropped by the owner: it needs workarounds in the text |
+| B | A built plugin per harness, kept on `main` | Dropped: two built copies beside the source, easy to edit by mistake |
+| C | A built plugin per harness, on a branch of its own | Picked by the owner |
+| — | Each harness's changes as patches to the shared text | Dropped: a patch breaks, or lands wrong, when the shared words change |
+| — | One text, and a table of each harness's tools that agents read, as superpowers has | Dropped: agents translate as they go, and the text gets vaguer |
+
+## Design
+
+### Today
+
+The top of the repository is the Claude Code plugin, and the marketplace file
+points at it, so an install carries the tests too. `shared-files.txt` lists the
+harness-neutral text. The rest names Claude Code's tools. The tests read the
+plugin's files from the top of the repository.
+
+### The layout
+
+```text
+shared/               what both plugins hold, laid out as in a built plugin
+claude-code/plugin/   what only Claude Code's plugin holds, laid out the same way
+claude-code/gaps/     Claude Code's words for each gap
+antigravity/plugin/   the same, for Antigravity
+antigravity/gaps/
+tools/                the scripts that build and release
+tests/  docs/         as now
+```
+
+`.claude-plugin/marketplace.json`, `AGENTS.md`, `CLAUDE.md`, `README.md` and
+`LICENSE` stay at the top.
+
+A harness has one name everywhere: its folder, its branch and the scripts'
+arguments. The names are `claude-code` and `antigravity`.
+
+### Gaps
+
+- A gap is `{{<name>}}` in a Markdown file in `shared/`. Its name has lowercase
+  letters, digits and hyphens.
+- `<harness>/gaps/<name>.md` fills it, with the file's text less its final line
+  break.
+- Text goes into a gap only where a harness forces it: a tool, a command, a path
+  or a setting. The rule around it stays in the shared text.
+- Each gap has a fill in every harness, and each fill has a gap.
+
+### A built plugin
+
+A built plugin is everything in `shared/` and in `<harness>/plugin/`, with the
+gaps filled in, plus `README.md` and `LICENSE`. No file may be in both folders.
+
+The plugin is never edited where it is built. The tests check the built plugin,
+since that is what ships.
+
+### A release
+
+`tools/release` commits the built plugin to the local branch named after its
+harness. That branch holds nothing else, and has no history in common with
+`main`. The owner's word pushes it, with `main`.
+
+Claude Code's marketplace file stays on `main` and points at the branch
+`claude-code`. Antigravity has no such file, so its install command names the
+branch.
+
+### Antigravity
+
+Each difference below is Antigravity's own, not a choice `emce-toolbox-agy` made.
+Only these may shape its folder.
+
+| Antigravity | So its plugin |
+|---|---|
+| Can't move a session into a worktree | Fills name the worktree in each command and path |
+| Has no tool that starts a session | Runs parallel streams as subagents |
+| Gives a subagent a model tier and no effort, and gets its report as a message | Has its own models rule, agent settings and reporting fills |
+| Loads startup text from rules files, which reach subagents too | Includes the same startup files as Claude Code's hook prints, and says which part a subagent ignores |
+| Has no event for a compaction | Works it out from the conversation's log |
+| Fills in no plugin path, and names skills without a prefix | Has the build write the path it installs to, `~/.gemini/config/plugins/emce-toolbox`, for `${CLAUDE_PLUGIN_ROOT}` and `@ROOT@`, and drop `emce-toolbox:` |
+| May run commands in a sandbox with no network | Runs the Claude review outside it |
+
+Its outside reviewer is Claude, and its own reviewer is Gemini. Who gets each
+text stays as `AGENTS.md` says.
+
+Two pieces of `emce-toolbox-agy` may come over: the script that runs Claude
+reviews, cut down, and the way it finds a compaction. Each is checked against
+Antigravity first.
+
+### Staying in step
+
+| Drift | What stops it |
+|---|---|
+| A gap that one harness doesn't fill, or a fill with no gap | The build fails |
+| A harness's word in shared text | `tests/test-layers.sh`, over `shared/` |
+| One harness's tool in the other's built plugin | `tests/test-layers.sh`, from wave 2 |
+| A procedure that both harnesses hold as files of their own, such as parallel sessions if gaps can't cover it | A test that fails when one copy changes, until someone records that they compared it with the other, from wave 3 |
+
+### The waves
+
+| Wave | Builds | Version |
+|---|---|---|
+| 1 | The layout, the build and the release, with Claude Code's plugin unchanged | 0.5.0 |
+| 2 | Antigravity's plugin, but for parallel sessions and Codex. Build, review, landing, the agents and the review prompts move to `shared/`, with gaps. The Claude review script, compaction, and tests over both built plugins | 0.6.0 |
+| 3 | Parallel sessions and Codex in Antigravity. Its branch is released, and takes over from `emce-toolbox-agy` | 0.7.0 |
+
+Each wave is merged, pushed and in use before the next starts. Until wave 3, the
+owner's Antigravity keeps `emce-toolbox-agy`: both plugins have the same name, so
+installing the new one replaces the old.
+
+## The owner's decisions
+
+All on 2026-12-10:
+
+- This layout, with gaps for what differs, and a built plugin per harness on its
+  own branch. It may look convoluted if it is documented, agents can work in it,
+  and the core can't drift.
+- Neither plugin makes compromises for the other, and they share as much as they
+  can.
+- This plugin is the source. From `emce-toolbox-agy` comes only what Antigravity
+  mechanically needs, such as the Claude review script.
+- Antigravity supports parallel sessions. A hard split is fine there, if later
+  changes keep the two in step.
+- Antigravity's install command names its branch.
+- Kept from the layers spec: shared text keeps Claude Code's own forms for paths
+  and skill names, and the build maps them for Antigravity.
+
+## My own calls
+
+- **Folder names.** The owner suggested `.claude/` and `.antigravity/`, and agreed
+  to `claude/` and `antigravity/`. This spec says `claude-code/`, so that folder
+  and branch match. A branch named `claude` can't exist beside the `claude/...`
+  branches that the desktop app makes.
+- The release script commits and never pushes.
+- `bin/build-status` and `bin/review-prep` move to `shared/` in wave 1. They name
+  no harness.
+- `shared-files.txt` goes. The folder is the list.
+- Three waves, with a release after each.
+- The tool words of one harness are checked in the other's built plugin from wave
+  2, since until then there is only one.
+
+## Outside facts
+
+All checked on 2026-12-10, with Claude Code 2.1.341 and `agy` 1.5.27. "Tried"
+means a throwaway plugin, with a local repository standing in for GitHub.
+
+| Fact | Source |
+|---|---|
+| A marketplace entry can point at a git repository's branch, with a `url` source and a `ref` | https://code.claude.com/docs/en/plugins/marketplace-reference.md, and tried |
+| Claude Code replaces an installed plugin only when its version changes | https://code.claude.com/docs/en/plugins/loading.md, "Versions and updates" |
+| Claude Code copies only the plugin's own folder when it installs it | https://code.claude.com/docs/en/plugins/loading.md, "In-place and copied plugins" |
+| `agy plugin install` takes a GitHub address ending `/tree/<branch>`. Without it, it takes the default branch, and fails with `could not detect plugin structure` when no plugin is there | Tried |
+| Antigravity installs to `~/.gemini/config/plugins/<name>`, and its agents read files and run scripts by that path | https://antigravity.google/docs/build-plugins.md, and a live session |
+| Antigravity's rules files take 24,000 bytes each, and can include other files with `@[label](path)` | https://antigravity.google/docs/rules.md, and the include in a live session |
+| Antigravity's rules reach subagents | A live session |
+| No Antigravity tool enters a worktree or starts a session. `invoke_subagent` takes `inherit`, `flash_lite`, `flash` or `pro`, and no effort | A live session's tool definitions |
+| Antigravity's hook events are `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` and `Stop` | https://antigravity.google/docs/build-plugins.md, "Lifecycle hooks" |
+| Antigravity's sandbox, where it is on, has no network | https://antigravity.google/docs/permissions.md |
+| Antigravity can run parallel streams as subagents | `emce-toolbox-agy` does, says the owner |
+| Claude Code treats a project's `.claude/` as its own settings, and guards edits there | https://code.claude.com/docs/en/permission-modes.md, "Protected paths" |
+| Git can't hold the branches `claude` and `claude/x` together, and the desktop app's prefix here is `claude` | Tried, and the app's settings |
+
+## Left to the builder
+
+- How the build fills gaps, and how the release commits without a checkout.
+- The names of test functions and helpers, beyond those below.
+- The words of `AGENTS.md` and `README.md`.
+
+## Build outline
+
+**Size:** Larger, in three waves.
+
+## Wave 1 outline
+
+Status: draft
+
+**Size:** Medium, 6 tasks.
+
+### Shape
+
+- **`tools/build <harness> [<out>]`** puts one built plugin in `<out>`, or in
+  `.build/<harness>` at the top of the repository. Group 1. Task 2.1's tests, the
+  live scripts and `tools/release` use it.
+- **`tools/release <harness>`** commits one built plugin to its branch. Group 3.
+- **`PLUGIN`,** set by the test runner: the built Claude Code plugin under test.
+  The runner builds it once, in its own temporary folder. Every test that reads a
+  file of the plugin reads it there. Group 2.
+- **New rules and their owners:** what a built plugin holds and when a build
+  fails, `tools/build`; when a release is refused, `tools/release`; that shared
+  text names no harness, `tests/test-layers.sh`; where a file goes, `AGENTS.md`.
+- **Unwieldy files and copied code:** none. The long test files change only in
+  the paths they read.
+- **Tests** of both scripts use stand-in sources in temporary folders, and
+  `new_repo` for git. Nothing is pushed, so nothing outside is faked.
+
+### Groups
+
+| Task | What | Files |
+|---|---|---|
+| 1.1 | `tools/build` and its tests | `tools/build`, `tests/test-build.sh`, `.gitignore` |
+| 2.1 | Move the files, with `git mv`. The tests and both live scripts use a built plugin | Every file under The move, below; the files in `tests/` that read the plugin's |
+| 2.2 | The neutrality test covers all of `shared/`, and `shared-files.txt` goes | `tests/test-layers.sh`, `shared-files.txt` |
+| 3.1 | `tools/release` and its tests | `tools/release`, `tests/test-release.sh` |
+| 3.2 | The marketplace entry points at the branch. Version 0.5.0 | `.claude-plugin/marketplace.json`, `claude-code/plugin/.claude-plugin/plugin.json`, `tests/test-manifest.sh` |
+| 3.3 | The layout, gaps, building and releasing, for agents and for people | `AGENTS.md`, `README.md` |
+
+Group 1 needs no real source. Group 2 is one change to the code's shape: the tests
+pass only once the files and their readers have both moved. `AGENTS.md` changes in
+group 3, but for any path a test reads from it.
+
+### Marked risks
+
+None. The build never deletes anything but its own `.build/<harness>`, and the
+release changes only a local branch.
+
+### Exact values
+
+**The move**
+
+| To | What |
+|---|---|
+| `shared/` | `rules.md`, `habits.md`, `contracts/`, `bin/build-status`, `bin/review-prep`, `skills/brainstorm/`, `skills/diagnose/`, `skills/foundations/`, `steps/closing-report.md`, `steps/findings.md`, `templates/branch-review.md`, `templates/spec-review.md` |
+| `claude-code/plugin/` | `.claude-plugin/plugin.json`, `agents/`, `bin/agy-review`, `bin/review-check`, `harness/`, `hooks/`, `skills/build/`, `steps/codex.md`, `steps/landing.md`, `steps/parallel.md`, `steps/review.md`, `templates/coordination.md`, `templates/stream-start.md` |
+| Nowhere | `shared-files.txt` |
+
+Each keeps its path below its new folder. No moved file's text changes but
+`plugin.json`'s version. Wave 1 puts no gap in any of them.
+
+**`tools/build`**
+
+- Success prints `plugin=<full path>` and exits 0.
+- Failure prints a line for each problem, exits 1, and leaves no new files:
+
+  | Line | When |
+  |---|---|
+  | `fail usage: tools/build <harness> [<out>]` | Bad arguments, or no folder `<harness>/plugin` |
+  | `fail <out> exists` | `<out>` was given, and anything is there. It stays as it was |
+  | `fail <path> is in shared/ and <harness>/plugin/` | The two folders share a file |
+  | `fail <harness> doesn't fill {{<name>}}, in <path>` | A gap has no fill |
+  | `fail <harness>/gaps/<name>.md fills no gap` | A fill has no gap |
+
+- It replaces its own `.build/<harness>`, and git ignores `.build/`.
+- Executable files stay executable. `.DS_Store` files aren't copied.
+- A harness with no `gaps/` folder fills no gap.
+- A fill goes in as it is: special characters stay, and a gap inside a fill isn't
+  filled. Each of its lines after the first gets the indentation of the line the
+  gap is on, and blank ones stay blank. A line that holds only a gap goes when
+  the fill is empty.
+
+**`tools/release`**
+
+- Success prints `branch=<harness> commit=<hash>` and exits 0. The current branch,
+  the index and the working tree stay as they were.
+- The commit's parent is the tip of the local branch, or of `origin`'s when there
+  is no local one. With neither, it has none.
+- The commit's message is `<version>, built from <hash of HEAD>`.
+- Failure prints one line, exits 1, and changes no branch:
+
+  | Line | When |
+  |---|---|
+  | `fail usage: tools/release <harness>` | Bad arguments |
+  | `fail uncommitted changes in <path>` | In `shared/`, `<harness>/`, `tools/`, `README.md` or `LICENSE`, untracked files included |
+  | `fail <harness> <version> is already released: raise its version` | The branch's tip has that version |
+  | The build's own lines | The build fails |
+
+**The marketplace entry's source:**
+
+```json
+{"source": "url", "url": "https://github.com/mchambliss/emce-toolbox.git", "ref": "claude-code"}
+```
+
+**The push,** in `AGENTS.md`, on the owner's word. Both land or neither does:
+
+```bash
+git push --atomic origin main claude-code
+```
+
+### Checks
+
+| Requirement | Check |
+|---|---|
+| What `tools/build` makes, and each of its failures | `tests/test-build.sh` |
+| What `tools/release` makes, and each of its failures | `tests/test-release.sh` |
+| Claude Code's plugin is unchanged | An agent run: build it, unpack `v0.4.0` with `git archive`, and compare with `diff -r`. Only `.claude-plugin/plugin.json` differs, in its version, and `README.md`. `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `docs`, `tests`, `shared-files.txt` and `marketplace.json` are only in `v0.4.0` |
+| The built plugin loads | `claude plugin validate .build/claude-code`, and `claude plugin validate .` for the marketplace file |
+| The built plugin works in real sessions | `tests/scenarios.sh --scenario agents` and `--scenario compaction`, each run once by this build |
+| The marketplace entry names the plugin and its branch | `tests/test-manifest.sh` |
+| Shared text names no harness | `tests/test-layers.sh` |
+| Nothing else broke | `bash tests/emce-toolbox.test.sh` on macOS, and `orb run -m emce-toolbox-test bash tests/emce-toolbox.test.sh` |
+
+**Finished** means every task is committed, the checks above pass, and the version
+is 0.5.0.
+
+**Hand checks, for the owner,** once wave 1 is merged:
+
+- Run `tools/release claude-code`, and push. Then update the plugin with the
+  README's two commands. `claude plugin list` shows 0.5.0, and a new session
+  starts with "How we work".
+- Run `tests/live-smoke.sh`, and the rest of `tests/scenarios.sh`.
+
+### Inputs most likely to break it
+
+| Input | Test, in `tests/test-build.sh` unless named |
+|---|---|
+| A fill of several lines, in a gap inside a list | Each line is indented as the gap's line is |
+| A fill that holds `$`, `&`, a backslash or `{{x}}` | It goes in unchanged |
+| A gap alone on its line, with an empty fill | The line goes |
+| The same file in both folders | It fails, and leaves nothing |
+| A gap unfilled, and a fill with no gap, in one build | Both lines print |
+| An `<out>` that exists, or has spaces in its path | Refused and untouched; built |
+| A script that loses its executable bit | It stays executable, in a build and, in `tests/test-release.sh`, on the branch |
+| A folder whose name the repository's `.gitignore` matches | In `tests/test-release.sh`: the branch holds every built file |
+| A second release of the same version | In `tests/test-release.sh`: refused, and the branch stays |
+| An untracked file in `shared/` at a release | In `tests/test-release.sh`: refused |
