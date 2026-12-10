@@ -65,8 +65,8 @@ the work you're given:
   merge it again.
 - While you build, take the change by the rebase rule below, between groups. Where
   it touches a group you haven't built, revise that part of the outline on your
-  branch, have it reviewed again, and get approval before that group builds. It reaches `main` with your branch, never
-  early.
+  branch, have it reviewed again, and get approval before that group builds. It
+  reaches `main` with your branch, never early.
 
 **Build** with the `emce-toolbox:build` skill, except here:
 
