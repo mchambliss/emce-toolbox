@@ -28,5 +28,5 @@ Finished: <full commit>
 | `Ruling` | A decision made for the owner |
 | `Idea` | Work beyond the spec, or another approach, not acted on |
 | `Open` | A review finding still open after the last round |
-| `Review` | One round of review, with an entry for each reviewer that ran: its id, or its failure in place of the id |
+| `Review` | One round of review, with an entry for each reviewer the round called for: its id, or its failure in place of the id |
 | `Finished` | The build is over, at that commit. It comes last |
