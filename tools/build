@@ -1,7 +1,8 @@
 #!/bin/bash
 # build <harness> [<out>]: puts the harness's plugin in <out>, or in
 # .build/<harness> at the top of the repository. The plugin is everything in
-# shared/ and <harness>/plugin/, plus README.md and LICENSE.
+# shared/ and <harness>/plugin/, plus README.md and LICENSE. A gap is {{<name>}}
+# in shared Markdown, and <harness>/gaps/<name>.md fills it.
 # Prints plugin=<full path>. On failure it prints a "fail <reason>" line for each
 # problem, exits 1 and leaves no new files.
 
@@ -31,6 +32,40 @@ add() {
     fail "cannot add $2"
 }
 
+export GAP='\{\{([a-z0-9-]+)\}\}'
+
+# gaps_in <file>: the name of each gap in it, once.
+gaps_in() {
+  perl -ne 'print "$1\n" while /$ENV{GAP}/g' "$1" | LC_ALL=C sort -u
+}
+
+# fill <file> <gaps folder>: prints the file with its gaps filled.
+fill() {
+  perl -e '
+    my ($file, $gaps) = @ARGV;
+    my $gap = qr/$ENV{GAP}/;
+    sub text {
+      my $path = "$gaps/$_[0].md";
+      open my $in, "<", $path or die "$path: $!\n";
+      my $text = join "", <$in>;
+      $text =~ s/\n\z//;
+      return $text;
+    }
+    open my $in, "<", $file or die "$file: $!\n";
+    while (my $line = <$in>) {
+      next if $line =~ /^[ \t]*(?:$gap)[ \t]*$/ && text($1) eq "";
+      my ($indent) = $line =~ /^([ \t]*)/;
+      $line =~ s{$gap}{
+        my $text = text($1);
+        $text =~ s/\n(?=[^\n]*\S)/\n$indent/g;
+        $text;
+      }ge;
+      print $line;
+    }
+    close STDOUT or die "$!\n";
+  ' "$1" "$2"
+}
+
 root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || fail "cannot find the repository"
 harness=${1:-}
 out=${2:-}
@@ -48,6 +83,21 @@ fi
 while IFS= read -r path; do
   [ -z "$path" ] || [ ! -e "$root/shared/$path" ] || problem "$path is in shared/ and $harness/plugin/"
 done <<< "$own"
+
+gaps="$root/$harness/gaps"
+named=" "
+while IFS= read -r path; do
+  case "$path" in *.md) ;; *) continue ;; esac
+  for name in $(gaps_in "$root/shared/$path"); do
+    named+="$name "
+    [ -f "$gaps/$name.md" ] || problem "$harness doesn't fill {{$name}}, in shared/$path"
+  done
+done <<< "$shared"
+for path in "$gaps"/*.md; do
+  [ -e "$path" ] || continue
+  name=$(basename -- "$path" .md)
+  case "$named" in *" $name "*) ;; *) problem "$harness/gaps/$name.md fills no gap" ;; esac
+done
 [ "$failed" = no ] || exit 1
 
 to=${out:-$root/.build/$harness}
@@ -59,6 +109,9 @@ plugin="$work/plugin"
 
 while IFS= read -r path; do
   [ -z "$path" ] || add "$root/shared" "$path"
+  case "$path" in
+    *.md) fill "$root/shared/$path" "$gaps" > "$plugin/$path" || fail "cannot fill the gaps in shared/$path" ;;
+  esac
 done <<< "$shared"
 while IFS= read -r path; do
   [ -z "$path" ] || add "$root/$harness/plugin" "$path"

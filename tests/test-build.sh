@@ -149,6 +149,80 @@ test_build_refuses_a_source_it_cannot_read() {
   bd_refuses 'fail cannot read shared/' one out
 }
 
+# bd_built <path>: the built file's text, then a dot that keeps its line breaks.
+bd_built() {
+  cat "$TEST_TMP/out/$1" && printf .
+}
+
+test_build_fills_gaps_as_they_are() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'Use {{tool}}, then {{a-2}}{{tool}}. Not {{Tool}}, {{ tool }} or {tool}.\n'
+  mkdir "$BD_SRC/one/gaps" || return 1
+  cat > "$BD_SRC/one/gaps/tool.md" <<'TEXT'
+`$HOME` & \1 \\n $& @x %s {{x}} {{tool}}
+TEXT
+  bd_write one/gaps/a-2.md 'no break'
+  bd_run one out
+  assert_exit 0 "$BD_RC"
+  assert_eq 'Use `$HOME` & \1 \\n $& @x %s {{x}} {{tool}}, then no break`$HOME` & \1 \\n $& @x %s {{x}} {{tool}}. Not {{Tool}}, {{ tool }} or {tool}.
+.' "$(bd_built rules.md)" "rules.md"
+}
+
+test_build_indents_a_fill_of_several_lines() {
+  bd_setup || return 1
+  bd_write shared/rules.md '- One\n  - Do {{steps}} last.\n\t{{steps}}\n{{steps}}\n'
+  bd_write one/gaps/steps.md 'a\n\n  b\nc\n'
+  bd_run one out
+  assert_exit 0 "$BD_RC"
+  assert_eq "$(printf -- '- One\n  - Do a\n\n    b\n  c last.\n\ta\n\n\t  b\n\tc\na\n\n  b\nc\n.')" \
+    "$(bd_built rules.md)" "rules.md"
+}
+
+test_build_drops_a_line_left_empty() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'Above.\n{{none}}\n  {{none}}\nIn {{none}} line.\n\nBelow.\n\t{{bare}}'
+  bd_write one/gaps/none.md '\n'
+  bd_write one/gaps/bare.md ''
+  bd_run one out
+  assert_exit 0 "$BD_RC"
+  assert_eq 'Above.
+In  line.
+
+Below.
+.' "$(bd_built rules.md)" "rules.md"
+}
+
+test_build_refuses_gaps_and_fills_that_do_not_match() {
+  bd_setup || return 1
+  bd_write shared/rules.md '{{tool}} {{path}} {{tool}}\n{{used}}\n'
+  bd_write shared/steps/a.md 'Run {{tool}}.\n'
+  bd_write shared/bin/run '{{script}}\n'
+  bd_write one/plugin/own.md '{{own}}\n'
+  bd_write one/gaps/used.md 'Used.\n'
+  bd_write one/gaps/own.md 'Only its own file names it.\n'
+  bd_write one/gaps/script.md 'Only a script names it.\n'
+  bd_write two/gaps/tool.md 'Another harness.\n'
+  bd_refuses "fail one doesn't fill {{path}}, in shared/rules.md
+fail one doesn't fill {{tool}}, in shared/rules.md
+fail one doesn't fill {{tool}}, in shared/steps/a.md
+fail one/gaps/own.md fills no gap
+fail one/gaps/script.md fills no gap" one
+  bd_write one/plugin/rules.md 'Its own.\n'
+  bd_refuses "fail src exists
+fail rules.md is in shared/ and one/plugin/
+fail one doesn't fill {{path}}, in shared/rules.md
+fail one doesn't fill {{tool}}, in shared/rules.md
+fail one doesn't fill {{tool}}, in shared/steps/a.md
+fail one/gaps/own.md fills no gap
+fail one/gaps/script.md fills no gap" one src
+}
+
+test_build_without_gaps_folder_fills_none() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'Use {{tool}}.\n'
+  bd_refuses "fail one doesn't fill {{tool}}, in shared/rules.md" one out
+}
+
 # The README.md at the top ships, so another can't vanish under it.
 test_build_refuses_a_second_readme() {
   bd_setup || return 1
