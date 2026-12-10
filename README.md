@@ -73,13 +73,15 @@ loses Claude Code's built-in rules.
 | An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? |
 | Tests or CI | Claude surveys the project and proposes what it needs |
 | A review by Gemini or Claude | The review, with each finding checked |
-| Parallel sessions | The session coordinates others that build a spec at the same time. This needs the Claude desktop app |
+| A plan for parallel sessions | Claude writes a spec cut into streams, for you to approve, and ends the session there |
+| An approved plan run in parallel sessions | The session coordinates others that build it at the same time. Each writes its own outline, then builds it. This needs the Claude desktop app |
 | Codex reviews | Codex reviews specs too, for the rest of the session. This needs the Codex CLI, signed in |
 
-- The last two happen only when you ask. Claude never offers them.
+- The last three happen only when you ask. Claude never offers them.
 - Claude commits without asking. It asks before it merges into the main branch or
   pushes, and opens a pull request only when you ask. In parallel sessions, your go at
-  the start covers the merges.
+  the start of each wave covers the merges, and lets the coordinator approve each
+  stream's outline.
 - Specs are in `docs/specs/`. A build keeps its progress in `.toolbox/`, which git
   ignores, so it survives a compaction and another session can go on with it. Start
   that session in the main checkout: from another worktree it won't find the build.
@@ -89,7 +91,7 @@ loses Claude Code's built-in rules.
 | Part | Does |
 |---|---|
 | `rules.md`, `habits.md` | The rules and the testing habits. Every session starts with these, the standard, and the rules on models and shell commands |
-| `contracts/` | What each output must be: the standard for design and tests, specs, review findings and the build's ledger |
+| `contracts/` | What each output must be: the standard for design and tests, specs, review findings and the build's ledger. `contracts/streams.md` covers parallel plans and stream outlines |
 | `harness/` | What only Claude Code needs: models, plain shell commands, and the reviewers' sandbox |
 | `shared-files.txt` | The files that name nothing of one harness |
 | `hooks/` | Gives sessions and agents the text they start with, and shows an unfinished build after a compaction |
