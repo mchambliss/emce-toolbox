@@ -15,8 +15,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/contracts/ledger.md`. It gives the ledger's path and
 lines.
 
 1. Run `build-status`. If it shows this build, you're resuming it:
-   - call `EnterWorktree` with its working tree, unless you're already there;
-   - trust the ledger and `git log` over your memory;
+   - {{resume-worktree}};
+   - trust the ledger and `{{in-worktree}}git log` over your memory;
    - if a builder is still running, wait for its report;
    - a group with a `Group` line and no `done` or `set aside` lines is open. Once
      its builder has reported, review it, as in Build;
@@ -31,23 +31,22 @@ lines.
    Then, from the repository's top folder:
 
    ```bash
-   git check-ignore ".claude/worktrees/<name>"
+   git check-ignore "{{worktrees}}/<name>"
    ```
 
    If that prints nothing, git doesn't ignore the folder yet:
 
    ```bash
-   printf '\n.claude/worktrees/\n' >> "$(git rev-parse --git-path info/exclude)"
+   printf '\n{{worktrees}}/\n' >> "$(git rev-parse --git-path info/exclude)"
    ```
 
    Then create it:
 
    ```bash
-   git worktree add ".claude/worktrees/<name>" -b "<name>" HEAD
+   git worktree add "{{worktrees}}/<name>" -b "<name>" HEAD
    ```
 
-   Call `EnterWorktree` with its path. Don't let that tool create the worktree: it
-   can start from the remote's branch, without your local commits.
+   {{enter-worktree}}
 
    The new worktree has none of the ignored files, such as installed dependencies
    or local settings. Set it up as the project's docs say. If the main checkout has
@@ -57,14 +56,14 @@ lines.
    Then start the ledger.
 
    ```bash
-   mkdir -p ".toolbox/<name>" && printf '*\n' > .toolbox/.gitignore
+   {{in-worktree}}mkdir -p ".toolbox/<name>" && printf '*\n' > .toolbox/.gitignore
    ```
 
 5. Run the project's full check, unless a passing run on this code is already in
    this conversation. Send its output to a log, and read only what failed:
 
    ```bash
-   <full check> > ".toolbox/<name>/checks.log" 2>&1
+   {{in-worktree}}<full check> > ".toolbox/<name>/checks.log" 2>&1
    ```
 
    Give each command of a longer check its own redirect, with `>>` after the
@@ -74,7 +73,7 @@ lines.
 
 ## Build
 
-A group gets one `Group` line, holding what `git rev-parse HEAD` prints, written
+A group gets one `Group` line, holding what `{{in-worktree}}git rev-parse HEAD` prints, written
 when you start its first builder that commits, or before you commit its files
 yourself. Later builders that fix its findings add none.
 
@@ -86,6 +85,7 @@ yourself. Later builders that fix its findings add none.
 - **The prompt** holds the spec's path, the group, the rulings that touch it, and
   what earlier builders said it must know. For an outline, it holds the path of the
   spec it builds on too. It repeats nothing the spec says.
+  {{prompt-worktree}}
 - **Groups run at the same time** only when their files don't overlap. Tell those
   builders not to commit. Commit each group's files by itself, by path, one group
   after another, and review each group once all of them are committed. Commit
@@ -93,17 +93,17 @@ yourself. Later builders that fix its findings add none.
   of their reviews is over.
 - **After each report:**
   1. Look at the diff and the commits to confirm the report.
-  2. Run `review-prep group --ledger "<ledger>" --group <n>`. When later commits
+  2. Run `{{in-worktree}}review-prep group --ledger "<ledger>" --group <n>`. When later commits
      are already on the branch, add `--tip <commit>` with the group's last commit.
   3. Start one `emce-toolbox:reviewer` agent with `Read <prompt> and follow it.`
      Pass no model or effort.
   4. Read `${CLAUDE_PLUGIN_ROOT}/steps/findings.md`. Grade and fix the findings
      by its "Group or branch" column, and check the risks as it says. For the
      fixes and any later round:
-     - resume the group's builder with `SendMessage` when every fix is routine,
+     - resume the group's builder with `{{message}}` when every fix is routine,
        or when it ran as judgment work. Otherwise give the fixes to a new
        builder, as judgment work;
-     - when another round runs, resume the reviewer with `SendMessage`, naming
+     - when another round runs, resume the reviewer with `{{message}}`, naming
        the fixes' commits. If it is gone, start a fresh one with a new prompt
        from the command that made the first.
   5. Then add the `done` lines.
@@ -123,7 +123,7 @@ yourself. Later builders that fix its findings add none.
 - **Extra work or a better approach:** add it only if what the spec builds would be
   broken without it. Otherwise add an `Idea:` line, and don't act on it.
 - **A task that still fails after three attempts:** set it aside, as below.
-- **Ledger lines:** add them with the Edit tool.
+- **Ledger lines:** add them with {{edit-tool}}.
 
 Stop only for:
 
@@ -139,7 +139,7 @@ Stop only for:
 2. Stash what is left of the task:
 
    ```bash
-   git stash push --include-untracked -m "set aside: Task <id>"
+   {{in-worktree}}git stash push --include-untracked -m "set aside: Task <id>"
    ```
 
 3. Find the stash's commit, on the line with this branch and task. There is none if
@@ -147,17 +147,17 @@ Stop only for:
    or clear it.
 
    ```bash
-   git stash list --format="%H %gs"
+   {{in-worktree}}git stash list --format="%H %gs"
    ```
 
 4. Revert the task's commits, if it has any, newest first:
 
    ```bash
-   git revert --no-edit <commits>
+   {{in-worktree}}git revert --no-edit <commits>
    ```
 
-   On a conflict, keep what later tasks need, `git add` the files, and run
-   `git revert --continue`.
+   On a conflict, keep what later tasks need, `{{in-worktree}}git add` the files, and run
+   `{{in-worktree}}git revert --continue`.
 5. Run the tests for the code the revert touched, and confirm that they pass.
 6. Add the `set aside` line, with the stash's commit in its why. Do the same for
    every task that depends on this one.
@@ -173,7 +173,7 @@ Stop only for:
    Then run the full check again.
 
    ```bash
-   review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
+   {{in-worktree}}review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
    ```
 
    This prompt replaces the branch review's, whose review is over by then.
