@@ -10,6 +10,9 @@ wave.
 
 ## Start
 
+Read `${CLAUDE_PLUGIN_ROOT}/contracts/ledger.md`. It gives the ledger's path and
+lines.
+
 1. Run `build-status`. If it shows this build, you're resuming it:
    - call `EnterWorktree` with its working tree, unless you're already there;
    - trust the ledger and `git log` over your memory;
@@ -67,26 +70,6 @@ wave.
    first.
 
    For each failure that was already there, add a `Ruling:` line that says so.
-
-## The ledger
-
-`.toolbox/<name>/progress.md`, in the working tree. It is what survives a
-compaction, so add each line as soon as it is true.
-
-```text
-# Ledger: <spec path>
-Part: <the groups this build covers>
-Base: <the branch this one started from>
-Worktree: <made by this build | already here>
-Group <group>: from <commit>
-Task <group>.<task>: done (<commits>)
-Task <group>.<task>: set aside — <why> — <cost if wrong>
-Ruling: <decision> — <why> — <cost if wrong>
-Idea: <idea> (from <source>) — <your view>
-Open: <review finding> — <your position> — <cost if wrong>
-Review <round>: gemini <conversation>, claude <agent id>
-Finished: <full commit>
-```
 
 ## Build
 

@@ -38,8 +38,8 @@ check what they find. Run every command from the working tree under review.
    the working tree. Gemini's review is in `gemini-1.md`, and its command prints
    `ok conversation=<conversation>`. Claude's review is the agent's report.
 
-5. In a build, add a `Review` line to the ledger. For a reviewer that failed, write
-   its failure in place of its id.
+5. In a build, add a `Review` line to the ledger, with its entries as
+   `gemini <conversation>, claude <agent id>`.
 
 ## What to do with the findings
 

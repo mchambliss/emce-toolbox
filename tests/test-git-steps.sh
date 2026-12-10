@@ -6,6 +6,7 @@
 # Sourced by tests/emce-toolbox.test.sh.
 
 GS_BUILD="$REPO_ROOT/skills/build/SKILL.md"
+GS_LEDGER_CONTRACT="$REPO_ROOT/contracts/ledger.md"
 GS_LANDING="$REPO_ROOT/steps/landing.md"
 GS_COORDINATION="$REPO_ROOT/templates/coordination.md"
 GS_PARALLEL="$REPO_ROOT/steps/parallel.md"
@@ -61,8 +62,8 @@ gs_commit() {
 }
 
 # gs_start: a repository in a folder whose name holds a space, and a worktree of it
-# with a ledger, both made as the build skill says. Sets GS_REPO, GS_TREE and
-# GS_LEDGER.
+# with a ledger, made as the build skill and the ledger contract say. Sets GS_REPO,
+# GS_TREE and GS_LEDGER.
 gs_start() {
   export GIT_CONFIG_GLOBAL=/dev/null
   GS_REPO=$(new_repo "$TEST_TMP/a b") || return 1
@@ -75,15 +76,15 @@ gs_start() {
 $(gs_command "$GS_BUILD" 'git worktree add')" name thing
   assert_exit 0 "$GS_RC" || { printf '%s\n' "$GS_OUT"; return 1; }
   gs_run "$GS_TREE" "$(gs_command "$GS_BUILD" 'mkdir ')" name thing
-  GS_LEDGER=$(awk '/^## The ledger/ { on = 1 } on' "$GS_BUILD" | sed -n 's/^`\(\.toolbox\/[^`]*\)`.*/\1/p')
+  GS_LEDGER=$(awk '/^## The ledger/ { on = 1 } on' "$GS_LEDGER_CONTRACT" | sed -n 's/^`\(\.toolbox\/[^`]*\)`.*/\1/p')
   GS_LEDGER="$GS_TREE/${GS_LEDGER//<name>/thing}"
   gs_ledger | grep -v '^Finished' > "$GS_LEDGER"
   assert_eq "" "$(git -C "$GS_TREE" status --short)" "status with a new ledger, which a stash would take"
 }
 
-# gs_ledger: the build skill's ledger lines, filled in where a script reads them.
+# gs_ledger: the ledger contract's lines, filled in where a script reads them.
 gs_ledger() {
-  awk '/^## The ledger/ { on = 1 } on && /^```/ { if (code) exit; code = 1; next } code' "$GS_BUILD" |
+  awk '/^## The ledger/ { on = 1 } on && /^```/ { if (code) exit; code = 1; next } code' "$GS_LEDGER_CONTRACT" |
     sed -e 's|<spec path>|docs/specs/thing.md|' -e 's|<the groups this build covers>|groups 1 and 2|' \
       -e 's|<the branch this one started from>|main|'
 }
