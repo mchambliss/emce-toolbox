@@ -209,6 +209,8 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
   builds on. The code is the architecture.
 - The `spec-mandated` paragraph goes. The standard's closing line, in the
   copied section, sets the spec's limit.
+- "Don't report a problem that a ruling already names" gains "unless it breaks
+  the standard", so a ruling never hides a break.
 - `@STANDARD@` follows "Before the diff", with one line saying that the
   builders worked to it.
 - **Grades:** `must-fix` blocks a merge, and every break of the standard is
@@ -403,8 +405,9 @@ it. These change in `templates/coordination.md`, for streams:
   prompt carries the stream's copies and locks.
 - **A follow-up** is no longer a fast lane change. Give it to a builder, and
   have it reviewed by one `emce-toolbox:reviewer`, with the prompt from the
-  command below. Handle its findings as for a group. The next wave's outline is
-  as now.
+  command below. Handle its findings as for a group, except that a reviewer who
+  is gone is replaced with a new prompt from this command. The next wave's
+  outline is as now.
 
   ```text
   review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
