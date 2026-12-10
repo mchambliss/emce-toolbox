@@ -36,3 +36,4 @@ Write it in this order and nothing else, in plain words:
    answer.
 3. **Minor:** the same.
 4. **Solid:** one line on what not to touch.
+5. **Not checked:** each check a sandbox stopped, or `None`.
