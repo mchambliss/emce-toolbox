@@ -1,5 +1,6 @@
 # Tests that run the git commands written in skills/build/SKILL.md,
-# steps/landing.md and templates/coordination.md, to show that they lose no work,
+# steps/landing.md, steps/parallel.md and templates/coordination.md, to show that
+# they lose no work,
 # and the review commands written in steps/review.md, skills/build/SKILL.md and
 # templates/coordination.md.
 # Sourced by tests/emce-toolbox.test.sh.
@@ -7,6 +8,7 @@
 GS_BUILD="$REPO_ROOT/skills/build/SKILL.md"
 GS_LANDING="$REPO_ROOT/steps/landing.md"
 GS_COORDINATION="$REPO_ROOT/templates/coordination.md"
+GS_PARALLEL="$REPO_ROOT/steps/parallel.md"
 GS_REVIEW="$REPO_ROOT/steps/review.md"
 
 # gs_commands <file> <from> <to>: the lines of every bash block between the first
@@ -399,6 +401,26 @@ test_landing_never_removes_uncommitted_work() {
   gs_land_in_main
   gs_refused "an edit in the worktree"
   assert_eq edit "$(cat "$GS_TREE/shared")" "the edit"
+  git -C "$GS_TREE" checkout -q -- shared
+  git -C "$GS_REPO" config status.showUntrackedFiles no
+  printf 'after\n' > "$GS_TREE/after"
+  gs_land_in_main
+  gs_refused "a new file after step 1, with status.showUntrackedFiles=no"
+  assert_eq after "$(cat "$GS_TREE/after")" "the new file after step 1"
+}
+
+# Archiving a stream's session deletes its worktree, ignored files included.
+test_stream_archive_check_shows_what_the_worktree_still_holds() {
+  gs_start || return 1
+  git -C "$GS_REPO" config status.showUntrackedFiles no
+  printf 'local.db\n' >> "$GS_REPO/.git/info/exclude"
+  printf 'data\n' > "$GS_TREE/local.db"
+  printf 'new\n' > "$GS_TREE/new"
+  gs_run "$GS_REPO" "$(gs_commands "$GS_PARALLEL" '3. Archive it' '4. Call')" \
+    branch thing worktree "$GS_TREE"
+  assert_exit 0 "$GS_RC"
+  assert_contains "$GS_OUT" "?? new" "a new file"
+  assert_contains "$GS_OUT" "!! local.db" "an ignored file"
 }
 
 test_landing_never_overwrites_the_main_checkout() {

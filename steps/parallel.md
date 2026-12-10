@@ -22,6 +22,7 @@ Check each of these, and report it at kickoff.
 |---|---|
 | `start_session` is available | Streams can't run. Say so |
 | `git worktree list` shows this folder first, on `main` | Ask the owner to start the coordinator there |
+| `git status --short --untracked-files=normal` prints nothing | Ask the owner to commit or move it. A stream's merge stops at a file it would overwrite |
 | The project has a check command | One stream adds it, and the others wait for that merge |
 | `review-check agy` prints `ok`, and then `agy-review --check` does | Claude reviews alone. Quote the line |
 | `get_session` with `"self"` shows `remoteControlState` as `"on"` | Notifications don't reach the owner's phone |
@@ -103,11 +104,13 @@ the owner didn't start.
    both to the checkpoint.
 2. Update the table. Message every working stream that waited for this merge.
 3. Archive it with `archive_session`, if the owner allowed that, you have no more work
-   for it, its report is on `main`, and both of these print nothing:
+   for it, its report is on `main`, and these print nothing but `!!` lines for
+   ignored files that can be made again or are in `.toolbox/`. Archiving deletes
+   them.
 
    ```bash
    git log --oneline "main..<branch>"
-   git -C "<worktree>" status --short --untracked-files=normal
+   git -C "<worktree>" status --short --ignored --untracked-files=normal
    ```
 
 4. Call `get_usage`. Below 80% of the weekly limit, wake the next stream that can

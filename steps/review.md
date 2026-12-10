@@ -83,7 +83,7 @@ a reason. Count one that both raised once.
 
 3. Resume Claude with `SendMessage` to the agent's id:
    `Read <folder>/review-<round>.md and follow it.` If that agent is gone, start a
-   fresh one on the whole range, with a new prompt from `review-prep`.
+   fresh one with a new prompt from the command that made the first.
 
 4. Wait for whichever reviewers ran. Until then, change nothing in the working
    tree. In a build, add the new `Review <round>:` line to the ledger once they

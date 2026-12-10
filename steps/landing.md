@@ -54,7 +54,7 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
    this command instead:
 
    ```bash
-   git -C "<main checkout>" worktree remove "<worktree>" && git -C "<main checkout>" branch -d "<branch>"
+   git -C "<main checkout>" -c status.showUntrackedFiles=normal worktree remove "<worktree>" && git -C "<main checkout>" branch -d "<branch>"
    ```
 
 **When git refuses**
@@ -70,7 +70,8 @@ landed. First change its status to `Status: approved <date>`, and commit only th
 
 ## Keep
 
-Say where the branch and the worktree are.
+Say where the branch and the worktree are. If another wave follows, it waits until
+this one lands.
 
 ## A pull request
 
