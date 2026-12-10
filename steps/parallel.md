@@ -18,7 +18,8 @@ real name.
 Write yours in the main checkout. Commit each change at once, by path.
 
 Only you edit the spec. Keep it current: each interface change, each piece of shared
-work and its owner, and each later wave's cut. Write no other design.
+work and its owner, and each later wave's cut, with its seam outlines. Write no
+other design.
 
 ## Before starting
 
