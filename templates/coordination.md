@@ -6,21 +6,19 @@ the owner made it. Where it differs from a skill or steps file, follow this file
 
 ## Owner decisions
 
-- <date>: wave <n> and its streams are approved. So is each stream's merge into
-  `main`, made as the rules below say. Pushing isn't.
+- <date>: wave <n>, its cut and its seam outlines are approved. So is each
+  stream's merge into `main`, made as the rules below say, and the coordinator's
+  approval of each outline that passes review and stays in its stream's scope.
+  Pushing isn't.
 
 ## Streams
 
-| Stream | Session id | Groups | Owns | May add to | Waits for | Status |
-|---|---|---|---|---|---|---|
-| coordinator: <title> | `<session id>` | | The spec, and `docs/build/` except the reports | | | |
-| <stream> | `<session id>` | <groups> | <paths> | <shared files> | <stream and what it merges> | <waiting, working, merged or archived> |
+What each stream owns, adds to and waits for is in its entry in the spec's cut.
 
-## Shared files
-
-| File | How to add to it |
-|---|---|
-| <file> | <such as one entry per line, in sorted order> |
+| Stream | Session id | Outline | Status |
+|---|---|---|---|
+| coordinator: <title> | `<session id>` | | |
+| <stream> | `<session id>` | `<outline path>` | <waiting, outlining, building, merged or archived> |
 
 ## Shared on this computer
 
@@ -35,7 +33,7 @@ the owner made it. Where it differs from a skill or steps file, follow this file
 
 ## Rules for every stream
 
-**Start.** If your start message says to wait, read this file and the outline, then
+**Start.** If your start message says to wait, read this file and the spec, then
 end your turn. A message wakes you. Then take what is new on `main`, with the first
 command, or with the second if you already have commits:
 
@@ -43,6 +41,34 @@ command, or with the second if you already have commits:
 git merge --ff-only main
 git rebase main
 ```
+
+**Your outline.** A seam stream builds from its approved outline once woken. Any
+other stream writes its outline first:
+
+1. Write it from your entry in the cut, by both contracts, in the outline's file,
+   starting with the lines the streams contract gives. If it can't keep to the
+   streams contract on size or shared units, ask the coordinator before its review.
+2. Just before its review, commit it and take what is new on `main`, as above, so
+   that the review sees every outline approved so far. Have it reviewed with
+   `review-prep spec --doc "<outline>"`, and handle the findings as for a spec.
+3. Ask the coordinator for approval. List what a spec's handover lists about its
+   findings, and confirm that the outline stays in your scope. On approval, set its
+   status line by the streams contract, commit, and merge at once, as below, while
+   your branch holds nothing but the outline. There is no branch review and no
+   report, since no code moves.
+4. Build once what you wait for has merged, taking the outline as your spec. The
+   coordinator wakes you then.
+
+When the coordinator changes what your outline relies on, such as an interface or
+the work you're given:
+
+- Before you build, revise the outline, have it reviewed again, get approval, and
+  merge it again.
+- While you build, take the change by the rebase rule below, between groups. Where
+  it touches a group you haven't built, revise that part of the outline on your
+  branch, have it reviewed with `review-prep spec --doc "<outline>"`, and get
+  approval before that group builds. It reaches `main` with your branch, never
+  early.
 
 **Build** with the `emce-toolbox:build` skill, except here:
 
@@ -66,8 +92,10 @@ git rebase main
 
 **Files**
 
-- Touch only what you own, what you may add to, and your report.
-- Only the coordinator edits the spec and this file. Your builders and reviewers
+- Touch only what your entry in the cut gives you, your outline and your report.
+  Add to a shared file as the cut says.
+- The coordinator owns the spec and `docs/build/`, except the outlines and the
+  reports. Your builders and reviewers
   read your branch's copy of the spec. So when the coordinator changes it, and again
   before the branch review, commit your work and run `git rebase main`. Do that only
   between groups: no builder or reviewer running, and every committed group with
@@ -141,11 +169,9 @@ groups in the last one:
 review-prep branch --ledger "<ledger>" --part "<groups>"
 ```
 
-**When the coordinator asks for a follow-up or the next wave's outline,** there is
-no branch review and no report. For the outline, you may edit the spec, and you have
-it reviewed as a spec. Give a follow-up to a builder, and have it reviewed by one
-`emce-toolbox:reviewer` agent, with the prompt from this command. Handle its findings
-as for a group.
+**When the coordinator asks for a follow-up,** there is no branch review and no
+report. Give it to a builder, and have it reviewed by one `emce-toolbox:reviewer`
+agent, with the prompt from this command. Handle its findings as for a group.
 
 ```bash
 review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
