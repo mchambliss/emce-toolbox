@@ -1,7 +1,8 @@
 # Build coordination: <project>
 
 Several sessions, called streams, build `<spec path>` at the same time. This file
-speaks for the owner. Where it differs from a skill or steps file, follow this file.
+speaks for the owner, and never records a shortcut as the owner's decision unless
+the owner made it. Where it differs from a skill or steps file, follow this file.
 
 ## Owner decisions
 
@@ -50,6 +51,8 @@ git rebase main
 | Makes a worktree | Already have one |
 | Starts the ledger | Write `Base: main`, and add this line, so that you see it after a compaction: `Rules: run git show main:docs/build/coordination.md and follow it` |
 | Stops, or asks the owner | Message the coordinator |
+| Widens a group, or rules against a shortcut in the spec | Only inside what you own. A fix that needs other files, such as extracting code another stream owns, or a ruling against the spec, goes to the coordinator first |
+| Starts a reviewer | Add your own copies and locks to its prompt |
 | Writes the next wave's outline | Skip that |
 | Writes the closing report | Write it to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
 | Adds the `Finished:` line, then lands | Merge as below, without asking. Add the line after your last merge |
@@ -69,11 +72,13 @@ git rebase main
 - Only the coordinator edits the spec and this file. Your builders and reviewers
   read your branch's copy of the spec. So when the coordinator changes it, and again
   before the branch review, commit your work and run `git rebase main`. Do that only
-  while no builder is running.
+  between groups: no builder or reviewer running, and every committed group with
+  its `done` lines. A rebase changes commit hashes, so no group may be open across
+  one.
 - Never push. Never switch the main checkout's branch or leave changes in it.
 
 **Tests.** Use your own copy of what can be copied, and take the lock for the rest.
-Your builders and your reviewer don't see this file, so put both in their prompts.
+Your builders and your reviewers don't see this file, so put both in their prompts.
 
 Take a lock with the Bash tool's `run_in_background`:
 
@@ -138,7 +143,14 @@ groups in the last one:
 review-prep branch --ledger "<ledger>" --part "<groups>"
 ```
 
-**When the coordinator asks for a small follow-up or the next wave's outline,** there
-is no branch review and no report. Do a follow-up as a fast lane change, and have an
-outline reviewed as a spec. For the outline, you may edit the spec. Merge as above,
-and put what the owner must know in your message.
+**When the coordinator asks for a follow-up or the next wave's outline,** there is
+no branch review and no report. For the outline, you may edit the spec, and you have
+it reviewed as a spec. Give a follow-up to a builder, and have it reviewed by one
+`emce-toolbox:reviewer` agent, with the prompt from this command. Handle its findings
+as for a group.
+
+```bash
+review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
+```
+
+Merge as above, and put what the owner must know in your message.

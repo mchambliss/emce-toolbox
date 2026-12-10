@@ -1,6 +1,7 @@
 # Tests that run the git commands written in skills/build/SKILL.md,
 # steps/landing.md and templates/coordination.md, to show that they lose no work,
-# and the review commands written in steps/review.md and skills/build/SKILL.md.
+# and the review commands written in steps/review.md, skills/build/SKILL.md and
+# templates/coordination.md.
 # Sourced by tests/emce-toolbox.test.sh.
 
 GS_BUILD="$REPO_ROOT/skills/build/SKILL.md"
@@ -252,6 +253,22 @@ test_review_command_for_a_fix_after_the_full_check() {
 range=$before..$(git -C "$GS_TREE" rev-parse HEAD)
 " "$GS_OUT" "output"
   assert_contains "$(cat "$GS_TREE/.toolbox/thing/review-branch.md")" "built here: $part" "the part in the prompt"
+}
+
+test_review_command_for_a_streams_follow_up() {
+  local command before
+  gs_start || return 1
+  PATH="$REPO_ROOT/bin:$PATH"
+  command=$(gs_command "$GS_COORDINATION" 'review-prep branch --base') || return 1
+  before=$(git -C "$GS_TREE" rev-parse HEAD)
+  printf 'more\n' > "$GS_TREE/more" && gs_commit "$GS_TREE" "A follow-up"
+  gs_run "$GS_TREE" "$command" \
+    'commit before the follow-up' "$before" spec docs/specs/thing.md 'the follow-up' 'the more file'
+  assert_eq "prompt=$GS_TREE/.toolbox/thing/review-branch.md
+range=$before..$(git -C "$GS_TREE" rev-parse HEAD)
+" "$GS_OUT" "output"
+  assert_contains "$(cat "$GS_TREE/.toolbox/thing/review-branch.md")" "Spec: \`$GS_TREE/docs/specs/thing.md\`
+- Part of the spec built here: the more file" "the spec and the part in the prompt"
 }
 
 test_agy_review_commands_in_the_text() {

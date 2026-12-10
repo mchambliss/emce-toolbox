@@ -33,8 +33,8 @@ Check each of these, and report it at kickoff.
 - Give each a whole feature, at most Medium in size: about 12 tasks.
 - Every path has one owner. List the shared files that several streams add to, with
   how to add to them.
-- The stream that builds a shared interface merges it early. Others that need it wait
-  until it is on `main`.
+- The stream that builds a shared interface, or a shared unit from the outline's
+  shape, merges it early. Others that need it wait until it is on `main`.
 - One named stream also runs the full check on `main`, after every other has merged.
 - Look for what two streams' tests would collide on, such as ports, data, build
   folders and the screen. Each stream gets its own copy. What can't be copied gets a
@@ -84,15 +84,17 @@ the owner didn't start.
 
 ## While streams work
 
-- **Answer questions** with `SendMessage`. A ruling that others need goes into the
-  coordination doc first.
+- **Answer questions** with `SendMessage`, by the standard, the sound way. Work the
+  standard needs is part of the spec. Neither a ruling nor the spec excuses a break
+  of the standard, unless the spec records the owner's decision to allow it. A
+  ruling that others need goes into the coordination doc first.
 - **A change to the spec** is yours to decide and make. Tell every stream it touches.
 - **Work that comes up after a merge,** such as a follow-up or an interface change,
   goes to the spare. Say what to build and which files it owns, and update the table.
-- **What only the owner can decide,** such as extra scope, or anything destructive or
-  security-sensitive, goes into the checkpoint. Send one `PushNotification` under 200
-  characters that starts with the decision. Streams carry on with whatever doesn't
-  depend on it.
+- **What only the owner can decide,** such as extra scope, a shortcut, or anything
+  destructive or security-sensitive, goes into the checkpoint. Send one
+  `PushNotification` under 200 characters that starts with the decision. Streams
+  carry on with whatever doesn't depend on it.
 - **If the app wakes you without a message,** look for a stream that stopped early.
   Message it. If it is dead, give the spare its groups and the path of its worktree,
   which holds its branch, its ledger and any unfinished work.
@@ -116,7 +118,7 @@ the owner didn't start.
 ## At a pause
 
 1. When every other stream has merged, ask the one you named to run the full check
-   on `main`.
+   on `main`. A fix for what it finds is a follow-up.
 2. If another wave follows, ask a stream with nothing left to do, such as the spare,
    to write its outline into the spec, in the form the `emce-toolbox:brainstorm`
    skill gives. It has the outline reviewed and merges it.
