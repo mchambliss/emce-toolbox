@@ -12,7 +12,7 @@ layers from one repository.
 |---|---|---|
 | Contracts | What each output must be | `contracts/` |
 | Shared rules | How the owner's session works, and how any agent works | `rules.md`, `habits.md` |
-| Harness rules | What only Claude Code needs, in sessions and agents | `harness/` |
+| Harness rules | What only Claude Code needs, in sessions, agents and review prompts | `harness/` |
 | Procedures | The steps one role follows | `skills/`, `steps/`, `agents/`, `templates/` |
 
 - `shared-files.txt` lists the harness-neutral files. A neutral file names

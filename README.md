@@ -88,7 +88,7 @@ loses Claude Code's built-in rules.
 
 | Part | Does |
 |---|---|
-| `rules.md`, `habits.md` | The rules and the testing habits that every session starts with |
+| `rules.md`, `habits.md` | The rules and the testing habits. Every session starts with these, the standard, and the rules on models and shell commands |
 | `contracts/` | What each output must be: the standard for design and tests, specs, review findings and the build's ledger |
 | `harness/` | What only Claude Code needs: models, plain shell commands, and the reviewers' sandbox |
 | `shared-files.txt` | The files that name nothing of one harness |
