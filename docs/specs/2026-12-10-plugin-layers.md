@@ -10,7 +10,9 @@ file, and the copies drift:
 - The spec writer is told to give exact values, the files each group touches
   and what is left to the builder. The spec reviewer checks none of them.
 - The code reviewer grades a missing test by whether the spec gave that check to
-  an agent run or a person. The spec writer is never told it can.
+  an agent run or a person. The spec writer is never told it can. The code
+  reviewer also grades swallowed errors and silent inputs by rules no builder
+  gets.
 - Grades are defined in three files, the sandbox paragraph in both review
   templates, and the plain-shell rule in three files.
 - The Antigravity plugin says the same things in other words. Its `rules.md`
@@ -26,13 +28,15 @@ The next step brings the Antigravity plugin into one repository with this one.
 1. Each expectation that more than one role shares lives in one file. It
    reaches every role that writes, checks or relies on it, by delivery, never by
    a copy.
-2. A reviewer judges only against a contract, and whoever writes that output
-   receives the same contract. A rule that lives only in a role's own file is
-   never graded.
+2. A reviewer judges only against a contract, or the spec being built, and
+   whoever writes that output receives the same contract. A review template
+   says only how to check: what to read, in what order, what evidence to give,
+   and how to report. A rule that lives only in a role's own file is never
+   graded.
 3. The harness-neutral files are listed, name nothing of one harness, and a test
    holds them to that. Harness mechanics stay in harness files.
 4. `AGENTS.md` states the architecture as the rule for every later change.
-5. The gaps above are closed.
+5. The first three gaps above are closed.
 6. Version 0.3.0.
 
 ## Non-goals
@@ -64,8 +68,9 @@ The next step brings the Antigravity plugin into one repository with this one.
   into the text.
 - The startup budget rises only on the owner's word.
 - Claude Code caps a hook's output at 10,000 characters.
-- In the plugin's text, Claude Code fills in `${CLAUDE_PLUGIN_ROOT}` only in
-  skills. Steps files name their neighbors by "this file's folder".
+- Claude Code fills in `${CLAUDE_PLUGIN_ROOT}` in skill, command and agent text,
+  not in a file one of them reads. Steps files name their neighbors by "this
+  file's folder".
 - Gemini and Codex reviewers get only the prompt file.
 
 ## Approaches
@@ -75,7 +80,7 @@ The next step brings the Antigravity plugin into one repository with this one.
 | A | Keep the layout. Add a rule and a table of writer–reviewer pairs to `AGENTS.md` | Rejected: careful hand-syncing is what produced the gaps |
 | B | Contracts and shared rules in files of their own, delivered at run time by hooks, `review-prep` and reads | Picked by the owner. It is how the standard already works |
 | C | Copy shared text into the shipped files before each release, with a test that they are current | Rejected: two copies of each text in the repository, easy to edit the wrong one, and text needed only sometimes loads every time |
-| — | Skills pull in contracts with `!` command lines | Dropped: a blocking permission rule or `disableSkillShellExecution` stops the whole skill loading, and Cowork replaces the line |
+| — | Skills pull in contracts with `!` command lines | Dropped: a deny rule that matches the command stops the skill loading, and `disableSkillShellExecution` or Cowork loads it without the contract |
 
 ## Design
 
@@ -93,7 +98,7 @@ the standard is shared by delivery: `hooks/session-start` and
 |---|---|---|
 | Contracts | What each output must be | `contracts/` |
 | Shared rules | How the owner's session works, and how any agent works | `rules.md`, `habits.md` |
-| Harness rules | What only Claude Code needs, in every session and agent | `harness/` |
+| Harness rules | What only Claude Code needs, in sessions and agents | `harness/` |
 | Procedures | The steps one role follows | `skills/`, `steps/`, `agents/`, `templates/` |
 
 `shared-files.txt` lists the harness-neutral files: `rules.md`, `habits.md`,
@@ -112,17 +117,25 @@ Each describes the output, not the role that writes it, as the standard does.
 
 | File | Holds | From |
 |---|---|---|
-| `contracts/standard.md` | The standard, unchanged | `habits.md`, `## The standard` |
+| `contracts/standard.md` | The standard, with two rules added | `habits.md`, `## The standard`; the added rules from item 1 of the branch template |
 | `contracts/spec.md` | Sizes and the form each takes, waves, status lines, what a marked risk is, and the form of a spec and its outline | The brainstorm skill's Sizes table less its review column, Waves, and The form of a spec, with the gap fixes below |
 | `contracts/findings.md` | The grades for a spec or outline and for a group or branch, how a missing check is graded, and what isn't a finding | The spec template's Grades, Not findings and its rule on facts; the branch template's Grades, Missing checks and its paragraph of non-findings; the Grades row of `steps/review.md` |
 | `contracts/ledger.md` | The ledger's path, its lines and what each means | The build skill's "The ledger" |
+
+The standard gains the two rules the branch template grades by and no builder
+gets: where the spec is silent about an input, do what a reasonable user would
+expect, and never swallow an error that nothing handles.
 
 These move into `contracts/spec.md` from the spec template's checks, so that the
 writer gets them:
 
 - every requirement reaches a task, and every task traces to a requirement;
+- every requirement has one reading, a builder never has to guess where a wrong
+  guess would change the result, and no two sections contradict each other;
 - each requirement's check says who runs it: a test, an agent run, or a person,
   as a hand check;
+- a task is marked for a risk of data loss, a security hole or a concurrency
+  bug, and for no other;
 - no placeholders;
 - each choice about an interface, a dependency, a data format or a migration is a
   stated decision;
@@ -130,28 +143,40 @@ writer gets them:
 - the outside facts table holds every fact a decision rests on, such as versions,
   APIs, platform capabilities and limits.
 
+From the brainstorm skill, `contracts/spec.md` keeps only what the output must
+hold: when the project has no quick way to run one test, or no CI that runs the
+same commands, the first group sets that up, or the spec says why not.
+
+`contracts/ledger.md` writes the review line as one entry per reviewer that ran,
+naming no reviewer. `steps/review.md` names them as now, so a ledger reads the
+same. No script reads that line.
+
 ### Harness rules
 
-| File | Holds | From |
-|---|---|---|
-| `harness/rules.md` | The model and effort for each kind of work, and plain shell commands | `rules.md`, Subagents; the shell rule in the builder, the reviewer and the build skill |
-| `harness/sandbox.md` | What an outside reviewer's sandbox allows | Both templates' sandbox paragraphs, joined |
+| File | Holds | Reaches | From |
+|---|---|---|---|
+| `harness/rules.md` | The model and effort for routine work, lookups and judgment work | Sessions | `rules.md`, Subagents, and the models in the build skill and `steps/review.md` |
+| `harness/shell.md` | Plain shell commands | Sessions, the builder and the reviewer | The shell rule in both agents and the build skill |
+| `harness/sandbox.md` | What an outside reviewer's sandbox allows | Review prompts | Both templates' sandbox paragraphs, joined |
 
 What routine and judgment work are is neutral. It moves from the build skill to
 `rules.md`, with the rule to judge it from the work, not from a label in a spec.
-`harness/rules.md` gives each kind its model.
+Lookups count as routine. `harness/rules.md` gives routine work and lookups
+`model: sonnet` and `effort: medium`, and judgment work Opus at `high`, with
+neither passed to the plugin's own agents, which carry it. It keeps "never Haiku
+or Fable" and "never a stronger model or effort".
 
 ### Procedures
 
 | Change | Files |
 |---|---|
-| Brainstorm reads `contracts/spec.md` before it sizes or writes a spec, after "just dive in" too. It keeps its steps, the review column as its rule for step 8, and its handover list | `skills/brainstorm/SKILL.md` |
-| A later wave's outline is written to `contracts/spec.md` | The build skill's Finish step 3, and At a pause step 2 in `steps/parallel.md` |
+| Brainstorm reads `contracts/spec.md` before it sizes or writes a spec, after "just dive in" too. It keeps its steps, the review column as its rule for step 8, its handover list, and its instruction to load `emce-toolbox:foundations` while it writes when the project lacks a quick test command or CI that runs the same commands | `skills/brainstorm/SKILL.md` |
+| A later wave's outline is written in the form `contracts/spec.md` gives | The build skill's Finish step 3, and At a pause step 2 in `steps/parallel.md` |
 | Findings handling leaves running reviews. `steps/findings.md` holds the findings table less its Grades row, the fix pass and the risks. `steps/review.md` runs reviewers and points to it, and so does the build skill's step 4 | `steps/findings.md`, `steps/review.md`, `skills/build/SKILL.md` |
-| A fix list goes to a builder on the routine model and effort only when every fix is routine work | `steps/findings.md` |
-| The build skill reads `contracts/ledger.md` at Start, before step 1. Its model paragraph uses the kinds of work from `rules.md` and the models from `harness/rules.md`. It keeps "Add ledger lines with the Edit tool" | `skills/build/SKILL.md` |
-| The spec template fills in the standard, the form, the grades and the sandbox. Its own checks are only what a reviewer adds: two readings, guesses, contradictions, facts that look wrong, and the wave scope | `templates/spec-review.md` |
-| The branch template fills in the grades and the sandbox. The order of its checks stays | `templates/branch-review.md` |
+| A fix list goes to a builder on the routine model and effort only when every fix is routine work, and on the judgment model otherwise | `steps/findings.md` |
+| The build skill reads `contracts/ledger.md` at Start, before step 1. Its model paragraph passes the routine model and effort for a routine group and the judgment model otherwise, and names no model itself. It loses its shell rule and keeps "Add ledger lines with the Edit tool" | `skills/build/SKILL.md` |
+| The spec template fills in the standard, the form, the grades and the sandbox. Its own text says how to check: read the spec and the code it builds on, check its facts, keep to the wave's scope, and report | `templates/spec-review.md` |
+| The branch template fills in the grades and the sandbox. The order of its checks stays. Item 1 judges correctness by the spec and the standard, and states no rule of its own | `templates/branch-review.md` |
 | The builder and reviewer agents lose the shell rule | `agents/builder.md`, `agents/reviewer.md` |
 
 Roles that rely on the ledger keep naming its lines, as they do now.
@@ -160,9 +185,9 @@ Roles that rely on the ledger keep naming its lines, as they do now.
 
 | Text | Reaches | Through |
 |---|---|---|
-| `rules.md`, `harness/rules.md`, `habits.md`, `contracts/standard.md` | Every session, in that order | `hooks/session-start` |
-| `habits.md`, `contracts/standard.md`, `harness/rules.md` | The builder | `hooks/agent-start` |
-| `harness/rules.md` | The reviewer agent | `hooks/agent-start` |
+| `rules.md`, `harness/rules.md`, `harness/shell.md`, `habits.md`, `contracts/standard.md` | Every session, in that order | `hooks/session-start` |
+| `habits.md`, `contracts/standard.md`, `harness/shell.md` | The builder | `hooks/agent-start` |
+| `harness/shell.md` | The reviewer agent | `hooks/agent-start` |
 | `contracts/standard.md`, `contracts/findings.md`, `harness/sandbox.md` | Every review prompt | `review-prep`: `@STANDARD@`, `@GRADES@`, `@SANDBOX@` |
 | `contracts/spec.md` | Spec and outline review prompts | `review-prep`: `@SPECFORM@` |
 | `contracts/spec.md` | Whoever writes a spec or an outline | A read from brainstorm, build and parallel sessions |
@@ -184,10 +209,12 @@ change follows it, and holds:
   name;
 - one source: a rule that more than one role shares lives in its layer, and
   reaches roles by a hook, a fill or a read, never a copy;
-- a reviewer judges only against a contract, and whoever writes that output
-  receives it; a rule only in a role's own file is never graded; a role that
-  relies on part of an output names it as the contract does;
-- the delivery table;
+- a reviewer judges only against a contract or the spec being built, and whoever
+  writes that output receives the contract; a review template says only how to
+  check; a rule only in a role's own file is never graded; a role that relies on
+  part of an output names it as the contract does;
+- where delivery lives: `hooks/session-start`, `hooks/hooks.json`,
+  `review-prep`'s fills, and the reads in procedures;
 - for a new or changed rule: put it in its layer first; for a contract, check
   that every role that writes, checks or relies on it still gets it; a new term
   of one harness joins the neutrality test's list;
@@ -204,7 +231,7 @@ what several roles share, and the budget covers the startup text.
 - 2026-12-10: `AGENTS.md` states the architecture as the rule for every change.
 - 2026-12-10: version 0.3.0.
 - Needs the owner's word at approval: the startup budget rises from 5,500 to
-  6,200 characters.
+  6,500 characters.
 
 ## My own calls
 
@@ -214,17 +241,22 @@ what several roles share, and the budget covers the startup text.
   rely on its lines.
 - Findings handling leaves `steps/review.md`, so that both harnesses can share
   it.
+- Rules a reviewer grades by move into contracts the writer gets: the spec
+  checks into `contracts/spec.md`, and the two correctness rules into the
+  standard.
 - What routine and judgment work are goes in `rules.md`, in the startup text:
   only the owner's session routes work, and the build skill and findings handling
-  both use it. That and the shell rule are why the budget rises.
-- The plain-shell rule lives once, in `harness/rules.md`. Every session, the
-  builder and the reviewer get it. The reviewer getting it at start is new; it
-  still gets no habits.
+  both use it. That, the shell rule and the two correctness rules are why the
+  budget rises.
+- Models live only in `harness/rules.md`, for sessions alone. The plain-shell
+  rule lives only in `harness/shell.md`, which sessions and both agents get. The
+  reviewer getting it at start is new; it still gets no habits.
 - Fill names are one word, as `review-prep`'s pattern requires.
 - `shared-files.txt` is the one list of neutral files. The test reads it, and so
   will the shared repository.
 - The neutrality test checks a list of words. It misses rewording, so reviews
   still check the rule.
+- `AGENTS.md` says where delivery lives, not a copy of it.
 - Claude's wording is the source. Settling the Antigravity plugin's drifted
   wording waits for the shared repository.
 
@@ -232,16 +264,17 @@ what several roles share, and the budget covers the startup text.
 
 | Fact | Source | Checked |
 |---|---|---|
-| Claude Code fills in `${CLAUDE_PLUGIN_ROOT}` in a plugin skill's text. A file read with the Read tool isn't a skill | https://code.claude.com/docs/en/skills.md, the table of variables: "Substituted only in plugin skills" | 2026-12-10 |
+| Claude Code fills in `${CLAUDE_PLUGIN_ROOT}` in a plugin's skill, command and agent text, and in hook commands. It isn't in the environment of commands the agent runs | https://code.claude.com/docs/en/plugins-reference.md, "Where each variable resolves" | 2026-12-10 |
 | A hook's `additionalContext` and plain output are capped at 10,000 characters. Over that, the agent gets a file path and a preview of 2,000 characters | https://code.claude.com/docs/en/hooks.md, output limits | 2026-12-10 |
 | A `SubagentStart` hook can add context, matched on the agent's type, such as `^emce-toolbox:builder$` | hooks.md, and today's builder hook: `test_builder_gets_the_habits` and `tests/scenarios.sh --scenario agents` | 2026-12-10 |
-| A skill's `!` command line that permissions don't allow stops the skill loading. `disableSkillShellExecution` turns them off, and Cowork replaces them | skills.md, "Inject dynamic context" | 2026-12-10 |
+| A skill's `!` command line that a deny rule matches stops the skill loading. `disableSkillShellExecution` replaces each line with a placeholder, and so does Cowork | https://code.claude.com/docs/en/skills.md, "Inject dynamic context" and "How Claude Code handles the body of a synced skill" | 2026-12-10 |
 | Installed Claude Code | `claude --version`: 2.1.341 | 2026-12-10 |
 
 ## Left to the builder
 
 - Wording where moved text changes voice to describe an output.
-- The order of sections inside a contract.
+- The order of sections inside a contract, and where the standard's two new
+  rules sit in it.
 - Test helpers, in the patterns the test files use now.
 
 ## Build outline
@@ -251,8 +284,8 @@ what several roles share, and the budget covers the startup text.
 ### Shape
 
 - **Text units:** the contracts and harness rules above. Group 1 writes
-  `contracts/standard.md` and `harness/rules.md`, group 2 the other contracts,
-  and group 3 `harness/sandbox.md`.
+  `contracts/standard.md`, `harness/rules.md` and `harness/shell.md`, group 2 the
+  other contracts, and group 3 `harness/sandbox.md`.
 - **`hooks/agent-start <file>...`,** which replaces `hooks/builder-start`. It
   resolves each file under the plugin's folder, and prints the text of those it
   can read as one `SubagentStart` `additionalContext`, with the JSON built in
@@ -261,7 +294,8 @@ what several roles share, and the budget covers the startup text.
   whole. Group 1 builds it with `@STANDARD@`, and group 3 adds the rest.
 - **`shared-files.txt`:** one path per line. A path that ends in `/` means every
   file under it. Group 4.
-- **`tests/test-layers.sh`,** the area `layers`. Group 4.
+- **`tests/test-layers.sh`,** the area `layers`. It joins each file's lines
+  before it matches, as `nm_paths` does. Group 4.
 - **New rules and their owners:** the architecture, `AGENTS.md`; neutrality,
   `tests/test-layers.sh`; delivery, the hooks and `review-prep`.
 - **Large files:** none. The build skill shrinks.
@@ -272,20 +306,20 @@ what several roles share, and the budget covers the startup text.
 
 | Task | What | Files |
 |---|---|---|
-| 1.1 | The standard moves to `contracts/standard.md`. `harness/rules.md`. The session hook prints the startup text. `review-prep` fills `@STANDARD@` from the file. The budget test covers the startup text. The tests that scan the text scan `contracts/` and `harness/` too | `contracts/standard.md`, `habits.md`, `harness/rules.md`, `rules.md`, `hooks/session-start`, `bin/review-prep`, `tests/test-hooks.sh`, `tests/test-review-prep.sh`, `tests/test-names.sh` |
-| 1.2 | `hooks/agent-start` for the builder and the reviewer. The agents lose the shell rule | `hooks/agent-start`, `hooks/hooks.json`, `agents/builder.md`, `agents/reviewer.md`, `tests/test-hooks.sh`, the comment in `tests/scenarios.sh` |
-| 2.1 | `contracts/spec.md`. Brainstorm reads it. Later outlines are written to it | `contracts/spec.md`, `skills/brainstorm/SKILL.md`, `skills/build/SKILL.md`, `steps/parallel.md` |
+| 1.1 | The standard moves to `contracts/standard.md`, with its two new rules. `harness/rules.md` and `harness/shell.md`. The session hook prints the startup text. `review-prep` fills `@STANDARD@` from the file. The budget test covers the startup text. The tests that scan the text scan `contracts/` and `harness/` too | `contracts/standard.md`, `habits.md`, `harness/rules.md`, `harness/shell.md`, `rules.md`, `hooks/session-start`, `bin/review-prep`, `tests/test-hooks.sh`, `tests/test-review-prep.sh`, `tests/test-names.sh`, `tests/test-commands.sh` |
+| 1.2 | `hooks/agent-start` for the builder and the reviewer. Both agents and the build skill lose the shell rule. The agents scenario checks what each agent gets | `hooks/agent-start`, `hooks/builder-start` (removed), `hooks/hooks.json`, `agents/builder.md`, `agents/reviewer.md`, `skills/build/SKILL.md`, `tests/test-hooks.sh`, `tests/judge.sh`, `tests/test-scenarios.sh`, `tests/scenarios.sh` |
+| 2.1 | `contracts/spec.md`. Brainstorm reads it. Later outlines are written in its form | `contracts/spec.md`, `skills/brainstorm/SKILL.md`, `skills/build/SKILL.md`, `steps/parallel.md` |
 | 2.2 | `contracts/findings.md` and `steps/findings.md`. `steps/review.md` and the build skill's step 4 point to it | `contracts/findings.md`, `steps/findings.md`, `steps/review.md`, `skills/build/SKILL.md` |
-| 2.3 | `contracts/ledger.md`. The build skill reads it. The ledger test reads the contract | `contracts/ledger.md`, `skills/build/SKILL.md`, `tests/test-git-steps.sh` |
+| 2.3 | `contracts/ledger.md`. The build skill reads it. `steps/review.md` names the reviewers in the review line. The ledger test reads the contract | `contracts/ledger.md`, `skills/build/SKILL.md`, `steps/review.md`, `tests/test-git-steps.sh` |
 | 2.4 | Routine and judgment work in `rules.md`, and their models in `harness/rules.md`. The build skill's model paragraph and the fix routing in `steps/findings.md` use them | `rules.md`, `harness/rules.md`, `skills/build/SKILL.md`, `steps/findings.md` |
 | 3.1 | `harness/sandbox.md`. `review-prep` fills `@SPECFORM@`, `@GRADES@` and `@SANDBOX@` | `harness/sandbox.md`, `bin/review-prep`, `tests/test-review-prep.sh` |
 | 3.2 | Both templates, as designed | `templates/spec-review.md`, `templates/branch-review.md` |
 | 4.1 | `shared-files.txt` and `tests/test-layers.sh`. Fix what it finds | `shared-files.txt`, `tests/test-layers.sh` |
 | 4.2 | `AGENTS.md`, `README.md`, version 0.3.0, and the sweep | `AGENTS.md`, `README.md`, `.claude-plugin/plugin.json` |
 
-Group 1 is the delivery code, and passes its checks with only the standard
-moved. Group 2's tasks all change the build skill. Group 3 needs group 2's
-contracts. Group 4 comes last, since the sweep checks everything.
+Group 1 is the delivery code, and passes its checks with only the standard and
+the harness rules moved. Group 2's tasks all change the build skill. Group 3
+needs group 2's contracts. Group 4 comes last, since the sweep checks everything.
 
 ### Marked risks
 
@@ -294,43 +328,48 @@ None.
 ### Exact values
 
 - Paths: `contracts/standard.md`, `contracts/spec.md`, `contracts/findings.md`,
-  `contracts/ledger.md`, `harness/rules.md`, `harness/sandbox.md`,
-  `steps/findings.md`, `hooks/agent-start`, `shared-files.txt`,
-  `tests/test-layers.sh`.
-- Startup text: `rules.md`, `harness/rules.md`, `habits.md`,
+  `contracts/ledger.md`, `harness/rules.md`, `harness/shell.md`,
+  `harness/sandbox.md`, `steps/findings.md`, `hooks/agent-start`,
+  `shared-files.txt`, `tests/test-layers.sh`.
+- Startup text: `rules.md`, `harness/rules.md`, `harness/shell.md`, `habits.md`,
   `contracts/standard.md`, in that order, with `@ROOT@` filled in. A file that is
   missing is skipped.
 - `hooks/hooks.json`: `^emce-toolbox:builder$` runs `agent-start` with
-  `habits.md`, `contracts/standard.md` and `harness/rules.md`;
-  `^emce-toolbox:reviewer$` runs it with `harness/rules.md`.
+  `habits.md`, `contracts/standard.md` and `harness/shell.md`;
+  `^emce-toolbox:reviewer$` runs it with `harness/shell.md`.
 - Fills: `@STANDARD@` from `contracts/standard.md`, `@SPECFORM@` from
   `contracts/spec.md`, `@GRADES@` from `contracts/findings.md`, `@SANDBOX@` from
   `harness/sandbox.md`. Failure: `fail cannot read <full path>`.
 - `## The standard` stays the first line of `contracts/standard.md`.
-- Budget: 6,200 characters over the startup text, on the owner's word.
+- The standard's new rules, in its own voice: "Where the spec is silent about an
+  input, do what a reasonable user would expect. Never swallow an error that
+  nothing handles."
+- Budget: 6,500 characters over the startup text, on the owner's word.
 - The routine list, in `rules.md` only: "existing patterns, styling,
   straightforward wiring, renames, configuration, docs and routine test
   additions".
 - `shared-files.txt`: the list under Layers.
-- The neutrality test's words, case-sensitive and whole: `Claude`, `Antigravity`,
-  `Gemini`, `Opus`, `Sonnet`, `Haiku`, `Fable`, `EnterWorktree`, `ExitWorktree`,
-  `SendMessage`, `start_session`, `run_in_background`, `agy-review`,
-  `Bash tool`, `Edit tool`.
-- The ledger's lines are unchanged.
+- The neutrality test's words, whole and case-sensitive: `Claude`, `claude`,
+  `Antigravity`, `Gemini`, `gemini`, `Opus`, `opus`, `Sonnet`, `sonnet`, `Haiku`,
+  `Fable`, `EnterWorktree`, `ExitWorktree`, `SendMessage`, `start_session`,
+  `run_in_background`, `agy-review`, `Bash tool`, `Edit tool`.
+- The ledger's lines are unchanged, but for the review line in the contract,
+  which names no reviewer. `steps/review.md` keeps `gemini <conversation>` and
+  `claude <agent id>`.
 - Version: `0.3.0`.
 
 ### Checks
 
 | Requirement | Check |
 |---|---|
-| The startup text: four files, in order, `@ROOT@` filled in, a missing one skipped | `test_session_start_prints_the_startup_text` and `test_session_start_with_a_file_missing`, with a stand-in plugin |
-| The budget | `test_startup_text_budget` at 6,200, over the four files |
-| The builder gets habits, the standard and harness rules; the reviewer gets harness rules; no other agent gets anything; quotes, backslashes, tabs and `&` survive | `tests/test-hooks.sh` |
-| Agents get that in a real session | `tests/scenarios.sh --scenario agents`, run once by this build |
+| The startup text: five files, in order, `@ROOT@` filled in, a missing one skipped | `test_session_start_prints_the_startup_text` and `test_session_start_with_a_file_missing`, with a stand-in plugin |
+| The budget | `test_startup_text_budget` at 6,500, over the five files |
+| The builder gets habits, the standard and the shell rule; the reviewer gets the shell rule; no other agent gets anything; quotes, backslashes, tabs and `&` survive | `tests/test-hooks.sh` |
+| Agents get that in a real session | `tests/judge.sh` checks a line of each file the agent should get, and that the reviewer gets neither habits nor the standard, with offline tests in `tests/test-scenarios.sh`. Then `tests/scenarios.sh --scenario agents`, run once by this build |
 | A compacted build still recovers | `tests/scenarios.sh --scenario compaction`, run once by this build |
 | Each prompt holds each file whole, and a file that can't be read fails cleanly | `tests/test-review-prep.sh`: the spec, wave, branch and group prompts hold each file's text; with each file removed in turn, one `fail cannot read <path>` line, exit 1, nothing written |
 | Neutral files stay neutral | `tests/test-layers.sh`: every listed path exists, and no listed file holds a listed word. A failure names the file and the word |
-| Every path, script, skill and agent the text names exists | `tests/test-names.sh`, scanning `contracts/` and `harness/` too |
+| Every path, script, command, skill and agent the text names exists | `tests/test-names.sh` and `tests/test-commands.sh`, scanning `contracts/` and `harness/` too |
 | The scripts read the ledger the contract describes | `test_scripts_read_the_ledger_the_skill_describes`, reading `contracts/ledger.md` |
 | The commands in the text work | `tests/test-git-steps.sh` |
 | One source | The sweep |
@@ -339,18 +378,21 @@ None.
 
 **The sweep** runs over `rules.md`, `habits.md`, `contracts`, `harness`,
 `agents`, `skills`, `steps` and `templates`, with each file's lines joined, as
-`nm_paths` in `tests/test-names.sh` does. Each search gives the result shown:
+`nm_paths` in `tests/test-names.sh` does. Searches are case-sensitive unless the
+row says otherwise. Each gives the result shown:
 
 | Search | Result |
 |---|---|
 | `data loss, a security hole or a concurrency bug` | `contracts/spec.md` only |
 | `Small: up to 5 tasks` | `contracts/spec.md` only |
 | `would build the wrong thing`, `blocks a merge`, `missing rejected alternative` | `contracts/findings.md` only |
-| `Keep each shell command plain` | `harness/rules.md` only |
+| `reasonable user`, `swallow` | `contracts/standard.md` only |
+| `groups in braces` | `harness/shell.md` only |
 | `read-only, has no network` | `harness/sandbox.md` only |
 | The routine list, exact | `rules.md` only |
 | `from a label` | `rules.md` only |
-| `Opus`, `Sonnet` | `harness/rules.md` and `skills/build/SKILL.md` |
+| `sonnet`, any case | `harness/rules.md` only |
+| `opus`, any case | `harness/rules.md`, and the `model:` line of each agent |
 | `Ruling: <decision>` | `contracts/ledger.md` only |
 | `## The standard` | `contracts/standard.md` only |
 | `the form the` | Nothing |
@@ -361,8 +403,9 @@ that only its home does.
 **Finished** means every task is committed, the checks above pass, and the
 version is 0.3.0.
 
-**Hand checks, for the owner:** read the architecture section of `AGENTS.md`,
-and run the rest of `tests/scenarios.sh`.
+**Hand checks, for the owner:** read the architecture section of `AGENTS.md`;
+run `tests/live-smoke.sh`, since Gemini now reads the joined sandbox text; and
+run the rest of `tests/scenarios.sh`.
 
 ### Inputs most likely to break it
 
@@ -373,6 +416,6 @@ and run the rest of `tests/scenarios.sh`.
 | A file with quotes, backslashes and tabs given to `agent-start` | Its JSON stays valid, and the text survives |
 | A plugin folder whose path has spaces and `&` | The hook tests' stand-in plugin lives at such a path, as now |
 | `agent-start` with one file missing, or all of them | It prints the rest, or nothing |
-| A neutral file that names a harness tool | `tests/test-layers.sh` fails, naming the file and the word |
+| A neutral file that names a harness tool, even across a line break | `tests/test-layers.sh` fails, naming the file and the word |
 | `shared-files.txt` naming a path that doesn't exist, or a folder | The first fails the test. The second covers every file under it |
 | A template with a fill that has no file | `review-prep` fails, as an unknown fill does now |
