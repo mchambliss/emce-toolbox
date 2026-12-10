@@ -238,6 +238,12 @@ fetched them from a local repository.
 | Antigravity's sandbox has no network by default, and blocks writes to `.git`. Claude Code's own sandbox can't start inside it | https://antigravity.google/docs/sandbox.md, and live sessions |
 | Antigravity's commands get `GIT_EDITOR=false` | A live session |
 | Antigravity's desktop app loads a plugin as the command line does. It keeps its own permission rules, and its agents have no option to leave the sandbox | The Antigravity spikes |
+| Claude Code has the flags and settings that `claude-review` uses | `claude --help`, and https://code.claude.com/docs/en/settings-reference.md |
+| Claude Code's sandbox limits only shell commands. `--restricted` confines its file tools to the working directories, and ignores the user's settings | https://code.claude.com/docs/en/sandboxing.md and cli-reference.md |
+| `claude auth status` prints JSON, with `loggedIn` and `authMethod` | Ran it |
+| A `PreInvocation` hook gets `transcriptPath`, `artifactDirectoryPath` and `cwd`, and can add a system message. Its commands run in the plugin's folder | https://antigravity.google/docs/hooks.md |
+| An agent's file takes `mainAgent`, `subagent` and `tools`. A misspelled tool can hang it | https://antigravity.google/docs/subagents.md |
+| A plugin's subagent can run git commands that write outside the sandbox | A live session |
 | `git push --atomic` pushes every branch or none, and fails where the server can't | https://git-scm.com/docs/git-push |
 | Claude Code treats a project's `.claude/` as its own settings, and guards edits there | https://code.claude.com/docs/en/permission-modes.md, "Protected paths" |
 | Git can't hold the branches `claude` and `claude/x` together, and the desktop app's prefix here is `claude` | Tried, and the app's settings |
@@ -414,26 +420,35 @@ is 0.5.0.
 
 Status: draft
 
-**Size:** Medium, 9 tasks.
+**Size:** Medium, 10 tasks.
 
 ### Shape
 
-- **`antigravity/plugin/`** holds only what Antigravity forces. Group 2 builds it,
-  and group 3 its `bin/`:
-  - `plugin.json`;
-  - `rules/AGENTS.md`, the startup text, as includes;
-  - `harness/rules.md`, which model a subagent runs on;
-  - `harness/shell.md`, which commands leave the sandbox;
-  - `hooks.json` and `hooks/compacted`, which tell a session that it was
-    compacted;
-  - `bin/claude-review`, which runs one Claude review in Claude Code's read-only
-    sandbox, and `bin/review-check`.
-- **`<harness>/forms`:** what `tools/build` writes in place of the shared text's own
+- **`shared/lib/outside-review.sh`:** what both harnesses' review scripts share, so
+  that neither copies the other: the arguments, the three files, the result line,
+  and reading the reply. A script sources it, defines the functions it calls, and
+  calls `outside_review "$@"`. Group 2 builds it, from `bin/agy-review`.
+
+  | The script's function | Does |
+  |---|---|
+  | `reviewer_check` | Fails unless the reviewer can run |
+  | `reviewer_run <prompt> <conversation>` | Runs one review, and prints the reviewer's JSON |
+  | `reviewer_reply <json file>` | Takes the conversation and the review out of it, or fails |
+
+- **`antigravity/plugin/`** holds only what Antigravity forces:
+  - `bin/claude-review`, one Claude review in Claude Code's read-only sandbox, and
+    `bin/review-check`. Group 2;
+  - `plugin.json`; `rules/AGENTS.md`, the startup text, as includes;
+    `harness/rules.md`, which model a subagent runs on; `harness/shell.md`, how to
+    run commands; and `hooks.json` with `hooks/compacted`, which tell a session
+    that it was compacted. Group 3.
+- **`<harness>/forms`:** what the build writes in place of the shared text's own
   forms. Each line is a form, a tab, and what replaces it. Group 1.
 - **`ANTIGRAVITY`,** set by the test runner: the built Antigravity plugin, as
-  `PLUGIN` is Claude Code's. Group 2.
-- **`tests/requests.sh`:** the sample project and the list of requests, taken out
-  of `tests/scenarios.sh`, for both harnesses' live tests. Group 4.
+  `PLUGIN` is Claude Code's. Group 3.
+- **`tests/scenarios.sh --harness <harness>`:** one runner for both harnesses.
+  `tests/harness-<harness>.sh` holds how that harness starts a session, and how to
+  judge what it did. Group 4.
 - **New rules and their owners:** forms and stray braces, `tools/build`; that
   neither plugin names the other's tools, `tests/test-layers.sh`; that both have
   the same version, `tests/test-manifest.sh`.
@@ -450,21 +465,26 @@ Status: draft
 | 1.1 | `tools/build` writes each harness's forms, and refuses stray braces | `tools/build`, `tests/test-build.sh` |
 | 1.2 | The build skill, landing, both agents and the sandbox text move to `shared/`, with gaps, and Claude Code's fills | Those files, `claude-code/gaps/`, the tests that read them |
 | 1.3 | The review steps name no product, and move to `shared/` | `steps/review.md`, `claude-code/gaps/`, `tests/test-git-steps.sh` |
-| 2.1 | Antigravity's plugin, but for its hook and `bin/`. The runner builds both plugins, and the `names`, `commands`, `layers` and `manifest` tests cover both | `antigravity/`, `tests/emce-toolbox.test.sh`, those tests |
-| 2.2 | The compaction hook | `antigravity/plugin/hooks.json`, `antigravity/plugin/hooks/compacted`, `tests/test-antigravity-hooks.sh` |
-| 3.1 | `claude-review`, cut down from `emce-toolbox-agy`'s, and `review-check` | `antigravity/plugin/bin/`, `tests/test-claude-review.sh`, `tests/stub/claude` |
-| 3.2 | A live check that Claude's sandbox holds | `tests/live-smoke.sh` |
-| 4.1 | A live check of requests and agents in Antigravity | `tests/requests.sh`, `tests/scenarios.sh`, `tests/scenarios-antigravity.sh`, their tests |
+| 2.1 | `lib/outside-review.sh`, out of `agy-review` | `shared/lib/outside-review.sh`, `claude-code/plugin/bin/agy-review`, `tests/test-agy-review.sh` |
+| 2.2 | `claude-review` and `review-check` | `antigravity/plugin/bin/`, `tests/test-claude-review.sh`, `tests/stub/claude` |
+| 2.3 | A live check that Claude's sandbox holds | `tests/live-smoke.sh` |
+| 3.1 | The rest of Antigravity's plugin, but for its hook. The runner builds both plugins, and the tests of their text and commands cover both | `antigravity/`, `tests/emce-toolbox.test.sh`, `tests/test-names.sh`, `tests/test-commands.sh`, `tests/test-layers.sh`, `tests/test-manifest.sh`, `tests/test-git-steps.sh` |
+| 3.2 | The compaction hook | `antigravity/plugin/hooks.json`, `antigravity/plugin/hooks/compacted`, `tests/test-antigravity-hooks.sh` |
+| 4.1 | Live checks of requests and agents in Antigravity | `tests/scenarios.sh`, `tests/judge.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
 | 4.2 | The docs, and version 0.6.0 of both plugins | `AGENTS.md`, `README.md`, both manifests |
 
-Group 1 leaves Claude Code's plugin working by itself. Group 2's plugin can do
-everything but a review by Claude, which group 3 adds.
+Group 2's tests run the two scripts with the shared one, since no Antigravity
+plugin builds before group 3 fills its gaps. `README.md` doesn't give Antigravity's
+install command before wave 3.
 
 ### Marked risks
 
-- **3.1, a security hole:** the review runs Claude outside Antigravity's sandbox. A
-  mistake in its own sandbox would let it change the code under review, or read
-  and send files from elsewhere on the computer.
+- **2.1 and 2.2, a security hole:** both run a reviewer on the owner's account. A
+  mistake in its sandbox would let it change the code under review, or read and
+  send files from elsewhere on the computer.
+- **3.1, data loss:** an Antigravity session sits in the main checkout while it
+  builds in a worktree. A landing or build command that runs in the wrong one can
+  stash the owner's work, or delete a worktree's ignored files unasked.
 
 ### Exact values
 
@@ -473,16 +493,20 @@ everything but a review by Claude, which group 3 adds.
 - `steps/review.md` speaks of "the outside reviewer" and "your own reviewer", and
   says once which is which. Review files are `outside-<round>.md`, and a ledger's
   entries are `outside <conversation>, own <agent id>`.
+- `bin/agy-review` sources `lib/outside-review.sh`, a new file. It behaves as it
+  did.
 - `plugin.json`'s version, and `README.md`.
 
 **`tools/build`**
 
-- It writes a harness's forms first, in shared Markdown, from the top of the file
-  down. Then it fills the gaps. A harness with no `forms` file has none.
-- A `{{` in shared Markdown that starts no gap fails the build:
-  `fail {{ starts no gap, in <path>`.
+- It writes a harness's forms first, in shared Markdown: each line of `forms` in
+  turn, as plain text. Then it fills the gaps. A harness with no `forms` file has
+  none.
+- A `{{` in shared Markdown that starts no gap fails the build, with one line for
+  each file: `fail {{ starts no gap, in shared/<path>`.
 
-**Antigravity's forms**
+**Antigravity's forms.** Only a skill may hold the first, since it counts folders
+from there. `tests/test-layers.sh` checks that.
 
 | Form | Becomes |
 |---|---|
@@ -495,20 +519,26 @@ has none.
 
 | Gap | In | Antigravity's fill says |
 |---|---|---|
-| `resume-worktree`, `enter-worktree` | Build | The session stays in its own folder. From here on it starts each command with `cd "<worktree>" && `, and names files by their full paths |
+| `in-worktree` | Build, landing and review, before every command that runs in the worktree, in a block or in a sentence | `cd "<worktree>" && ` |
+| `resume-worktree`, `enter-worktree` | Build | The session stays in its own folder, and names files by their full paths |
 | `worktrees` | Build | `.worktrees`, the folder that worktrees go in |
 | `prompt-worktree` | Build | A builder's prompt gives the worktree's full path |
-| `in-worktree` | Build and landing, before each `git stash push`, `git revert` and `git rebase` | `cd "<worktree>" && ` |
-| `no-editor` | Build, before `git revert --continue` | `GIT_EDITOR=true ` |
-| `find-worktree`, `leave-worktree`, `return-to-worktree` | Landing | The session was never in the worktree, unless it started there |
+| `find-worktree`, `leave-worktree`, `return-to-worktree` | Landing | `<worktree>` is the path that `git worktree list` gives for the build's branch. The session was never in it, unless it started there |
 | `message` | Build and review | `send_message` |
 | `edit-tool` | Build | `edit_file` |
-| `builder-settings`, `reviewer-settings` | The agents | `mainAgent: false`, `subagent: true`, and its tools, without `invoke_subagent`. The reviewer gets no tool that edits |
-| `agent-worktree` | The agents | When the prompt names a working tree, work only there, as `enter-worktree` says |
+| `builder-settings`, `reviewer-settings` | The agents | Below |
+| `agent-worktree` | The agents | When the prompt names a working tree, work only there: `cd` to it in each command, and name files by their full paths |
 | `report` | The agents | Send the report to the parent with `send_message` |
 | `sandboxes` | The sandbox text | Claude Code or Codex |
 | `outside`, `outside-name`, `own-name` | Review | `claude`, Claude and Gemini. `outside` goes in `review-check {{outside}}` and `{{outside}}-review` |
 | `in-background` | Review | With `run_command`, outside the sandbox |
+
+**Antigravity's agents** have `mainAgent: false`, `subagent: true` and these
+`tools`:
+
+- the builder: `read_file`, `edit_file`, `write_file`, `run_command`,
+  `manage_task`, `search_web`, `send_message`;
+- the reviewer: the same, less `edit_file` and `write_file`.
 
 **Antigravity's text**
 
@@ -519,58 +549,110 @@ has none.
 - `harness/rules.md`: pass `Model: "flash"` for routine work, and no model for
   judgment work. Never `flash_lite` or `pro`. The plugin's agents name no model.
 - `harness/shell.md`: run git commands that write, `review-check` and
-  `claude-review` outside the sandbox.
+  `claude-review` outside the sandbox. Put `GIT_EDITOR=true` before a git command
+  that would open an editor, such as `git rebase --continue`.
 - Until wave 3, the only files its text may name and not hold are
   `steps/parallel.md` and `steps/codex.md`.
 
-**`hooks/compacted`** runs before each model call, on `PreInvocation`.
+**The compaction hook.** `hooks.json`:
 
-- It counts the lines of the file at `transcriptPath` with the type `CHECKPOINT`,
-  and keeps the last count in `scratch/emce-toolbox-compactions`, under
-  `artifactDirectoryPath`.
-- When the count has grown, it prints one `systemMessage` step. With an unfinished
-  build in reach, as `build-status` finds from `cwd`, it says to load the build
-  skill and read the spec again if this session runs that build, and gives
-  `build-status`'s output. Otherwise it says to read again the skill or steps
-  file being followed, and the spec.
+```json
+{"emce-toolbox": {"PreInvocation": [{"type": "command", "command": "bash ./hooks/compacted", "timeout": 10}]}}
+```
+
+- It counts the lines of the file at `transcriptPath` whose `type` is
+  `CHECKPOINT`, and keeps the last count in `scratch/emce-toolbox-compactions`,
+  under `artifactDirectoryPath`.
+- When the count has grown, it prints
+  `{"injectSteps":[{"systemMessage":{"systemMessage":"<text>"}}]}`. The text always
+  says that the conversation was just compacted, and to read again the skill,
+  steps file or prompt being followed, and the spec. When `build-status`, run in
+  `cwd`, prints a build, the text adds: if this session runs the build below, load
+  the build skill too. Then it gives what `build-status` printed.
 - Otherwise, and whenever it can't read what it needs, it prints `{}`. It always
   exits 0.
 
-**`claude-review`** takes `agy-review`'s arguments, writes the same three files, and
-prints the same lines: `ok`, `ok conversation=<id>` or `fail <reason>`.
+**`claude-review`** takes `agy-review`'s arguments, and prints the same lines: `ok`,
+`ok conversation=<id>` or `fail <reason>`. `emce-toolbox-agy`'s script, at
+`/Users/me/Development/emce-toolbox-agy/bin/claude-review`, is the model. It
+keeps none of its retries, locks or `--workdir`.
 
-- It runs `claude -p` with `--model opus`, `--effort xhigh`, `--safe-mode`,
-  `--restricted`, `--strict-mcp-config`, `--permission-mode dontAsk`,
-  `--permission-prompts none`, `--tools "Read,Glob,Grep,Bash"` and
-  `--output-format json`, from the top of the working tree.
-- Its settings turn the sandbox on, with `failIfUnavailable: true` and
-  `allowUnsandboxedCommands: false`. Nothing in the working tree or the git
-  directories can be written, nothing in the home folder but those can be read,
-  and `allowedDomains` is empty.
-- It unsets `ANTHROPIC_API_KEY`, so that a review never bills API credits, and
-  fails unless `claude auth status` shows a claude.ai sign-in.
-- It removes the `.claude/.cc-writes` that Claude Code leaves, when it wasn't there
-  before. It doesn't retry.
+- From the top of the working tree, it runs `claude -p` with `--model opus`,
+  `--effort xhigh`, `--safe-mode`, `--restricted`, `--strict-mcp-config`,
+  `--permission-mode dontAsk`, `--permission-prompts none`,
+  `--tools "Read,Glob,Grep,Bash"`, `--output-format json` and the settings below.
+  It adds `--resume <conversation>` for a later round, and
+  `--add-dir <git common directory>` when that lies outside the working tree.
+- `<read>` is the working tree and the git common directory. `<write>` is those and
+  the git directory:
+
+  ```json
+  {
+    "autoMemoryEnabled": false,
+    "sandbox": {
+      "enabled": true, "failIfUnavailable": true,
+      "autoAllowBashIfSandboxed": true, "allowUnsandboxedCommands": false,
+      "filesystem": {"denyWrite": ["<write>"], "denyRead": ["~"], "allowRead": ["<read>"]},
+      "network": {"allowedDomains": []}
+    },
+    "env": {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+  }
+  ```
+
+- It unsets `ANTHROPIC_API_KEY`, so that a review never bills API credits.
+- `--check` fails unless `claude` and `jq` are installed, `claude auth status` gives
+  `loggedIn: true` and `authMethod: "claude.ai"`, and the sandbox can start: on
+  macOS, `sandbox-exec` runs a command; on Linux, `bwrap` does, and `socat` is
+  installed. A review checks the same first.
+- However it ends, it removes the `.claude/.cc-writes` that Claude Code leaves at
+  the top of the working tree and of the main checkout, and a `.claude/` left
+  empty, where they weren't there before.
 
 `review-check claude` prints what `claude-review --check` prints. Any other
 argument is `fail usage: review-check claude`.
 
-**Version:** `0.6.0`, in both manifests.
+**The live checks**
+
+- `tests/live-smoke.sh [gemini | claude]` checks one reviewer, or both. Claude's
+  probes try a write, a commit, a network call and a read of a secret in the home
+  folder, by command and by file tool. A last one resumes a conversation.
+- `tests/scenarios.sh --harness <harness>`, with `claude-code` by default. In
+  Antigravity:
+  - a session is `agy -p "<request>" --mode auto --sandbox --output-format
+    stream-json`, with settings that deny it any command outside the sandbox, as
+    `agy-review`'s do. It runs in its own copy of the sample project, with the
+    built plugin in `.agents/plugins/emce-toolbox`;
+  - the built plugin's `bin/` comes first on its path. The run stops before any
+    request when `review-prep` isn't the built one;
+  - the first of the plugin's skills or steps files that a session reads is its
+    verdict, and ends it;
+  - it runs every request but `dive-in`, whose commits the sandbox blocks, and
+    `parallel`, which waits for wave 3. The request for a Gemini review becomes one
+    for an outside review, in both harnesses;
+  - `agents` asks the builder and the reviewer which of the startup headings and
+    which tools they have, and judges by their answers.
+- The sample project's instructions move to `AGENTS.md`, which `CLAUDE.md` includes,
+  so that both harnesses read them.
+
+**Versions:** Antigravity's manifest starts at `0.5.0`. Task 4.2 raises both to
+`0.6.0`.
 
 ### Checks
 
 | Requirement | Check |
 |---|---|
 | Forms, and stray braces | `tests/test-build.sh` |
-| Claude Code's plugin changes only as listed | An agent run: `diff -r` against a plugin built from wave 1's last commit. Only `steps/review.md`, `plugin.json` and `README.md` differ |
+| Claude Code's plugin changes only as listed | An agent run: `diff -r` against a plugin built from wave 1's last commit. Only `steps/review.md`, `bin/agy-review`, `lib/`, `plugin.json` and `README.md` differ |
+| `agy-review` behaves as it did | `tests/test-agy-review.sh`, whose cases don't change, and `tests/live-smoke.sh gemini`, run once by this build |
 | Antigravity's plugin loads | `agy plugin validate --strict .build/antigravity` |
 | Every path, script and skill that each plugin's text names is there | `tests/test-names.sh` and `tests/test-commands.sh` |
-| Neither plugin names the other's tools, and no form of Claude Code's is left in Antigravity's | `tests/test-layers.sh` |
+| Neither plugin names the other's tools, and no form of Claude Code's is left in Antigravity's. Names of products don't count | `tests/test-layers.sh` |
+| Antigravity's build and landing commands touch only the worktree | `tests/test-git-steps.sh`, which runs them from the main checkout, with the owner's uncommitted file there and an ignored file in the worktree |
 | Both plugins have the same version | `tests/test-manifest.sh` |
 | The compaction hook | `tests/test-antigravity-hooks.sh` |
 | `claude-review`'s arguments, settings and failures | `tests/test-claude-review.sh` |
-| Claude's sandbox holds: no write, no commit, no network, and no read outside the working tree | `tests/live-smoke.sh`, run once by this build |
-| Requests start the right skill in Antigravity, and the builder and reviewer get their text and tools | `tests/scenarios-antigravity.sh`, run once by this build |
+| Claude's sandbox holds: no write, no commit, no network, and nothing read in the home folder but the working tree and its git directories | `tests/live-smoke.sh claude`, run once by this build |
+| Requests start the right skill in Antigravity, and the builder and reviewer get their text and tools | `tests/scenarios.sh --harness antigravity`, run once by this build |
 | Claude Code still works | `tests/scenarios.sh --scenario build` and `--scenario agents`, each run once by this build |
 | Nothing else broke | The offline tests, on macOS and on Linux |
 
@@ -592,9 +674,10 @@ plugin. `claude plugin list` shows 0.6.0.
 | Input | Test |
 |---|---|
 | A form inside a gap's fill | In `tests/test-build.sh`: it stays as it is |
-| A fill that puts a gap in an agent's frontmatter | In `tests/test-layers.sh`: each built agent's first line is `---`, and no `{{` is left |
+| A fill in an agent's frontmatter | In `tests/test-layers.sh`: each built agent's first line is `---`, and no `{{` is left |
+| A landing from the main checkout, with an ignored file in the worktree | In `tests/test-git-steps.sh`: step 1 names the build's branch, and lists that file |
 | A log with no checkpoint, one, a second, and the word in a message's text | In `tests/test-antigravity-hooks.sh`: told once for each real one |
 | A hook event with no log, a missing folder, or no `jq` | In `tests/test-antigravity-hooks.sh`: `{}`, and exit 0 |
 | A `claude` that exits with an error, prints no JSON, resumes another conversation, or is signed out | In `tests/test-claude-review.sh`: one `fail` line each |
 | A review from a worktree, whose git directory is outside it | In `tests/test-claude-review.sh`: the settings protect both |
-| A test session that finds the installed plugin's scripts first | In `tests/scenarios-antigravity.sh`: it stops before any request unless `review-prep` is the built one |
+| A review that is interrupted | In `tests/test-claude-review.sh`: nothing of Claude Code's is left behind |
