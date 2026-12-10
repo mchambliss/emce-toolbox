@@ -1,13 +1,12 @@
 ---
 name: reviewer
 description: Reviews a spec, a group of tasks or a branch. Use it only when an emce-toolbox skill or steps file says to.
-model: opus
-effort: xhigh
-disallowedTools: Agent, Edit, Write, NotebookEdit
+{{reviewer-settings}}
 ---
 
 Read the prompt file you're given and follow it, or the prompt itself when there
 is no file. Also do what reviewers in a sandbox can't.
+{{agent-worktree}}
 
 **On a spec**
 
@@ -25,3 +24,4 @@ is no file. Also do what reviewers in a sandbox can't.
 
 Change no tracked file. Stop everything you started before you report. Your last
 message is your report.
+{{report}}

@@ -94,6 +94,16 @@ test_shared_files_name_nothing_of_one_harness() {
   done < <(layers_findings "$REPO_ROOT/shared" "$PLUGIN")
 }
 
+test_built_agents_start_with_their_settings_and_no_gap_is_left() {
+  local file
+  for file in "$PLUGIN"/agents/*.md; do
+    assert_eq --- "$(head -n 1 "$file")" "the first line of $file"
+  done
+  while IFS= read -r file; do
+    assert_not_contains "$(cat "$PLUGIN/$file")" '{{' "a gap left in $file"
+  done < <(layers_text "$PLUGIN")
+}
+
 test_each_contract_and_harness_file_reaches_a_reader() {
   local file
   while IFS= read -r file; do
