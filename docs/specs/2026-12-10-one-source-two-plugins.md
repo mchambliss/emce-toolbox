@@ -87,6 +87,9 @@ tests/  docs/         as now
 `.claude-plugin/marketplace.json`, `AGENTS.md`, `CLAUDE.md`, `README.md` and
 `LICENSE` stay at the top.
 
+Each harness's files sit two folders down. At the first level, Antigravity would
+take the folders for a set of plugins, and install one over the other.
+
 A harness has one name everywhere: its folder, its branch and the scripts'
 arguments. The names are `claude-code` and `antigravity`.
 
@@ -104,6 +107,7 @@ arguments. The names are `claude-code` and `antigravity`.
 
 A built plugin is everything in `shared/` and in `<harness>/plugin/`, with the
 gaps filled in, plus `README.md` and `LICENSE`. No file may be in both folders.
+The build changes only Markdown from `shared/`, and copies the rest as it is.
 
 The plugin is never edited where it is built. The tests check the built plugin,
 since that is what ships.
@@ -131,7 +135,7 @@ Only these may shape its folder.
 | Gives a subagent a model tier and no effort, and gets its report as a message | Has its own models rule and reporting fills |
 | Loads startup text from rules files, which reach subagents too | Includes the same startup files as Claude Code's hook prints, and says which part a subagent ignores |
 | Has no event for a compaction | Works it out from the conversation's log |
-| Fills in no plugin path, and names skills without a prefix | Has the build write the path it installs to, `~/.gemini/config/plugins/emce-toolbox`, for `${CLAUDE_PLUGIN_ROOT}` and `@ROOT@`, and drop `emce-toolbox:` |
+| Fills in no plugin path, and names skills without a prefix | Has the build write each plugin path from the file's own folder, which Antigravity gives its agents, and drop `emce-toolbox:` |
 | May run commands in a sandbox with no network | Runs the Claude review outside it |
 
 Its outside reviewer is Claude, and its own reviewer is Gemini. Everyone that
@@ -164,7 +168,8 @@ Antigravity first.
 Each wave is merged and pushed before the next starts, and Claude Code runs on it.
 Antigravity's branch is released only in wave 3: installing it replaces
 `emce-toolbox-agy`, which has the same name. Until then only test sessions load
-it, from a build that names the folder they load it from.
+it. They put its `bin/` first on the path, or they would run the old plugin's
+scripts.
 
 ## The owner's decisions
 
@@ -207,11 +212,14 @@ fetched them from a local repository.
 | Fact | Source |
 |---|---|
 | A marketplace entry can point at a git repository's branch, with a `url` source and a `ref` | https://code.claude.com/docs/en/plugins/marketplace-reference.md, and tried |
+| A `url` source with an `https://` address is fetched over HTTPS, so a private repository needs GitHub's HTTPS sign-in | https://code.claude.com/docs/en/plugins/host-marketplace.md |
 | Claude Code replaces an installed plugin only when its version changes | https://code.claude.com/docs/en/plugins/loading.md, "Versions and updates" |
 | Claude Code copies only the plugin's own folder when it installs it | https://code.claude.com/docs/en/plugins/loading.md, "In-place and copied plugins" |
 | `agy plugin install` takes a GitHub address ending `/tree/<branch>`. Without it, it takes the default branch, and fails with `could not detect plugin structure` when no plugin is there | Tried |
 | Antigravity replaces an installed plugin with one of the same name | Tried |
-| Antigravity installs to `~/.gemini/config/plugins/<name>`, and its agents read files by that path | https://antigravity.google/docs/build-plugins.md, and a live session |
+| Antigravity installs to `~/.gemini/config/plugins/<name>`. Its file tool refuses a path that starts with `~`, but its agents know the full path of each skill and rules file | https://antigravity.google/docs/build-plugins.md, and live sessions |
+| In a rules file, Antigravity turns `@../<path>` into a full path only when a space or the end of the line follows it | A live session |
+| Given a repository with a plugin in each of two first-level folders, Antigravity installs both. Two folders down, it finds none | Tried |
 | Antigravity runs the scripts in an installed plugin's `bin/` by name, but not those of a plugin in a workspace | `agy changelog`, and a live session |
 | Antigravity's rules files take 24,000 bytes each, and can include other files with `@[label](path)` | https://antigravity.google/docs/rules.md, and the include in a live session |
 | Antigravity's rules reach subagents by default. An agent with `inheritCustomizations: false` gets neither them nor the project's `AGENTS.md` | https://antigravity.google/docs/build-plugins.md, "Subagents", and a live session |
@@ -316,8 +324,10 @@ Each keeps its path below its new folder. No moved file's text changes but
 
 **`tools/release`**
 
-- It builds what `HEAD` holds. Uncommitted work changes nothing about it.
-- The version is `version` in the built plugin's `.claude-plugin/plugin.json`.
+- It builds what `HEAD` holds, with `HEAD`'s own `tools/build`. Uncommitted work
+  changes nothing about it.
+- A plugin's manifest is its `.claude-plugin/plugin.json`, or `plugin.json` when
+  it has no such file. The version is its `version`.
 - Success prints `branch=<harness> commit=<hash>` and exits 0. The current branch,
   the index and the working tree stay as they were.
 - The commit's parent is the tip of the local branch, or of `origin`'s when there
@@ -386,4 +396,5 @@ is 0.5.0.
 | A folder whose name the repository's `.gitignore` matches | In `tests/test-release.sh`: the branch holds every built file |
 | A second release of the same version | In `tests/test-release.sh`: refused, and the branch stays |
 | Staged, changed, untracked and ignored files at a release, in `shared/` and elsewhere | In `tests/test-release.sh`: none is on the branch, and all stay as they were |
+| A plugin with its manifest at the top, as Antigravity's has | In `tests/test-release.sh`: its version is found, and the same version is refused |
 | A release with the branch only on `origin` | In `tests/test-release.sh`: the commit follows `origin`'s, and the same version is refused |
