@@ -272,8 +272,9 @@ The outline still gives no function's body, and no steps to write one.
 ### The build skill
 
 **Start,** resuming: commits after the newest commit in a `done` line belong to
-the group after it. Once its builder has reported, review that group from the
-commit before them.
+the groups that have no `done` lines yet. Each group's commits are its own,
+since groups are committed one after another. Once a group's builder has
+reported, review it from the commit before its first.
 
 **Build,** at every size:
 
@@ -346,6 +347,9 @@ The other rows stay as they are, and the `spec-mandated` row goes.
 - For a branch: give the list to one builder, with `model: sonnet` and
   `effort: medium` only when every fix is routine, and otherwise neither.
 
+"A later round" covers specs and branches. A group's later round is the resumed
+reviewer, as above.
+
 ### The agents
 
 - `builder.md`: its helper line goes, since the standard holds it. A new line:
@@ -361,7 +365,9 @@ the Agent tool turned off, which the new build skill can't do.
 
 - The sample spec's outline puts `truncate` in group 1 and `count_words` in
   group 2, as tasks 1.1 and 2.1.
-- Sessions 1 and 3 may use the Agent tool. Session 1 asks for group 1 only.
+- Sessions 1 and 3 may use the Agent tool and `SendMessage`, which resumes a
+  builder or a reviewer. Other scenarios keep `SendMessage` off. Session 1 asks
+  for group 1 only.
 - `judge_compaction` still looks for `Task 1.1: done`.
 - If a run shows that a builder and a reviewer don't fit in the 900-second
   session limit, the limit rises for that scenario.
