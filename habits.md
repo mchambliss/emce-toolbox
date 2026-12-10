@@ -47,4 +47,6 @@ spec's plan.
   what changes together, not by technical layer.
 - Reuse before you write. Share code that two places need now. Build
   nothing for a need you don't have.
-- Never trade the standard for less work. Only the owner can, in the spec.
+
+The standard is part of every spec. Only the owner's decision, recorded in
+the spec, waives it.

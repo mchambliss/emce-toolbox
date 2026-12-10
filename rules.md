@@ -28,8 +28,7 @@ Only when I ask, and never offered:
 | Codex reviews | `@ROOT@/steps/codex.md` |
 
 **"Just dive in"** ends the questions and skips my approval. Load the
-brainstorm skill for the form of a short spec, write it, then build it
-at its size.
+brainstorm skill for the form of a short spec, write it, then build it.
 
 ## The fast lane
 
