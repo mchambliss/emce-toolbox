@@ -33,11 +33,11 @@ At 0.1.9 the plugin's text causes this:
 2. The architecture lives in the code and the spec. A spec builds on the code's
    units, and improves them where the work warrants. A spec for a new project
    lays out the initial architecture.
-3. No ruling trades the standard for less work. Only the owner can, in the
-   spec.
+3. No ruling, review grade or spec reading trades the standard for less work.
+   Only the owner can, in the spec.
 4. Every group is reviewed against the standard before its `done` lines. The
    branch is reviewed again at the end.
-5. Group and branch reviews share one fix rule and one rule for another round.
+5. One rule for handling a group's or a branch's findings.
 6. A builder never runs above Opus at `high`, and runs on Sonnet only for
    routine work.
 7. The lead decides by the standard, and stops for the owner only when it is
@@ -53,6 +53,8 @@ At 0.1.9 the plugin's text causes this:
   already reach them.
 - Outside reviewers for each group.
 - New ledger lines.
+- CI for this repository. It has none, and the offline tests run by hand on
+  macOS and Linux. Setting one up is work of its own.
 
 ## Anti-goals
 
@@ -78,7 +80,7 @@ At 0.1.9 the plugin's text causes this:
 
 | | Approach | Cost |
 |---|---|---|
-| A | One standard in `habits.md`. Startup text and the builder hook deliver it as they already do. `review-prep` copies it into every review prompt | 766 more characters of startup text |
+| A | One standard in `habits.md`. Startup text and the builder hook deliver it as they already do. `review-prep` copies it into every review prompt | 760 more characters of startup text |
 | B | A separate file, delivered by the builder hook, `review-prep`, and a pointer in the build skill | The fast lane and diagnose go without it. The test rules stay in `habits.md`, so reviewers need two sources |
 | C | The same words in each file that needs them, kept in step by a test | The most text, and every edit touches several files |
 
@@ -89,55 +91,81 @@ approved its budget.
 
 ### The standard
 
-The standard is "A good test" and "Keep the design", in `habits.md`. A shortcut
-is a break of the standard.
+The standard is the section `## The standard` in `habits.md`: "A good test" and
+"Keep the design". The heading shows in the startup text, in a builder's
+context and in every review prompt, so every file calls it "the standard". A
+shortcut is a break of the standard.
 
-`habits.md` gains this, word for word. Two bullets in "A good test", before
-"is the cheapest one that proves the requirement":
+`habits.md` becomes, word for word:
 
 ```text
+## Testing and checking
+
+**Test first.** Write the test first for new behavior and bug fixes, and
+watch it fail: a test you never saw fail may prove nothing. Skip this
+for spikes, configuration, generated code, docs and pure styling. Run
+those and look at the result. If a test is only practical after the
+code, break the code once to see the test fail.
+
+**Check before you claim.** Say something works only after you ran the
+check that proves it, on the code as it stands now, and read the output.
+A passing run still counts while nothing has changed. An agent's report
+isn't proof: look at its diff.
+
+**Check outside facts live.** Your training data is months old. Before a
+claim carries weight in a decision, search the web for it, or check the
+installed source or the thing itself. This covers versions, APIs,
+platform capabilities, limits, prices, and any "that isn't possible".
+Say where you checked. If you can't verify a claim, say so. Check
+agents' reports the same way.
+
+## The standard
+
+**A good test:**
+
+- names the fault it catches, and that fault is a bug, not a decision
+  someone might change on purpose;
+- checks what the code does, not how it is written;
+- has an expected value worked out by hand, never by the code under test;
+- uses the real thing, and fakes only what is slow or outside the project;
+- never checks the fake itself;
+- controls time with an injected clock, or waits for a condition, never
+  a fixed sleep;
 - needs no test-only hook in production code;
 - uses the shared test helpers, not a copy;
-```
+- is the cheapest one that proves the requirement.
 
-And this block, between "A good test" and "Check before you claim":
-
-```text
 **Keep the design.** The code is the architecture. Keep to it and to the
-spec's plan for it.
+spec's plan.
 
 - Give each unit one job and a clear interface, so it can be read and
   tested alone.
-- Put each rule and each piece of state in the one unit that owns it, not
+- Put each rule and piece of state in the one unit that owns it, not
   behind several flags.
-- Keep files small enough to read at once. Group code by what changes
-  together, not by technical layer.
-- Match the code's patterns. Split a file you're changing only when it has
-  grown unwieldy.
+- Keep files small enough to read at once. Split one you're changing
+  only when it has grown unwieldy.
+- Match the code's patterns and layout. Where it has none, group code by
+  what changes together, not by technical layer.
 - Reuse before you write. Share code that two places need now. Build
-  nothing for a need that may never come.
-- Never trade these, or a good test, for less work. Only the owner can,
-  in the spec.
+  nothing for a need you don't have.
+- Never trade the standard for less work. Only the owner can, in the spec.
 ```
 
-That brings `rules.md` and `habits.md` to 5,492 characters.
+That brings `rules.md` and `habits.md` to 5,486 characters.
 
 | Reader | Gets the standard from |
 |---|---|
 | The lead, stream leads, the coordinator, the fast lane, diagnose, the spec writer | Startup text, as now |
 | Builders | The builder-start hook, as now |
-| The reviewer agent and Gemini, for spec, group and branch reviews | `review-prep`, which copies it into the prompt |
-
-Where a skill, steps file or agent names the standard, it names both blocks:
-`"A good test" and "Keep the design", in your habits`. The two review templates
-hold it in a section called `The standard`.
+| The reviewer agent, for spec, group and branch reviews | `review-prep`, which copies it into the prompt |
+| Gemini, for spec and branch reviews | `review-prep`, the same way |
 
 ### `review-prep`
 
-Both templates gain `@STANDARD@`. `review-prep` fills it with the lines of
-the plugin's own `habits.md`, from the line that starts
-`**A good test:**` up to the line that starts `**Check before you claim.**`,
-which it leaves out. When either line is missing, it prints
+Both templates gain `@STANDARD@`, where a section would go. `review-prep` fills
+it with the lines of the plugin's own `habits.md`, from the line
+`## The standard` up to the next line that starts with `## `, or the end of the
+file. When that heading is missing, it prints
 `fail cannot find the standard in <path>`, exits 1 and writes nothing.
 
 A new kind writes a group review's prompt from `branch-review.md`:
@@ -169,11 +197,10 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
 
 - **Before the diff:** read the spec, and the code that the change touches and
   builds on. The code is the architecture.
-- The `spec-mandated` paragraph becomes: a ruling never excuses a break of the
-  standard; the spec excuses one only where it records it as the owner's
-  decision.
-- A new section, `The standard`, holds `@STANDARD@`. It says that the builders
-  worked to this standard.
+- The `spec-mandated` paragraph becomes: "A ruling never excuses a break of the
+  standard."
+- `@STANDARD@` follows "Before the diff", with one line saying that the
+  builders worked to it.
 - **Grades:** `must-fix` blocks a merge, and every break of the standard is
   `must-fix`. `should-fix` is as now.
 - **What to check, in this order:**
@@ -185,16 +212,21 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
      outside it.
   6. Missing checks, as now.
 - The Maintainability and Weak checks items go: the standard holds them.
-- **Not findings:** as now, without the `spec-mandated` exception.
+- **Not findings:** an unlikely case with little cost, a style preference, and
+  anything the spec rules out. Then the shared sentence, below.
+
+**The shared sentence,** word for word, in `templates/branch-review.md`,
+`steps/review.md` and `skills/build/SKILL.md`: "Work the standard needs is part
+of the spec, unless the spec records the owner's decision to skip it."
 
 ### The spec template
 
-- A new section, `The standard`, holds `@STANDARD@`. It says that builders will
-  work to it and reviewers will judge the code by it.
+- `@STANDARD@` follows the scope, with one line saying that builders will work
+  to it and reviewers will judge the code by it.
 - **The design** gains:
-  - it says how the relevant code is divided today, and which units the work
-    adds, changes or extracts, building on the code's own. A spec for a new
-    project lays out the initial architecture;
+  - for more than 5 tasks, it also says how the relevant code is divided
+    today, and which units the work adds, changes or extracts, building on the
+    code's own. A spec for a new project lays out the initial architecture;
   - independent subsystems get specs of their own.
 - **The build outline:** these replace the checks for shared pieces, layers and
   large files:
@@ -211,12 +243,13 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
 
 ### The brainstorm skill
 
+The steps keep their numbers, so "just dive in" still runs steps 1, 3 and 6.
+
 | Where | Change |
 |---|---|
 | 1. Read first | Read until you can explain how the relevant parts work today and what the change touches |
-| 2. Ask | Ask openly until intent, goals, non-goals, anti-goals and constraints are clear, and give no how before then. Notice whether the owner wants to make the platform, language, library and structure calls, or leaves the how to you. Build on what the project already uses. State each default you choose, and record it as your call |
-| A new step after 2 | If the request is several independent projects, name them, agree on an order, and spec one at a time. Each delivers working, testable software on its own |
-| 4. Approaches | Weigh several, and drop any that fight the why or the constraints. Offer the best two or three, with trade-offs and your pick, in a message of their own, before you write the spec |
+| 2. Ask | Ask openly until intent, goals, non-goals, anti-goals and constraints are clear, and give no how before then. Notice whether the owner wants to make the platform, language, library and structure calls, or leaves the how to you. If the request is several independent projects, name them, agree on an order, and spec one at a time: each delivers working, testable software on its own |
+| 4. Approaches | Weigh several, and drop any that fight the why or the constraints. Build on what the project already uses, and record each default you choose as your call. Offer the best two or three, with trade-offs and your pick, in a message of their own, before you write the spec |
 | 7. Spikes | Run one when a quick, throwaway prototype is the cheapest way to test feasibility or settle a direction |
 | 9. Hand over | Also list each shortcut the spec records as the owner's decision |
 | The form of a spec | Write the shortest spec the work needs to meet its requirements. "About half a page" and "about a page" go |
@@ -238,30 +271,34 @@ The outline still gives no function's body, and no steps to write one.
 
 ### The build skill
 
+**Start,** resuming: commits after the newest commit in a `done` line belong to
+the group after it. Once its builder has reported, review that group from the
+commit before them.
+
 **Build,** at every size:
 
 - Give each group, in order, to its own `emce-toolbox:builder` agent. The lead
   writes no code.
 - **The model:** pass `model: sonnet` and `effort: medium` for a routine,
-  well-specified group. Pass neither for any other group, such as one with a
-  marked risk, complex logic or debugging, or one that designs or builds an
-  interface or a shared piece. Neither gives Opus at `high`. Never pass more.
-- The prompt, and groups that run at the same time: as now. Groups that run at
-  the same time are reviewed once all of them are committed.
+  well-specified group: existing patterns, styling, straightforward wiring,
+  renames, configuration, docs and routine test additions. Pass neither for any
+  other group, such as one with a marked risk, complex logic or debugging, or
+  one that designs or builds an interface or a shared piece. Neither gives Opus
+  at `high`. Never pass more.
+- The prompt: as now.
+- **Groups that run at the same time:** as now. Commit each group's files by
+  itself, one group after another, and review each group once all of them are
+  committed.
 - **After each report:**
   1. Look at the diff and the commits to confirm the report.
   2. Run `review-prep group`, with `--base` set to the commit before the
-     group's first.
+     group's first. When later commits are already on the branch, set `--tip`
+     to the group's last commit.
   3. Start one `emce-toolbox:reviewer` with `Read <prompt> and follow it.`, and
      pass no model or effort.
-  4. Grade each finding yourself, against the spec and the standard.
-  5. Fix by the fix rule. Resume the group's builder when every fix is routine,
-     or when it ran on Opus. Otherwise give the fixes to a new builder, passing
-     neither.
-  6. Another round comes only after you fix a `must-fix`: resume the reviewer
-     with the fix's commits. Three rounds at most. A finding not fixed gets a
-     `Ruling:` line, and one still open after the last round an `Open:` line.
-  7. Then add the `done` lines.
+  4. Handle its findings by the "Group or branch" column of the findings table
+     in `steps/review.md`.
+  5. Then add the `done` lines.
 - The size split, the separate review of a task with a marked risk, and the
   lead's own check for repeated code all go.
 
@@ -272,35 +309,71 @@ The outline still gives no function's body, and no steps to write one.
   group, the ruling widens the group.
 - A spec that asks for a shortcut it doesn't record as the owner's decision:
   rule for the sound way.
+- Extra work or a better approach: as now, followed by the shared sentence.
 - The list of reasons to stop doesn't change.
 
 **Finish,** step 2: give a fix to a builder, run the full check again, and have
-the fix reviewed as a group is.
+the fix reviewed by one `emce-toolbox:reviewer`, with the prompt from:
+
+```text
+review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
+```
+
+This prompt replaces the branch review's, whose review is over by then.
 
 ### The review steps
 
-- **Grades, Branch:** `must-fix` blocks a merge, as does every break of the
-  standard.
-- **Fix, Branch:** the fix rule.
-- The `spec-mandated` row goes.
-- **The fix pass:** on a spec, or outside a build, do it yourself. In a build,
-  give the list to one builder, with `model: sonnet` and `effort: medium` only
-  when every fix is routine, and otherwise neither.
+The findings table's "Branch" column becomes "Group or branch". It is the one
+home of these rules for both:
+
+| Row | Spec or outline | Group or branch |
+|---|---|---|
+| Grades | `critical`: it would have built the wrong thing, or it plans a break of the standard that the spec doesn't record as the owner's decision. Otherwise `minor` | `must-fix`: it blocks a merge, as does every break of the standard. Otherwise `should-fix` |
+| Fix | As now | Every `must-fix`, and each `should-fix` that someone using the software would meet |
+| Asks for more than the spec, or another approach | As now | An `Idea:` line. Then the shared sentence |
+| Another round | As now | Only after you fix a `must-fix`. Three rounds at most |
+| Who reviews again | As now | Whoever raised a `must-fix` you fixed |
+
+The other rows stay as they are, and the `spec-mandated` row goes.
+
+**The fix pass:**
+
+- On a spec, or outside a build: do it yourself.
+- For a group: resume the group's builder when every fix is routine, as the
+  build skill defines it, or when the builder ran on Opus. Otherwise give the
+  fixes to a new builder, passing neither model nor effort. Resume the reviewer
+  with the fixes' commits.
+- For a branch: give the list to one builder, with `model: sonnet` and
+  `effort: medium` only when every fix is routine, and otherwise neither.
 
 ### The agents
 
 - `builder.md`: its helper line goes, since the standard holds it. A new line:
-  a spec that asks for a break of the standard, without recording it as the
-  owner's decision, leaves the builder `blocked`.
+  a spec that breaks the standard without recording the owner's decision leaves
+  the builder `blocked`.
 - `reviewer.md`: the description reads "Reviews a spec, a group of tasks or a
   branch". "On a branch or a task" becomes "On a group or a branch".
+
+### The compaction scenario
+
+`run_compaction` in `tests/scenarios.sh` builds part of the sample spec with
+the Agent tool turned off, which the new build skill can't do.
+
+- The sample spec's outline puts `truncate` in group 1 and `count_words` in
+  group 2, as tasks 1.1 and 2.1.
+- Sessions 1 and 3 may use the Agent tool. Session 1 asks for group 1 only.
+- `judge_compaction` still looks for `Task 1.1: done`.
+- If a run shows that a builder and a reviewer don't fit in the 900-second
+  session limit, the limit rises for that scenario.
 
 ### The rest
 
 - `tests/test-hooks.sh`: the budget becomes 5,500.
 - `tests/test-names.sh`: `spec-mandated` leaves the allowed labels.
+- `tests/test-git-steps.sh`: the commands in the build skill run as the ones in
+  `steps/review.md` do.
 - `README.md`: a build is reviewed group by group and again at the end, and
-  `habits.md` holds the testing and design habits.
+  `habits.md` holds the testing habits and the standard.
 - `.claude-plugin/plugin.json`: 0.2.0.
 
 ## The owner's decisions
@@ -316,7 +389,7 @@ All on 2026-12-09.
   responsibility, not technical layer; independent subsystems in separate
   specs; follow existing patterns, with targeted splits only; YAGNI and DRY
   without premature abstraction. How a spec arrives at them follows the
-  brainstorm steps above.
+  brainstorm changes above.
 - The lead grades review findings by the standard, and reviews no code. It
   stops for the owner only when truly stuck.
 - A builder never runs above Opus at `high`. The lead may run on Opus at
@@ -333,23 +406,32 @@ All on 2026-12-09.
 
 ## My own calls
 
-- The wording of the standard, within the owner's principles.
+- The wording of the standard, within the owner's principles. "Match the code's
+  patterns and layout. Where it has none, group code by what changes together"
+  settles the pull between two of them: existing layout wins, and new layout
+  groups by responsibility.
+- `habits.md` gains the heading `## The standard`, its three checking habits
+  come first, and its last line no longer uses "standard" in another sense.
 - `review-prep group`, its arguments and its prompt's name.
-- The two bold lines in `habits.md` mark the standard's ends for the script.
 - No ledger line for group reviews: a group's `done` lines come only after its
-  review.
-- Fixes after the final full check are reviewed as a group is.
+  review, and the resume rule finds a group waiting for one.
+- A fix after the full check is reviewed through the branch kind, with its own
+  base and part.
 - The branch template examines each marked risk in its part, and looks for code
   that repeats code outside the range.
-- Each file that names the standard spells out both blocks, in the same words.
+- `steps/review.md` holds the handling of group findings, so the build skill
+  points to its column, not to a copy.
 
 ## Outside facts
 
 | Fact | Shown by | Checked |
 |---|---|---|
-| With no `model` or `effort`, the Agent tool runs a plugin's agent on its own definition's model and effort, not the parent session's | The Agent tool's parameter descriptions in Claude Code; `tests/scenarios.sh --scenario agents` checks it live | 2026-12-09 |
-| `SendMessage` takes no model or effort, so a resumed builder can't move to a stronger model | The `SendMessage` tool's parameters in Claude Code | 2026-12-09 |
-| Whether a builder dispatched on Sonnet stays on Sonnet when resumed | `unverified`. Nothing depends on it: fixes that aren't routine go to a new builder | |
+| With no `model` or `effort`, the Agent tool runs a plugin's agent on its definition's model and effort, not the parent session's | [Sub-agents](https://code.claude.com/docs/en/sub-agents), on the order of model sources and on the `effort` field; `tests/scenarios.sh --scenario agents` checks it live | 2026-12-09 |
+| `CLAUDE_CODE_EFFORT_LEVEL` outranks an agent's `effort` and a per-call effort. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` makes Claude Code ignore an agent's `model`. Either can lift a builder past Opus at `high`, and plugin text can't prevent it | [Sub-agents](https://code.claude.com/docs/en/sub-agents) | 2026-12-09 |
+| A model or effort passed when an agent starts stays in effect when it is resumed | [Sub-agents](https://code.claude.com/docs/en/sub-agents) | 2026-12-09 |
+| `SendMessage` takes no model or effort, so a resumed builder can't move to a stronger model | The `SendMessage` tool's parameters in Claude Code: `to`, `message`, `summary`, `notify_when_idle` | 2026-12-09 |
+| A per-call `effort` needs Claude Code 2.1.292 or later. `README.md` asks for 2.1.339, and 2.1.340 is installed | [Sub-agents](https://code.claude.com/docs/en/sub-agents); `claude --version` | 2026-12-09 |
+| A hook's `additionalContext` is capped at 10,000 characters. The startup text stays well inside it | [Hooks](https://code.claude.com/docs/en/hooks), read through a summary, not word for word | 2026-12-09 |
 
 ## Left to the builder
 
@@ -360,7 +442,7 @@ All on 2026-12-09.
 
 ## Build outline
 
-**Size:** Medium, 10 tasks, one wave.
+**Size:** Medium, 11 tasks, one wave.
 
 ### Shape
 
@@ -375,34 +457,35 @@ All on 2026-12-09.
   |---|---|
   | What the standard is | `habits.md` |
   | How a reviewer judges a group or a branch | `templates/branch-review.md` |
-  | How the lead handles a group review | `skills/build/SKILL.md` |
-  | How the lead handles a branch review | `steps/review.md` |
-  | A builder's model | `skills/build/SKILL.md` |
-  | The fix pass's model | `steps/review.md` |
+  | How the lead handles any review's findings, and who fixes | `steps/review.md` |
+  | When and how a group is reviewed | `skills/build/SKILL.md` |
+  | What routine work is, and a builder's model | `skills/build/SKILL.md` |
+  | That work the standard needs is part of the spec | The shared sentence, in its three files |
 
 - **Large files:** none. `bin/review-prep` grows by about 40 lines.
 - **Tests:** temporary repositories, as `tests/test-review-prep.sh` makes now.
-  The test of a missing marker runs a copy of the script and the templates,
+  The test of a missing heading runs a copy of the script and the templates,
   beside a `habits.md` without one.
 
 ### Groups
 
 | Task | What | Files |
 |---|---|---|
-| 1.1 | The standard in `habits.md`, and the budget test at 5,500 | `habits.md`, `tests/test-hooks.sh` |
-| 1.2 | `review-prep` fills `@STANDARD@`. Both templates gain the section that holds it | `bin/review-prep`, `templates/branch-review.md`, `templates/spec-review.md`, `tests/test-review-prep.sh` |
+| 1.1 | `habits.md` as above, and the budget test at 5,500 | `habits.md`, `tests/test-hooks.sh` |
+| 1.2 | `review-prep` fills `@STANDARD@`. Both templates gain it | `bin/review-prep`, `templates/branch-review.md`, `templates/spec-review.md`, `tests/test-review-prep.sh` |
 | 1.3 | `review-prep group` | `bin/review-prep`, `tests/test-review-prep.sh` |
 | 2.1 | The branch template, as designed | `templates/branch-review.md` |
 | 2.2 | The spec template, as designed | `templates/spec-review.md` |
-| 3.1 | The build skill | `skills/build/SKILL.md` |
+| 3.1 | The build skill, and the test that runs its commands | `skills/build/SKILL.md`, `tests/test-git-steps.sh` |
 | 3.2 | The review steps | `steps/review.md` |
 | 3.3 | The builder and reviewer agents | `agents/builder.md`, `agents/reviewer.md` |
 | 3.4 | The brainstorm skill | `skills/brainstorm/SKILL.md` |
-| 4.1 | `README.md`, `tests/test-names.sh`, version 0.2.0, and the sweep | `README.md`, `tests/test-names.sh`, `.claude-plugin/plugin.json` |
+| 4.1 | The compaction scenario | `tests/scenarios.sh`, and `tests/test-scenarios.sh` if its pinned text changes |
+| 4.2 | `README.md`, `tests/test-names.sh`, version 0.2.0, and the sweep | `README.md`, `tests/test-names.sh`, `.claude-plugin/plugin.json` |
 
 Group 1 is code and tests. Groups 2 and 3 need its interface. Group 3's tasks
-share the fix rule, the routine list and the shortcut rule, so one builder
-writes them. Group 4 is routine.
+share the shared sentence, the routine list and the findings table, so one
+builder writes them. Group 4 comes last, since the sweep checks everything.
 
 ### Marked risks
 
@@ -410,34 +493,38 @@ None.
 
 ### Exact values
 
-- The standard's text, above.
+- `habits.md`, above.
 - Budget: 5,500. Version: `0.2.0`.
 - The `review-prep` interface: the kind `group`; `--ledger`, `--group`,
-  `--base`, `--tip`; `review-group-<n>.md`; `group <n>`;
-  `fail cannot find the standard in <path>`.
-- The fix rule, in these words, in `skills/build/SKILL.md` and
-  `steps/review.md`: "Fix every `must-fix`, and each `should-fix` that someone
-  using the software would meet."
-- The routine list, in these words, in the same two files: "existing patterns,
+  `--base`, `--tip`; `review-group-<n>.md`; `group <n>`; the heading
+  `## The standard`; `fail cannot find the standard in <path>`.
+- The shared sentence, in its three files: "Work the standard needs is part of
+  the spec, unless the spec records the owner's decision to skip it."
+- The fix rule, in `steps/review.md` only: "Every `must-fix`, and each
+  `should-fix` that someone using the software would meet".
+- The routine list, in `skills/build/SKILL.md` only: "existing patterns,
   styling, straightforward wiring, renames, configuration, docs and routine
   test additions".
-- The name of the standard, wherever a skill, steps file or agent uses it:
-  `"A good test" and "Keep the design", in your habits`.
+- The name "the standard", for the section in `habits.md`, in every file that
+  refers to it.
 
 ### Checks
 
 | Requirement | Check |
 |---|---|
-| The standard reaches every reader, word for word | Tests: the spec, branch and group prompts each hold `**A good test:**`, `- needs no test-only hook in production code;` and `**Keep the design.**`, and not `**Check before you claim.**`. The builder hook's test exists |
+| The standard reaches every reader, word for word | Tests: the spec, branch and group prompts each hold `## The standard`, `**A good test:**` and `**Keep the design.**`, and not `**Check before you claim.**`. The builder hook's test exists |
 | The budget | `test_startup_text_budget` at 5,500 |
-| `review-prep group` | Tests for its output, the prompt's Commits, Spec, Part and Ledger lines, and each failure |
-| A missing marker fails cleanly | Test: one `fail` line, exit 1, no prompt written |
-| Prose agrees across files | The sweep below, in task 4.1 |
+| `review-prep group` | Tests for its output, the prompt's Commits, Spec, Part and Ledger lines, a `--tip` before `HEAD`, and each failure |
+| A missing heading fails cleanly | Test: one `fail` line, exit 1, no prompt written |
+| The commands in the build skill work | `tests/test-git-steps.sh` runs them |
+| The compaction scenario fits the new build skill | `tests/scenarios.sh --scenario compaction`, run once by this build |
+| Prose agrees across files | The sweep below, in task 4.2 |
 | The plugin loads | `claude plugin validate .` |
 | Nothing else broke | `bash tests/emce-toolbox.test.sh` on macOS, and `orb run -m emce-toolbox-test bash tests/emce-toolbox.test.sh` |
 
 **The sweep.** Run over `rules.md`, `habits.md`, `agents`, `skills`, `steps`
-and `templates`. Each must give the result shown:
+and `templates`, with each file's lines joined first, as `nm_paths` in
+`tests/test-names.sh` does. Each search must give the result shown:
 
 | Search | Result |
 |---|---|
@@ -446,9 +533,11 @@ and `templates`. Each must give the result shown:
 | `about a page`, `half a page` | Nothing |
 | `risky task` | Nothing |
 | `Small` in `skills/build/SKILL.md` | Nothing |
-| The fix rule, exact | Both files named above |
-| The routine list, exact | Both files named above |
-| `Keep the design` | `habits.md`, and each file that names the standard |
+| `in your habits` | Nothing |
+| The shared sentence, exact | Its three files |
+| The fix rule, exact | `steps/review.md` only |
+| The routine list, exact | `skills/build/SKILL.md` only |
+| `the standard` | `habits.md`, and each file that refers to it |
 
 The summary lists every file that states each expectation, and confirms that
 they agree.
@@ -456,17 +545,19 @@ they agree.
 **Finished** means every task is committed, the checks above pass, and the
 version is 0.2.0.
 
-**Hand checks, for the owner:** `tests/scenarios.sh`, and the shape trial in
-`docs/trials/2026-12-09-shape` run against 0.2.0. Its scoring key still credits
-an outline of about a page.
+**Hand checks, for the owner:** the rest of `tests/scenarios.sh`, and the shape
+trial in `docs/trials/2026-12-09-shape` run against 0.2.0. Its scoring key
+still credits an outline of about a page.
 
 ### Inputs most likely to break it
 
 | Input | Test |
 |---|---|
-| A later edit to `habits.md` moves a marker line | Missing marker: one `fail` line, nothing written |
+| A later edit to `habits.md` renames `## The standard` | Missing heading: one `fail` line, nothing written |
+| A heading added after the standard | The prompt stops at it |
 | `--base` on another branch | Not an ancestor: `fail` |
 | A builder that made no commits, so `--base` is the tip | Same commit: `fail` |
 | `--group 2/x` or `--group ""` | Usage `fail` |
 | A concurrent group's uncommitted files | Uncommitted work: `fail` |
+| Two groups committed one after the other | `--tip` keeps the second group's commits out of the first group's range |
 | `review-prep group` run from a subfolder, with a relative spec path in the ledger | The prompt's Spec line holds the full path |
