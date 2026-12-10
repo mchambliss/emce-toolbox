@@ -419,7 +419,7 @@ is 0.5.0.
 
 ## Wave 2 outline
 
-Status: draft
+Status: approved 2026-12-10
 
 **Size:** Medium, 10 tasks.
 
