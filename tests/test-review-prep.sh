@@ -331,6 +331,22 @@ test_review_prep_without_a_fill_file() {
   assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
 }
 
+test_review_prep_template_with_a_fill_that_has_no_file() {
+  local kind template
+  rp_setup || return 1
+  rp_plugin || return 1
+  for kind in spec branch; do
+    printf 'Read @NOFILE@.\n' >> "$RP_PLUGIN/templates/$kind-review.md"
+  done
+  for kind in spec branch; do
+    template="$RP_PLUGIN/templates/$kind-review.md"
+    if [ "$kind" = spec ]; then rp_run spec --doc "$RP_SPEC"; else rp_run branch --base main; fi
+    assert_eq "fail cannot fill in $template" "$RP_OUT" "the fail line for $kind"
+    assert_exit 1 "$RP_RC"
+  done
+  assert_no_file "$RP_REPO/.toolbox"
+}
+
 test_review_prep_branch_without_the_form_of_a_spec() {
   rp_groups || return 1
   rp_plugin || return 1
