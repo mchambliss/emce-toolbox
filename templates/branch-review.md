@@ -30,8 +30,8 @@ Read the ledger, the record of the build:
 - `Task <id>: set aside` means the task's commits were reverted on purpose. Its
   requirements aren't missing.
 - A `Ruling:` line is a decision made for the owner. Don't report a problem that
-  a ruling already names. If a ruling looks wrong, report that: quote it and say
-  what it costs.
+  a ruling already names, unless it breaks the standard. If a ruling looks
+  wrong, report that: quote it and say what it costs.
 
 The builders worked to the standard:
 
