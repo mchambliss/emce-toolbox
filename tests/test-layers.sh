@@ -52,7 +52,7 @@ layers_names() {
 
 # layers_findings <root>: a line for each listed path that is missing, each
 # harness word in a listed file, even across a line break, and each placeholder
-# in contracts/ or harness/, where nothing fills it in.
+# in contracts/ or harness/, whose files name no plugin file.
 layers_findings() {
   local root=$1 file text word
   if [ ! -f "$root/shared-files.txt" ]; then
@@ -70,7 +70,7 @@ layers_findings() {
   done < <(layers_files "$root")
   while IFS= read -r file; do
     for word in '@ROOT@' 'CLAUDE_PLUGIN_ROOT'; do
-      grep -qF "$word" "$root/$file" && printf '%s holds %s, which nothing fills in there\n' "$file" "$word"
+      grep -qF "$word" "$root/$file" && printf '%s holds %s, and files there name no plugin file\n' "$file" "$word"
     done
   done < <(cd "$root" && find contracts harness -type f 2> /dev/null | LC_ALL=C sort)
 }
@@ -97,6 +97,6 @@ test_layers_check_finds_each_fault() {
 contracts/deep/form.md names agy, of Antigravity
 contracts/paths.md names <plugin-root>, of Antigravity
 steps/gone.md is listed, and missing
-contracts/paths.md holds CLAUDE_PLUGIN_ROOT, which nothing fills in there
-harness/shell.md holds @ROOT@, which nothing fills in there" "$(layers_findings "$root")" "the findings"
+contracts/paths.md holds CLAUDE_PLUGIN_ROOT, and files there name no plugin file
+harness/shell.md holds @ROOT@, and files there name no plugin file" "$(layers_findings "$root")" "the findings"
 }
