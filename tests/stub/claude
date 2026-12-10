@@ -30,7 +30,6 @@ for arg in "$@"; do
       printf '%s' "$arg" > "$dir/$n.settings"
       shown='<settings>'
       ;;
-    --resume) conversation=$arg ;;
   esac
   case "$arg" in --resume=*) conversation=${arg#--resume=} ;; esac
   printf '%s\n' "$shown" >> "$dir/$n.args"

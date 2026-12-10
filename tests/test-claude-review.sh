@@ -163,12 +163,15 @@ test_claude_review_resume_other_conversation() {
 test_claude_review_not_signed_in() {
   cr_setup || return 0
   local auth
-  for auth in '{"loggedIn": false, "authMethod": "none"}' '{"loggedIn": true, "authMethod": "api_key"}' \
-    'Not logged in' ''; do
+  export STUB_CLAUDE_AUTH_EXIT=1
+  for auth in '{"loggedIn": false, "authMethod": "none"}' 'Not logged in' ''; do
     export STUB_CLAUDE_AUTH="$auth"
     cr_review
     cr_expect_fail "$CR_SIGNED_OUT"
   done
+  export STUB_CLAUDE_AUTH='{"loggedIn": true, "authMethod": "api_key"}' STUB_CLAUDE_AUTH_EXIT=0
+  cr_review
+  cr_expect_fail "$CR_SIGNED_OUT"
   cr_no_review
 }
 
@@ -318,7 +321,7 @@ test_antigravity_review_check() {
   cr_setup || return 0
   local args
   assert_eq ok "$(bash "$CR_PLUGIN/bin/review-check" claude)" "signed in"
-  export STUB_CLAUDE_AUTH='{"loggedIn": false}'
+  export STUB_CLAUDE_AUTH='{"loggedIn": false}' STUB_CLAUDE_AUTH_EXIT=1
   assert_eq "$CR_SIGNED_OUT" "$(bash "$CR_PLUGIN/bin/review-check" claude)" "signed out"
   bash "$CR_PLUGIN/bin/review-check" claude > /dev/null
   assert_exit 1 "$?"
