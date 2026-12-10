@@ -55,13 +55,16 @@ fill() {
   }' "$1" 2> /dev/null
 }
 
-# standard: the lines of the plugin's habits.md from "## The standard" up to the
-# next heading.
-standard() {
-  awk '$0 == "## The standard" { found = 1; print; next }
-    found && /^## / { exit }
-    found { print }
-    END { exit !found }' "$root/habits.md" 2> /dev/null
+# Each line: a fill's name, and the plugin file that fills it in whole.
+FILE_FILLS='STANDARD contracts/standard.md'
+
+# fill_from_files: exports FILL_<name> for each line of FILE_FILLS.
+fill_from_files() {
+  local name file text
+  while read -r name file; do
+    text=$(cat -- "$root/$file" 2> /dev/null) || fail "cannot read $root/$file"
+    export "FILL_$name=$text"
+  done <<< "$FILE_FILLS"
 }
 
 # write_prompt <prompt> <template name>: writes the prompt and prints its path.
@@ -69,8 +72,7 @@ write_prompt() {
   local prompt="$1" folder template text
   folder=$(dirname -- "$prompt")
   template="$root/templates/$2-review.md"
-  FILL_STANDARD=$(standard) || fail "cannot find the standard in $root/habits.md"
-  export FILL_STANDARD
+  fill_from_files
   text=$(fill "$template") || fail "cannot fill in $template"
   mkdir -p "$folder" 2> /dev/null || fail "cannot write $prompt"
   case "$folder" in

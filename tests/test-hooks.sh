@@ -6,10 +6,13 @@ PLUGIN_NAME=$(jq -r .name "$REPO_ROOT/.claude-plugin/plugin.json")
 # name holds a space and an &. Prints its path.
 hook_plugin() {
   local root="$TEST_TMP/a & b/plugin"
-  mkdir -p "$root" || return 1
+  mkdir -p "$root/harness" "$root/contracts" || return 1
   cp -R "$REPO_ROOT/hooks" "$REPO_ROOT/bin" "$root/" || return 1
   printf 'Read `@ROOT@/steps/one.md`, then `@ROOT@/steps/two.md`.\n' > "$root/rules.md"
+  printf 'Pick a model.\n' > "$root/harness/rules.md"
+  printf 'Keep it plain: no $? or groups.\n' > "$root/harness/shell.md"
   printf 'Say "done" & mean it.\n\n\tC:\\new\n' > "$root/habits.md"
+  printf '## The standard\n\nTest\t& fix.\n' > "$root/contracts/standard.md"
   printf '%s\n' "$root"
 }
 
@@ -48,31 +51,51 @@ hook_build() {
   printf '# Ledger: docs/specs/thing.md\nTask 1.1: done (abc)\n' > "$1/.toolbox/thing/progress.md"
 }
 
+# The startup text, in the order the session gets it.
+HOOK_STARTUP="rules.md harness/rules.md harness/shell.md habits.md contracts/standard.md"
+
+# hook_text <file>: what hook_plugin wrote there, with @ROOT@ filled in.
+hook_text() {
+  case "$1" in
+    rules.md) printf '%s' "Read \`$TEST_TMP/a & b/plugin/steps/one.md\`, then \`$TEST_TMP/a & b/plugin/steps/two.md\`." ;;
+    harness/rules.md) printf '%s' 'Pick a model.' ;;
+    harness/shell.md) printf '%s' 'Keep it plain: no $? or groups.' ;;
+    habits.md) printf '%s' "Say \"done\" & mean it."$'\n\n\t'"C:\\new" ;;
+    contracts/standard.md) printf '%s' "## The standard"$'\n\n'"Test"$'\t'"& fix." ;;
+  esac
+}
+
+# hook_join <file>...: their texts, with a blank line between each two.
+hook_join() {
+  local file text=""
+  for file in "$@"; do text+="$(hook_text "$file")"$'\n\n'; done
+  printf '%s' "${text%$'\n\n'}"
+}
+
 test_session_start_prints_the_startup_text() {
   local root source
   root=$(hook_plugin) || return 1
   for source in startup resume clear compact; do
     run_hooks SessionStart "$source" "$root"
-    assert_eq "Read \`$TEST_TMP/a & b/plugin/steps/one.md\`, then \`$TEST_TMP/a & b/plugin/steps/two.md\`.
-
-Say \"done\" & mean it.
-
-	C:\\new" "${HOOK_OUT[0]}" "startup text on $source"
+    # shellcheck disable=SC2086 # the list is split into its files
+    assert_eq "$(hook_join $HOOK_STARTUP)" "${HOOK_OUT[0]}" "startup text on $source"
   done
 }
 
 test_session_start_with_a_file_missing() {
-  local root
-  root=$(hook_plugin) || return 1
-  rm "$root/rules.md"
+  local root gone file rest
+  for gone in $HOOK_STARTUP; do
+    root=$(hook_plugin) || return 1
+    rm "$root/$gone"
+    run_hooks SessionStart startup "$root"
+    rest=""
+    for file in $HOOK_STARTUP; do [ "$file" = "$gone" ] || rest+="$file "; done
+    # shellcheck disable=SC2086 # the list is split into its files
+    assert_eq "$(hook_join $rest)" "${HOOK_OUT[0]}" "startup text without $gone"
+  done
+  for file in $HOOK_STARTUP; do rm -f "$root/$file"; done
   run_hooks SessionStart startup "$root"
-  assert_contains "${HOOK_OUT[0]}" 'mean it' "habits.md without rules.md"
-  rm "$root/habits.md"
-  run_hooks SessionStart startup "$root"
-  root=$(hook_plugin) || return 1
-  rm "$root/habits.md"
-  run_hooks SessionStart startup "$root"
-  assert_contains "${HOOK_OUT[0]}" '/steps/one.md' "rules.md without habits.md"
+  assert_eq "" "${HOOK_OUT[0]}" "startup text without any file"
 }
 
 test_recovery_text_only_after_compaction() {
@@ -192,17 +215,20 @@ test_hooks_without_jq_or_any_tool() {
 }
 
 test_startup_text_budget() {
-  local count
-  assert_file "$REPO_ROOT/rules.md" && assert_file "$REPO_ROOT/habits.md" || return
-  count=$(cat "$REPO_ROOT/rules.md" "$REPO_ROOT/habits.md" | wc -m | tr -d ' ')
-  [ "$count" -le 6600 ] || _fail "rules.md and habits.md have $count characters, over 6600"
+  local file files=() count
+  for file in $HOOK_STARTUP; do
+    assert_file "$REPO_ROOT/$file" || return
+    files+=("$REPO_ROOT/$file")
+  done
+  count=$(cat "${files[@]}" | wc -m | tr -d ' ')
+  [ "$count" -le 6600 ] || _fail "the startup text has $count characters, over 6600"
 }
 
 test_text_names_skills_and_agents_by_the_plugins_name() {
   local names
   names=$(cd "$REPO_ROOT" &&
     grep -rhoE '[A-Za-z0-9_-]+:(brainstorm|build|builder|diagnose|foundations|reviewer)\b' \
-      rules.md habits.md agents hooks skills steps templates | sort -u)
+      rules.md habits.md contracts harness agents hooks skills steps templates | sort -u)
   assert_contains "$names" "$PLUGIN_NAME:builder" "names in the text"
   assert_eq "" "$(printf '%s\n' "$names" | grep -v "^$PLUGIN_NAME:")" "names of another plugin"
 }

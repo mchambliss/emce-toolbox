@@ -67,12 +67,6 @@ the main branch or push to a remote. When I ask you to merge a finished
 build, follow "Merge" in `@ROOT@/steps/landing.md`. Open a pull request
 only when I ask for one, and never offer it.
 
-## Subagents
-
-Name the model and effort on every dispatch: Opus at `high` for
-judgment, Sonnet at `medium` for lookups and mechanical work. Never
-Haiku or Fable. The plugin's own agents already carry theirs.
-
 ## Writing for me
 
 - Lead with the outcome, the decision, or what I need to do.

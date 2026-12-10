@@ -2,7 +2,7 @@
 # Without this, bash 5.2 and later replace an & in the path with @ROOT@.
 shopt -u patsub_replacement 2> /dev/null
 
-for file in rules.md habits.md; do
+for file in rules.md harness/rules.md harness/shell.md habits.md contracts/standard.md; do
   [ -r "$CLAUDE_PLUGIN_ROOT/$file" ] || continue
   text=$(< "$CLAUDE_PLUGIN_ROOT/$file")
   printf '%s\n\n' "${text//@ROOT@/$CLAUDE_PLUGIN_ROOT}"

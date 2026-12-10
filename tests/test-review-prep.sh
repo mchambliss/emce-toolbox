@@ -30,11 +30,14 @@ rp_ledger() {
 }
 
 # rp_plugin <line...>: a copy of review-prep and the templates, beside a
-# habits.md of these lines; sets RP_BIN to the copy.
+# contracts/standard.md of these lines and a habits.md that isn't the standard;
+# sets RP_BIN to the copy.
 rp_plugin() {
   local root="$TEST_TMP/plugin"
-  mkdir -p "$root/bin" && cp "$REPO_ROOT/bin/review-prep" "$root/bin/" && cp -R "$REPO_ROOT/templates" "$root/" || return 1
-  printf '%s\n' "$@" > "$root/habits.md"
+  mkdir -p "$root/bin" "$root/contracts" && cp "$REPO_ROOT/bin/review-prep" "$root/bin/" &&
+    cp -R "$REPO_ROOT/templates" "$root/" || return 1
+  printf '%s\n' "$@" > "$root/contracts/standard.md"
+  printf '## Testing and checking\n\nhabits text\n' > "$root/habits.md"
   RP_BIN="$root/bin/review-prep"
 }
 
@@ -242,38 +245,54 @@ test_review_prep_failures_change_nothing() {
   rp_expect_fail "git repository"
 }
 
-test_review_prep_copies_the_standard() {
+test_review_prep_fills_in_the_standard() {
+  local standard
+  standard=$(cat "$REPO_ROOT/contracts/standard.md") || return 1
   rp_setup || return 1
   rp_ledger 'Base: main'
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
-  assert_contains "$RP_PROMPT" "## The standard" "the standard in the spec prompt"
+  assert_contains "$RP_PROMPT" "$standard" "the standard in the spec prompt"
+  rp_run spec --doc "$RP_SPEC" --wave 2
+  rp_expect "$RP_REPO/.toolbox/thing-wave-2/review-spec.md" || return
+  assert_contains "$RP_PROMPT" "$standard" "the standard in the wave prompt"
   rp_run branch --ledger "$RP_LEDGER"
   rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$(rp_head)" || return
-  assert_contains "$RP_PROMPT" "## The standard" "the standard in the branch prompt"
+  assert_contains "$RP_PROMPT" "$standard" "the standard in the branch prompt"
 }
 
-test_review_prep_stops_the_standard_at_the_next_heading() {
+test_review_prep_fills_in_the_whole_standard_as_written() {
   rp_setup || return 1
-  rp_plugin '## Before' '' 'before text' '' '## The standard' '' 'standard text' '' '## After' '' 'after text'
+  rp_plugin '## The standard' '' 'standard text' '' '## After' '' 'after text, @SPEC@ & \1 a\\b'
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
-  assert_contains "$RP_PROMPT" "## The standard
+  assert_contains "$RP_PROMPT" '## The standard
 
 standard text
-" "the standard"
-  assert_not_contains "$RP_PROMPT" "before text" "the prompt"
-  assert_not_contains "$RP_PROMPT" "after text" "the prompt"
+
+## After
+
+after text, @SPEC@ & \1 a\\b
+' "the standard"
+  assert_not_contains "$RP_PROMPT" "habits text" "the prompt"
 }
 
 test_review_prep_without_the_standard() {
-  rp_setup || return 1
-  rp_ledger 'Base: main'
-  rp_plugin '## Testing and checking' '' 'text' '' '## The standards' '' 'renamed'
+  local file="$TEST_TMP/plugin/contracts/standard.md" args
+  rp_groups || return 1
+  rp_plugin '## The standard'
+  rm "$file"
+  for args in "spec --doc $RP_SPEC" "branch --ledger $RP_LEDGER" "group --ledger $RP_LEDGER --group 1"; do
+    # shellcheck disable=SC2086 # each case is split into its arguments
+    rp_run $args
+    rp_expect_fail "cannot read $file"
+    assert_eq "fail cannot read $file" "$RP_OUT" "the fail line for $args"
+  done
+  mkdir "$file"
   rp_run spec --doc "$RP_SPEC"
-  rp_expect_fail "cannot find the standard in $TEST_TMP/plugin/habits.md"
-  rp_run branch --ledger "$RP_LEDGER"
-  rp_expect_fail "cannot find the standard in $TEST_TMP/plugin/habits.md"
+  assert_eq "fail cannot read $file" "$RP_OUT" "the fail line for a folder"
+  assert_exit 1 "$RP_RC"
+  assert_no_file "$RP_REPO/.toolbox/thing/review-spec.md"
   assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
 }
 
@@ -303,7 +322,7 @@ test_review_prep_group() {
 " "the part"
   assert_not_contains "$RP_PROMPT" "all of it" "the ledger's part"
   assert_contains "$RP_PROMPT" "\`$RP_LEDGER\`" "the ledger's path"
-  assert_contains "$RP_PROMPT" "## The standard" "the standard in the group prompt"
+  assert_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/contracts/standard.md")" "the standard in the group prompt"
 
   rp_run group --ledger "$RP_LEDGER" --group 2
   rp_expect "$RP_REPO/.toolbox/thing/review-group-2.md" "$RP_FIRST..$RP_SECOND" || return
