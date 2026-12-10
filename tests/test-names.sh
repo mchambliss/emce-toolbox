@@ -35,13 +35,15 @@ test_every_file_the_text_names_exists() {
 
   named=""
   for file in "$REPO_ROOT"/steps/*.md; do
-    for path in $(nm_paths '`' "\`, (in|from) this file's folder" < "$file"); do
+    for path in $(nm_paths '`' "\`, (in|from) this file's folder" < "$file") \
+      $(nm_paths '`' "\` and \`[A-Za-z0-9_./-]+\`, (in|from) this file's folder" < "$file"); do
       named+="$path "
       assert_file "${file%/*}/$path"
     done
   done
   assert_contains " $named" " review.md " "files the steps name in their own folder"
   assert_contains "$named" "../templates/stream-start.md" "templates the steps name"
+  assert_contains "$named" "../contracts/spec.md " "the first of two files the steps name together"
 }
 
 # The plugin's scripts all have a hyphen in their names. The other commands in its
