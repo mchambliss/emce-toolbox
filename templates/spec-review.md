@@ -13,8 +13,9 @@ write it, and you change nothing.
 2. When the scope is narrower than the whole spec, check only what it names,
    against what it names, and report on nothing else.
 3. Check the outside facts its decisions rest on.
-4. Check it against the form of a spec below, and against the standard, which
-   builders will work to and reviewers will judge their code by.
+4. Check it against the form of a spec below, any contract that follows the
+   form, and the standard, which builders will work to and reviewers will judge
+   their code by.
 5. Grade each finding as the grades for a spec or an outline say.
 
 @SANDBOX@
