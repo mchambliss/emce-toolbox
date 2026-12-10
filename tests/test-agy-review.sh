@@ -16,7 +16,7 @@ ar_setup() {
   mkdir -p "$TMPDIR"
   AR_SYS_TMP=$(cd /tmp && pwd -P)
   export STUB_AGY_DIR="$TEST_TMP/agy"
-  AR_PLUGIN=$REPO_ROOT
+  AR_PLUGIN=$PLUGIN
   if ! mkdir "$TEST_TMP/stubbin" || ! ln -s "$STUB_DIR/agy" "$TEST_TMP/stubbin/agy" \
     || ! ar_use_repo "$(new_repo)"; then
     _fail "ar_setup"
@@ -183,10 +183,10 @@ test_agy_review_settings_unit() {
   ar_setup || return 0
   ar_fake uname 'echo Darwin'
   local got
-  got=$(. "$REPO_ROOT/bin/agy-review" && agy_settings "")
+  got=$(. "$PLUGIN/bin/agy-review" && agy_settings "")
   assert_eq "$(printf '%s' "$AR_SPEC" | jq -c --arg s "$AR_SYS_TMP" --arg t "$TEST_TMP/tmp" \
     '.permissions.allow = ["read_file(\($s))", "read_file(\($t))"]')" "$got" "no common dir"
-  got=$(. "$REPO_ROOT/bin/agy-review" && agy_settings /x 'command(orb)')
+  got=$(. "$PLUGIN/bin/agy-review" && agy_settings /x 'command(orb)')
   assert_eq "$(printf '%s' "$AR_SPEC" | jq -c --arg s "$AR_SYS_TMP" --arg t "$TEST_TMP/tmp" \
     '.permissions.allow = ["read_file(/x)", "read_file(\($s))", "read_file(\($t))"]
      | .permissions.deny += ["command(orb)"]')" \
@@ -196,7 +196,7 @@ test_agy_review_settings_unit() {
 
 # ar_allows <common dir or "">: the allow rules of agy_settings, one per line.
 ar_allows() {
-  . "$REPO_ROOT/bin/agy-review" && agy_settings "$1" | jq -r '.permissions.allow[]'
+  . "$PLUGIN/bin/agy-review" && agy_settings "$1" | jq -r '.permissions.allow[]'
 }
 
 test_agy_review_temp_allows() {
@@ -330,7 +330,7 @@ PROMPT
 
 test_agy_review_paths_with_spaces() {
   ar_setup || return 0
-  mkdir -p "$TEST_TMP/plug in" && cp -R "$REPO_ROOT/bin" "$TEST_TMP/plug in/" || return 1
+  mkdir -p "$TEST_TMP/plug in" && cp -R "$PLUGIN/bin" "$TEST_TMP/plug in/" || return 1
   AR_PLUGIN="$TEST_TMP/plug in"
   ar_use_repo "$(new_repo "$TEST_TMP/re po")" || return 1
   ar_review

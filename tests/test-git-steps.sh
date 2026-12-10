@@ -5,12 +5,12 @@
 # steps/parallel.md and templates/coordination.md.
 # Sourced by tests/emce-toolbox.test.sh.
 
-GS_BUILD="$REPO_ROOT/skills/build/SKILL.md"
-GS_LEDGER_CONTRACT="$REPO_ROOT/contracts/ledger.md"
-GS_LANDING="$REPO_ROOT/steps/landing.md"
-GS_COORDINATION="$REPO_ROOT/templates/coordination.md"
-GS_PARALLEL="$REPO_ROOT/steps/parallel.md"
-GS_REVIEW="$REPO_ROOT/steps/review.md"
+GS_BUILD="$PLUGIN/skills/build/SKILL.md"
+GS_LEDGER_CONTRACT="$PLUGIN/contracts/ledger.md"
+GS_LANDING="$PLUGIN/steps/landing.md"
+GS_COORDINATION="$PLUGIN/templates/coordination.md"
+GS_PARALLEL="$PLUGIN/steps/parallel.md"
+GS_REVIEW="$PLUGIN/steps/review.md"
 
 # gs_commands <file> <from> <to>: the lines of every bash block between the first
 # line that holds <from> and the next that holds <to>, without their indent.
@@ -171,24 +171,24 @@ test_scripts_read_the_ledger_the_skill_describes() {
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   cd "$GS_TREE" || return 1
-  assert_contains "$("$REPO_ROOT/bin/build-status")" "Unfinished build in $GS_TREE
+  assert_contains "$("$PLUGIN/bin/build-status")" "Unfinished build in $GS_TREE
 Spec: docs/specs/thing.md
 Ledger: $GS_LEDGER
 " "build-status"
-  out=$("$REPO_ROOT/bin/review-prep" branch --ledger "$GS_LEDGER")
+  out=$("$PLUGIN/bin/review-prep" branch --ledger "$GS_LEDGER")
   assert_contains "$out" "range=$(git rev-parse main)..$(git rev-parse thing)" "review-prep"
   prompt=$(cat "$(dirname "$GS_LEDGER")/review-branch.md")
   assert_contains "$prompt" "$GS_TREE/docs/specs/thing.md" "the spec in the prompt"
   assert_contains "$prompt" "groups 1 and 2" "the part in the prompt"
   gs_ledger > "$GS_LEDGER"
-  assert_eq "" "$("$REPO_ROOT/bin/build-status")" "build-status of a finished build"
+  assert_eq "" "$("$PLUGIN/bin/build-status")" "build-status of a finished build"
 }
 
 test_review_prep_commands_in_the_text() {
   local rows option folder range
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
-  PATH="$REPO_ROOT/bin:$PATH"
+  PATH="$PLUGIN/bin:$PATH"
   rows=$(sed -n 's/^ *|.*| `\(review-prep [^`]*\)`.*/\1/p' "$GS_REVIEW")
   option=$(sed -n 's/^ *|.*`\(--[^`]*\)` if it has one.*/\1/p' "$GS_REVIEW")
   [ -n "$option" ] || _fail "no option for a branch that has a spec"
@@ -209,10 +209,10 @@ $range
 
 # The outline's path and first lines come from the streams contract.
 test_review_commands_for_a_parallel_plan_and_an_outline() {
-  local contract="$REPO_ROOT/contracts/streams.md" repo spec=docs/specs/plan.md outline header commands
+  local contract="$PLUGIN/contracts/streams.md" repo spec=docs/specs/plan.md outline header commands
   export GIT_CONFIG_GLOBAL=/dev/null
   repo=$(new_repo "$TEST_TMP/a b") || return 1
-  PATH="$REPO_ROOT/bin:$PATH"
+  PATH="$PLUGIN/bin:$PATH"
   outline=$(sed -n 's/^`\(docs\/build\/outlines\/[^`]*\)`.*/\1/p' "$contract")
   outline=${outline//<n>/1}
   outline=${outline//<stream>/api}
@@ -247,7 +247,7 @@ gs_start_group() {
 test_group_review_commands_in_the_text() {
   local group tip first folder
   gs_start || return 1
-  PATH="$REPO_ROOT/bin:$PATH"
+  PATH="$PLUGIN/bin:$PATH"
   folder="$GS_TREE/.toolbox/thing"
   group=$(sed -n 's/.*`\(review-prep group [^`]*\)`.*/\1/p' "$GS_BUILD")
   tip=$(sed -n 's/.*add `\(--tip [^`]*\)`.*/\1/p' "$GS_BUILD")
@@ -270,7 +270,7 @@ range=$first..$(git -C "$GS_TREE" rev-parse HEAD)
 test_review_command_for_a_fix_after_the_full_check() {
   local command before part
   gs_start || return 1
-  PATH="$REPO_ROOT/bin:$PATH"
+  PATH="$PLUGIN/bin:$PATH"
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   before=$(git -C "$GS_TREE" rev-parse HEAD)
   printf 'fixed\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "The fix"
@@ -286,7 +286,7 @@ range=$before..$(git -C "$GS_TREE" rev-parse HEAD)
 test_review_command_for_a_streams_follow_up() {
   local command before
   gs_start || return 1
-  PATH="$REPO_ROOT/bin:$PATH"
+  PATH="$PLUGIN/bin:$PATH"
   command=$(gs_command "$GS_COORDINATION" 'review-prep branch --base') || return 1
   before=$(git -C "$GS_TREE" rev-parse HEAD)
   printf 'more\n' > "$GS_TREE/more" && gs_commit "$GS_TREE" "A follow-up"
@@ -306,7 +306,7 @@ test_agy_review_commands_in_the_text() {
   printf 'Review this.\n' | tee "$folder/review-branch.md" > "$folder/review-2.md"
   mkdir "$TEST_TMP/stubbin" && ln -s "$STUB_DIR/agy" "$TEST_TMP/stubbin/agy" || return 1
   export STUB_AGY_DIR="$TEST_TMP/agy"
-  PATH="$REPO_ROOT/bin:$TEST_TMP/stubbin:$PATH"
+  PATH="$PLUGIN/bin:$TEST_TMP/stubbin:$PATH"
   first=$(gs_commands "$GS_REVIEW" '3. Start both' '4. Wait for both')
   later=$(gs_commands "$GS_REVIEW" '2. Resume Gemini' '3. Resume Claude')
   gs_run "$GS_TREE" "$first" prompt "$folder/review-branch.md" folder "$folder"

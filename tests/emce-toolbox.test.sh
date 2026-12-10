@@ -2,6 +2,7 @@
 # The plugin's offline tests. No network, never the real claude, agy or codex.
 #
 # Usage: bash tests/emce-toolbox.test.sh [area...]
+#   Builds the Claude Code plugin in PLUGIN, for the tests to read.
 #   Sources tests/test-<area>.sh for each area named (all tests/test-*.sh when
 #   none), then runs every test_* function in its own subshell with a fresh
 #   TEST_TMP. Prints PASS/FAIL per test; exits 1 if any test failed.
@@ -31,6 +32,12 @@ else
     fi
     area_files+=("$TESTS_DIR/test-$area.sh")
   done
+fi
+
+PLUGIN="$SUITE_TMP/plugin"
+if ! built=$("$REPO_ROOT/tools/build" claude-code "$PLUGIN"); then
+  printf '%s\n' "$built"
+  exit 1
 fi
 
 for file in ${area_files[@]+"${area_files[@]}"}; do

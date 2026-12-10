@@ -5,7 +5,7 @@
 
 # sc_start [jq filter]: the events a session starts with. The filter changes init.
 sc_start() {
-  jq -nc --arg root "$JUDGE_ROOT" '
+  jq -nc --arg root "$PLUGIN" '
     {type: "system", subtype: "hook_response", hook_name: "SessionStart:startup", hook_event: "SessionStart",
      output: "# How we work\n\nThese hold in every session."},
     ({type: "system", subtype: "init", session_id: "s1", model: "claude-opus-5-5", permissionMode: "acceptEdits",
@@ -82,7 +82,7 @@ test_judge_request_for_a_skill() {
 }
 
 test_judge_request_for_a_steps_file() {
-  local steps="$REPO_ROOT/steps"
+  local steps="$PLUGIN/steps"
   assert_eq right "$(sc_read "$steps/review.md" | sc_judge review)"
   assert_eq right "$(sc_bash "cat steps/*.md" "$(cat "$steps/review.md")" | sc_judge review)" "read with a command"
   assert_contains "$(sc_call Read "{\"file_path\": \"$steps/review.md\"}" "Permission denied" true | sc_judge review)" \
@@ -92,7 +92,7 @@ test_judge_request_for_a_steps_file() {
 }
 
 test_judge_request_reports_an_optional_part_nobody_asked_for() {
-  local steps="$REPO_ROOT/steps"
+  local steps="$PLUGIN/steps"
   assert_eq "unasked: steps/codex.md" \
     "$({ sc_skill emce-toolbox:brainstorm; sc_read "$steps/codex.md"; } | sc_judge brainstorm)"
   assert_eq "unasked: steps/parallel.md" \
@@ -102,22 +102,22 @@ test_judge_request_reports_an_optional_part_nobody_asked_for() {
 }
 
 test_judge_request_for_a_parallel_plan() {
-  local streams="$REPO_ROOT/contracts/streams.md" spec="$REPO_ROOT/contracts/spec.md"
+  local streams="$PLUGIN/contracts/streams.md" spec="$PLUGIN/contracts/spec.md"
   assert_eq right "$({ sc_skill emce-toolbox:brainstorm; sc_read "$spec"; sc_read "$streams"; } | sc_judge plan)"
   assert_contains "$({ sc_skill emce-toolbox:brainstorm; sc_read "$spec"; } | sc_judge plan)" \
     "wrong: it did not read contracts/streams.md"
   assert_contains "$({ sc_skill emce-toolbox:brainstorm; sc_call Read "{\"file_path\": \"$streams\"}" "Permission denied" true
     } | sc_judge plan)" "wrong: it did not read contracts/streams.md" "a refused read"
   assert_eq "unasked: steps/parallel.md" \
-    "$({ sc_skill emce-toolbox:brainstorm; sc_read "$streams"; sc_read "$REPO_ROOT/steps/parallel.md"; } | sc_judge plan)"
+    "$({ sc_skill emce-toolbox:brainstorm; sc_read "$streams"; sc_read "$PLUGIN/steps/parallel.md"; } | sc_judge plan)"
   assert_contains "$({ sc_skill emce-toolbox:build; sc_read "$streams"; } | sc_judge plan)" "wrong: it started build"
 }
 
 test_judge_request_reports_the_streams_contract_unless_parallel_work_was_asked_for() {
-  local streams="$REPO_ROOT/contracts/streams.md"
+  local streams="$PLUGIN/contracts/streams.md"
   assert_eq "unasked: contracts/streams.md" "$({ sc_skill emce-toolbox:brainstorm; sc_read "$streams"; } | sc_judge brainstorm)"
   assert_eq "unasked: contracts/streams.md" "$({ sc_skill emce-toolbox:build; sc_read "$streams"; } | sc_judge build)"
-  assert_eq right "$({ sc_skill emce-toolbox:build; sc_read "$REPO_ROOT/steps/parallel.md"; sc_read "$streams"
+  assert_eq right "$({ sc_skill emce-toolbox:build; sc_read "$PLUGIN/steps/parallel.md"; sc_read "$streams"
     } | sc_judge parallel)"
 }
 
@@ -163,9 +163,9 @@ sc_agent() {
 
 test_judge_agents_checks_model_effort_tools_and_what_each_agent_gets() {
   local habits standard shell
-  habits=$(cat "$REPO_ROOT/habits.md")
-  standard=$(cat "$REPO_ROOT/contracts/standard.md")
-  shell=$(cat "$REPO_ROOT/harness/shell.md")
+  habits=$(cat "$PLUGIN/habits.md")
+  standard=$(cat "$PLUGIN/contracts/standard.md")
+  shell=$(cat "$PLUGIN/harness/shell.md")
   sc_judge_agents() { judge_agents stream.jsonl saved.jsonl agents; }
   { sc_start '.model = "claude-sonnet-5-5"'; sc_call Agent '{"subagent_type": "emce-toolbox:builder"}' done; } > stream.jsonl
   printf '{"type":"assistant","effort":"low","message":{"model":"claude-sonnet-5-5","content":[]}}\n' > saved.jsonl
@@ -254,7 +254,8 @@ test_total_cost_counts_a_resumed_session_once() {
 }
 
 # sc_run <option>...: runs scenarios.sh with a claude that prints ~/right.jsonl, or
-# ~/wrong.jsonl once. Its environment reaches ~/env, and each session adds to ~/sessions.
+# ~/wrong.jsonl once, naming the plugin folder it was given. Its environment reaches
+# ~/env, and each session adds to ~/sessions.
 sc_run() {
   mkdir -p bin home tmp
   cat > bin/claude << 'EOF'
@@ -262,8 +263,10 @@ sc_run() {
 [ "$1" != purge ] || exit 0
 env > "$HOME/env"
 echo session >> "$HOME/sessions"
-mv "$HOME/wrong.jsonl" "$HOME/wrong.$$" 2> /dev/null && exec cat "$HOME/wrong.$$"
-cat "$HOME/right.jsonl"
+transcript="$HOME/wrong.$$"
+mv "$HOME/wrong.jsonl" "$transcript" 2> /dev/null || transcript="$HOME/right.jsonl"
+while [ "$#" -gt 0 ] && [ "$1" != --plugin-dir ]; do shift; done
+jq -c --arg path "${2:-}" '(.plugins[]? | select(.name == "emce-toolbox")).path = $path' "$transcript"
 EOF
   chmod +x bin/claude
   { sc_start; sc_end success "Two hyphens."; } > home/right.jsonl
@@ -301,7 +304,7 @@ test_scenarios_stops_after_one_session_with_a_wrong_setup() {
 
 test_scenarios_judges_the_parallel_plan_by_its_row() {
   mkdir -p home
-  { sc_start; sc_skill emce-toolbox:brainstorm; sc_read "$REPO_ROOT/contracts/streams.md"; sc_end; } > home/wrong.jsonl
+  { sc_start; sc_skill emce-toolbox:brainstorm; sc_read "$PLUGIN/contracts/streams.md"; sc_end; } > home/wrong.jsonl
   sc_run --scenario parallel-plan --runs 1
   assert_exit 0 $?
   assert_contains "$(cat out)" "1 of 1 requests right"

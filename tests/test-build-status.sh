@@ -14,7 +14,7 @@ bs_ledger() {
 bs_run() {
   local dir="$1"
   shift
-  BS_OUT=$(cd "$dir" && "$REPO_ROOT/bin/build-status" "$@"; printf 'rc=%s' "$?")
+  BS_OUT=$(cd "$dir" && "$PLUGIN/bin/build-status" "$@"; printf 'rc=%s' "$?")
   assert_exit 0 "${BS_OUT##*rc=}"
   BS_OUT=${BS_OUT%rc=*}
 }

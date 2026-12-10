@@ -107,21 +107,22 @@ layers_findings() {
 }
 
 test_neutral_files_name_nothing_of_one_harness() {
-  local finding
-  assert_contains "$(layers_files "$REPO_ROOT")" "contracts/standard.md" "the neutral files"
+  local finding root="$TEST_TMP/plugin"
+  cp -R "$PLUGIN" "$root" && cp "$REPO_ROOT/shared-files.txt" "$root/" || return 1
+  assert_contains "$(layers_files "$root")" "contracts/standard.md" "the neutral files"
   while IFS= read -r finding; do
     [ -n "$finding" ] && _fail "$finding"
-  done < <(layers_findings "$REPO_ROOT")
+  done < <(layers_findings "$root")
 }
 
 test_each_contract_and_harness_file_reaches_a_reader() {
   local file
   while IFS= read -r file; do
     grep -qF -- "\`$file\`" "$REPO_ROOT/AGENTS.md" || _fail "AGENTS.md doesn't say who gets $file"
-    cat "$REPO_ROOT"/hooks/session-start "$REPO_ROOT"/hooks/hooks.json "$REPO_ROOT"/bin/review-prep \
-      "$REPO_ROOT"/skills/*/SKILL.md "$REPO_ROOT"/{agents,steps,templates}/*.md | grep -qF -- "$file" ||
+    cat "$PLUGIN"/hooks/session-start "$PLUGIN"/hooks/hooks.json "$PLUGIN"/bin/review-prep \
+      "$PLUGIN"/skills/*/SKILL.md "$PLUGIN"/{agents,steps,templates}/*.md | grep -qF -- "$file" ||
       _fail "nothing gives $file to a reader"
-  done < <(cd "$REPO_ROOT" && find contracts harness -type f ! -name '.*' | LC_ALL=C sort)
+  done < <(cd "$PLUGIN" && find contracts harness -type f ! -name '.*' | LC_ALL=C sort)
 }
 
 test_layers_check_finds_each_fault() {

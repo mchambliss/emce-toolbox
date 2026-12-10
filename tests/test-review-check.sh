@@ -36,7 +36,7 @@ rc_rules() {
 
 # rc_run <args>: sets RC_OUT and RC_RC; asserts that stdout is one line.
 rc_run() {
-  RC_OUT=$(bash "$REPO_ROOT/bin/review-check" "$@")
+  RC_OUT=$(bash "$PLUGIN/bin/review-check" "$@")
   RC_RC=$?
   assert_eq 1 "$(printf '%s\n' "$RC_OUT" | wc -l | tr -d ' ')" "stdout lines"
 }
@@ -181,7 +181,7 @@ test_review_check_readme_rules() {
   rc_setup || return 1
   awk '/^```json$/ { fence = 1; buf = ""; next }
     fence && /^```$/ { if (buf ~ /"autoMode"/) { printf "%s", buf; exit } fence = 0; next }
-    fence { buf = buf $0 "\n" }' "$REPO_ROOT/README.md" > "$block"
+    fence { buf = buf $0 "\n" }' "$PLUGIN/README.md" > "$block"
   jq -e .autoMode "$block" > /dev/null || { _fail "README.md has no json block with autoMode"; return; }
   jq .autoMode "$block" > "$RC_CONFIG"
   rc_expect ok 0 agy

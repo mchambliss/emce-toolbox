@@ -43,7 +43,7 @@ rp_plugin() {
   local file
   RP_PLUGIN="$TEST_TMP/plugin"
   mkdir -p "$RP_PLUGIN/bin" "$RP_PLUGIN/contracts" "$RP_PLUGIN/harness" &&
-    cp "$REPO_ROOT/bin/review-prep" "$RP_PLUGIN/bin/" && cp -R "$REPO_ROOT/templates" "$RP_PLUGIN/" || return 1
+    cp "$PLUGIN/bin/review-prep" "$RP_PLUGIN/bin/" && cp -R "$PLUGIN/templates" "$RP_PLUGIN/" || return 1
   for file in $RP_FILLS $RP_STREAMS; do
     printf '## %s\n\n%s text\n\n## After\n\nafter %s, @SPEC@ & \\1 a\\\\b\n' "$file" "$file" "$file" \
       > "$RP_PLUGIN/$file" || return 1
@@ -65,7 +65,7 @@ rp_holds() {
 # rp_run <args>: runs review-prep, or RP_BIN, in RP_CWD, or in RP_REPO; sets
 # RP_OUT, RP_RC.
 rp_run() {
-  RP_OUT=$(cd "${RP_CWD:-$RP_REPO}" && "${RP_BIN:-$REPO_ROOT/bin/review-prep}" "$@" 2>&1)
+  RP_OUT=$(cd "${RP_CWD:-$RP_REPO}" && "${RP_BIN:-$PLUGIN/bin/review-prep}" "$@" 2>&1)
   RP_RC=$?
 }
 
@@ -146,10 +146,10 @@ test_review_prep_serial_spec_has_no_streams_contract() {
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
   assert_eq "- Spec: \`$RP_REPO/$RP_SPEC\`" "$(rp_spec_line)" "the Spec line"
   assert_eq "- Scope: the whole spec" "$(rp_scope)" "the scope"
-  assert_not_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/$RP_STREAMS")" "a serial spec's prompt"
+  assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/$RP_STREAMS")" "a serial spec's prompt"
   rp_run spec --doc "$RP_SPEC" --wave 2
   rp_expect "$RP_REPO/.toolbox/thing-wave-2/review-spec.md" || return
-  assert_not_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/$RP_STREAMS")" "a serial wave's prompt"
+  assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/$RP_STREAMS")" "a serial wave's prompt"
 }
 
 test_review_prep_serial_spec_that_quotes_the_heading_in_code() {
@@ -160,7 +160,7 @@ test_review_prep_serial_spec_that_quotes_the_heading_in_code() {
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
   assert_eq "- Scope: the whole spec" "$(rp_scope)" "the scope"
-  assert_not_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/$RP_STREAMS")" "a serial spec's prompt"
+  assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/$RP_STREAMS")" "a serial spec's prompt"
 }
 
 test_review_prep_parallel_plan() {
@@ -169,11 +169,11 @@ test_review_prep_parallel_plan() {
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
   assert_eq "- Scope: the whole spec, and the seam outlines its cut points at" "$(rp_scope)" "the scope"
-  rp_holds "$REPO_ROOT" "parallel plan" "$RP_STREAMS" contracts/spec.md
+  rp_holds "$PLUGIN" "parallel plan" "$RP_STREAMS" contracts/spec.md
   rp_run spec --doc "$RP_SPEC" --wave 2
   rp_expect "$RP_REPO/.toolbox/thing-wave-2/review-spec.md" || return
   assert_eq "- Scope: wave 2's cut and its seam outlines, against the rest of the spec" "$(rp_scope)" "the scope"
-  rp_holds "$REPO_ROOT" "parallel wave" "$RP_STREAMS" contracts/spec.md
+  rp_holds "$PLUGIN" "parallel wave" "$RP_STREAMS" contracts/spec.md
 }
 
 test_review_prep_outline() {
@@ -187,7 +187,7 @@ test_review_prep_outline() {
     "the Spec line"
   assert_eq "- Scope: this outline, against the spec it builds on and the outlines approved beside it" \
     "$(rp_scope)" "the scope"
-  rp_holds "$REPO_ROOT" outline "$RP_STREAMS" contracts/spec.md
+  rp_holds "$PLUGIN" outline "$RP_STREAMS" contracts/spec.md
 }
 
 test_review_prep_branch_and_group_of_an_outline() {
@@ -323,7 +323,7 @@ test_review_prep_agrees_with_build_status_on_a_space() {
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/$folder/review-spec.md"
   rp_ledger 'Base: main'
-  out=$(cd "$RP_REPO" && "$REPO_ROOT/bin/build-status")
+  out=$(cd "$RP_REPO" && "$PLUGIN/bin/build-status")
   assert_contains "$out" "Spec: docs/specs/$folder.md
 Ledger: $RP_REPO/.toolbox/$folder/progress.md
 " "build-status"
@@ -384,20 +384,20 @@ test_review_prep_fills_in_each_file() {
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
   # shellcheck disable=SC2086 # one file per word
-  rp_holds "$REPO_ROOT" spec $RP_FILLS
+  rp_holds "$PLUGIN" spec $RP_FILLS
   rp_run spec --doc "$RP_SPEC" --wave 2
   rp_expect "$RP_REPO/.toolbox/thing-wave-2/review-spec.md" || return
   # shellcheck disable=SC2086 # one file per word
-  rp_holds "$REPO_ROOT" wave $RP_FILLS
+  rp_holds "$PLUGIN" wave $RP_FILLS
   rp_run branch --ledger "$RP_LEDGER"
   rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$RP_SECOND" || return
   # shellcheck disable=SC2086 # one file per word
-  rp_holds "$REPO_ROOT" branch $RP_BRANCH_FILLS
-  assert_not_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/contracts/spec.md")" "the branch prompt"
+  rp_holds "$PLUGIN" branch $RP_BRANCH_FILLS
+  assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/contracts/spec.md")" "the branch prompt"
   rp_run group --ledger "$RP_LEDGER" --group 2
   rp_expect "$RP_REPO/.toolbox/thing/review-group-2.md" "$RP_FIRST..$RP_SECOND" || return
   # shellcheck disable=SC2086 # one file per word
-  rp_holds "$REPO_ROOT" group $RP_BRANCH_FILLS
+  rp_holds "$PLUGIN" group $RP_BRANCH_FILLS
 }
 
 test_review_prep_fills_in_each_file_as_written() {
@@ -524,7 +524,7 @@ test_review_prep_group() {
 " "the part"
   assert_not_contains "$RP_PROMPT" "all of it" "the ledger's part"
   assert_contains "$RP_PROMPT" "\`$RP_LEDGER\`" "the ledger's path"
-  assert_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/contracts/standard.md")" "the standard in the group prompt"
+  assert_contains "$RP_PROMPT" "$(cat "$PLUGIN/contracts/standard.md")" "the standard in the group prompt"
 
   rp_run group --ledger "$RP_LEDGER" --group 2
   rp_expect "$RP_REPO/.toolbox/thing/review-group-2.md" "$RP_FIRST..$RP_SECOND" || return

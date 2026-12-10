@@ -1,6 +1,6 @@
 #!/bin/bash
-# Live test of the plugin against real Claude Code. It starts real sessions on the
-# owner's account. Run by hand.
+# Live test of a fresh build of the plugin against real Claude Code. It starts real
+# sessions on the owner's account. Run by hand.
 #
 # Usage: tests/scenarios.sh [--scenario <name>] [--runs <n>] [--jobs <n>]
 #   --scenario  one request from the table below, `requests` for all of them,
@@ -80,6 +80,13 @@ done
 PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '/\.claude/plugins/' | paste -s -d : -)
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/toolbox-scenarios.XXXXXX") && ROOT=$(cd "$ROOT" && pwd -P) || exit 2
+
+PLUGIN="$ROOT/plugin"
+if ! built=$("$REPO_ROOT/tools/build" claude-code "$PLUGIN"); then
+  printf '%s\n' "$built" >&2
+  rm -rf "$ROOT"
+  exit 2
+fi
 
 jq -n --arg home "$HOME" '{
   autoMemoryEnabled: false,
@@ -165,7 +172,7 @@ session() {
   local project=$1 stream=$2 prompt=$3 why
   shift 3
   (cd "$project" && claude_clean -p "$prompt" --verbose --output-format stream-json \
-    --plugin-dir "$REPO_ROOT" --setting-sources project --settings "$ROOT/settings.json" \
+    --plugin-dir "$PLUGIN" --setting-sources project --settings "$ROOT/settings.json" \
     --strict-mcp-config --permission-mode acceptEdits --permission-prompts none \
     "$@" "${OUTSIDE[@]}") < /dev/null > "$stream" 2> "$stream.err"
   why=$(judge_setup "$stream")

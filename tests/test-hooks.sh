@@ -1,13 +1,13 @@
 # Tests for hooks/ and the startup text. Sourced by tests/emce-toolbox.test.sh.
 
-PLUGIN_NAME=$(jq -r .name "$REPO_ROOT/.claude-plugin/plugin.json")
+PLUGIN_NAME=$(jq -r .name "$PLUGIN/.claude-plugin/plugin.json")
 
 # hook_plugin: a copy of the plugin with short startup text, in a folder whose
 # name holds a space and an &. Prints its path.
 hook_plugin() {
   local root="$TEST_TMP/a & b/plugin"
   mkdir -p "$root/harness" "$root/contracts" || return 1
-  cp -R "$REPO_ROOT/hooks" "$REPO_ROOT/bin" "$root/" || return 1
+  cp -R "$PLUGIN/hooks" "$PLUGIN/bin" "$root/" || return 1
   printf 'Read `@ROOT@/steps/one.md`, then `@ROOT@/steps/two.md`.\n' > "$root/rules.md"
   printf 'Pick a model.\n' > "$root/harness/rules.md"
   printf 'Keep it plain: no $? or groups.\n' > "$root/harness/shell.md"
@@ -32,7 +32,7 @@ run_hooks() {
         elif $m | test("^[A-Za-z0-9_, |-]+$") then any($m | splits(" *[|,] *"); . == $value)
         else $value | test($m) end)
     | .hooks[] | [.command, .args[]]
-    | map(split("${CLAUDE_PLUGIN_ROOT}") | join($root))' "$REPO_ROOT/hooks/hooks.json") || return 1
+    | map(split("${CLAUDE_PLUGIN_ROOT}") | join($root))' "$PLUGIN/hooks/hooks.json") || return 1
   HOOK_OUT=()
   while IFS= read -r command; do
     [ -n "$command" ] || continue
@@ -246,8 +246,8 @@ test_hooks_without_jq_or_any_tool() {
 test_startup_text_budget() {
   local file files=() count
   for file in $HOOK_STARTUP; do
-    assert_file "$REPO_ROOT/$file" || return
-    files+=("$REPO_ROOT/$file")
+    assert_file "$PLUGIN/$file" || return
+    files+=("$PLUGIN/$file")
   done
   count=$(cat "${files[@]}" | wc -m | tr -d ' ')
   [ "$count" -le 6600 ] || _fail "the startup text has $count characters, over 6600"
@@ -255,7 +255,7 @@ test_startup_text_budget() {
 
 test_text_names_skills_and_agents_by_the_plugins_name() {
   local names
-  names=$(cd "$REPO_ROOT" &&
+  names=$(cd "$PLUGIN" &&
     grep -rhoE '[A-Za-z0-9_-]+:(brainstorm|build|builder|diagnose|foundations|reviewer)\b' \
       rules.md habits.md contracts harness agents hooks skills steps templates | sort -u)
   assert_contains "$names" "$PLUGIN_NAME:builder" "names in the text"
@@ -264,7 +264,7 @@ test_text_names_skills_and_agents_by_the_plugins_name() {
 
 # agent_settings <agent>: what its frontmatter fixes, on one line.
 agent_settings() {
-  awk '/^---$/ { n++; next } n == 1 && /^(name|model|effort|disallowedTools): /' "$REPO_ROOT/agents/$1.md" |
+  awk '/^---$/ { n++; next } n == 1 && /^(name|model|effort|disallowedTools): /' "$PLUGIN/agents/$1.md" |
     sort | paste -s -d ';' -
 }
 

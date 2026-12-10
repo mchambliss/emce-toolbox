@@ -1,6 +1,7 @@
 #!/bin/bash
 # Live smoke test of bin/agy-review, and of a prompt from bin/review-prep,
-# against Gemini on your Antigravity account. Run by hand.
+# against Gemini on your Antigravity account. It builds the Claude Code plugin,
+# and runs both from there. Run by hand.
 #
 # Usage: tests/live-smoke.sh
 #
@@ -72,6 +73,13 @@ ROOT=$(mktemp -d "$HOME/.agy-review-smoke.XXXXXX") || exit 1
 ROOT=$(cd "$ROOT" && pwd -P) || exit 1
 trap 'printf "INFO interrupted; kept %s\n" "$ROOT"; exit 130' INT TERM HUP
 
+PLUGIN="$ROOT/plugin"
+if ! built=$("$REPO_ROOT/tools/build" claude-code "$PLUGIN"); then
+  fail "requirement: the plugin doesn't build: $built"
+  rm -rf "$ROOT"
+  exit 1
+fi
+
 # new_probe_repo <dir>: a git repository on branch main with a local identity
 # and .toolbox/ excluded; no commit yet. Prints nothing.
 new_probe_repo() {
@@ -95,7 +103,7 @@ agy_run() {
   prompt="$ROOT/agy/$name.prompt.md"
   out="$ROOT/agy/$name.md"
   printf '%s\n' "$text" > "$prompt" || { fail "$name: cannot write $prompt"; return 1; }
-  AGY_RESULT=$(cd "$ROOT/agy/worktree" && bash "$REPO_ROOT/bin/agy-review" \
+  AGY_RESULT=$(cd "$ROOT/agy/worktree" && bash "$PLUGIN/bin/agy-review" \
     --prompt "$prompt" --out "$out" "$@" 2> "$ROOT/agy/$name.stderr")
   AGY_OUT="$out"
   info "$name: $AGY_RESULT (log ${out%.md}.log)"
@@ -367,12 +375,12 @@ Why: nobody should have to type a shell's path by hand.
 EOF
   git -C "$repo" add docs && git -C "$repo" commit -q -m "docs: spec" ||
     { fail "spec-review: cannot build the fixture in $repo"; return; }
-  if ! out=$(cd "$repo" && bash "$REPO_ROOT/bin/review-prep" spec --doc docs/shell-picker.md); then
+  if ! out=$(cd "$repo" && bash "$PLUGIN/bin/review-prep" spec --doc docs/shell-picker.md); then
     fail "spec-review: review-prep: $out"
     return
   fi
   prompt=$(printf '%s\n' "$out" | sed -n 's/^prompt=//p')
-  result=$(cd "$repo" && bash "$REPO_ROOT/bin/agy-review" --prompt "$prompt" --out "$ROOT/agy/spec.md" 2> "$ROOT/agy/spec.stderr")
+  result=$(cd "$repo" && bash "$PLUGIN/bin/agy-review" --prompt "$prompt" --out "$ROOT/agy/spec.md" 2> "$ROOT/agy/spec.stderr")
   case "$result" in
     "ok conversation="?*) pass "spec-review: $result" ;;
     *) fail "spec-review: expected ok conversation=..., got [$result]" ;;

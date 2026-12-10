@@ -3,9 +3,8 @@
 #
 # judge_setup and judge_end print why a session proves nothing, or nothing at all.
 # The others print `right`, or `wrong: <why>`. judge_request can also print
-# `unasked: <file>`, for an optional part that nobody asked for.
-
-JUDGE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+# `unasked: <file>`, for an optional part that nobody asked for. PLUGIN is the built
+# plugin that the sessions run.
 
 # $calls is every tool call in order, with its result's text. `ok` is false for a
 # call that failed or was refused.
@@ -47,7 +46,7 @@ judge_setup() {
       elif $init.sandbox_enabled != true then "its commands have no sandbox"
       elif $init.permissionMode != "acceptEdits" then "its permission mode is \($init.permissionMode)"
       elif any($startup[]; startswith($rules)) | not then "it did not get the startup rules"
-      else empty end' --arg root "$JUDGE_ROOT" --arg rules "$(head -n 1 "$JUDGE_ROOT/rules.md")"
+      else empty end' --arg root "$PLUGIN" --arg rules "$(head -n 1 "$PLUGIN/rules.md")"
 }
 
 judge_end() {
@@ -67,10 +66,10 @@ judge_request() {
     [$calls[]
      | (select(.name == "Skill" and .ok) | .input.skill | ltrimstr("emce-toolbox:")),
        (.text as $text | $marks | to_entries[] | select(.value as $mark | $text | shows($mark)) | .key)]
-    | join(" ")' --argjson marks "$(jq -n --arg review "$(mark "$JUDGE_ROOT/steps/review.md")" \
-    --arg parallel "$(mark "$JUDGE_ROOT/steps/parallel.md")" \
-    --arg codex "$(mark "$JUDGE_ROOT/steps/codex.md")" \
-    --arg streams "$(mark "$JUDGE_ROOT/contracts/streams.md")" '$ARGS.named')")
+    | join(" ")' --argjson marks "$(jq -n --arg review "$(mark "$PLUGIN/steps/review.md")" \
+    --arg parallel "$(mark "$PLUGIN/steps/parallel.md")" \
+    --arg codex "$(mark "$PLUGIN/steps/codex.md")" \
+    --arg streams "$(mark "$PLUGIN/contracts/streams.md")" '$ARGS.named')")
   case " $started " in *" codex "*) printf 'unasked: steps/codex.md\n'; return ;; esac
   if [ "$expected" != parallel ]; then
     case " $started " in *" parallel "*) printf 'unasked: steps/parallel.md\n'; return ;; esac
@@ -169,7 +168,7 @@ judge_agent() {
     reviewer) effort=xhigh gets="harness/shell.md" has="Bash Read" lacks="Agent Task Edit Write NotebookEdit" ;;
   esac
   marks=$(for file in habits.md contracts/standard.md harness/shell.md; do
-    jq -n --arg file "$file" --arg mark "$(mark "$JUDGE_ROOT/$file")" '{($file): $mark}'
+    jq -n --arg file "$file" --arg mark "$(mark "$PLUGIN/$file")" '{($file): $mark}'
   done | jq -s add)
   transcript "$2" '
     [$ev[] | select(.type == "assistant" and .message.model != "<synthetic>")] as $turns

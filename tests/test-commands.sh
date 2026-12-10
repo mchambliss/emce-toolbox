@@ -6,8 +6,8 @@
 # fills in ${CLAUDE_PLUGIN_ROOT} before a session reads the text.
 test_commands_need_no_permission_prompt() {
   local commands found
-  commands=$(cat "$REPO_ROOT"/{rules,habits}.md "$REPO_ROOT"/{contracts,harness,agents,steps,templates}/*.md \
-    "$REPO_ROOT"/skills/*/SKILL.md |
+  commands=$(cat "$PLUGIN"/{rules,habits}.md "$PLUGIN"/{contracts,harness,agents,steps,templates}/*.md \
+    "$PLUGIN"/skills/*/SKILL.md |
     awk '/^ *```/ { code = !code && /```bash$/; next } code')
   assert_contains "$commands" "git worktree add" "the commands"
   found=$(printf '%s\n' "$commands" | grep -E '(^|[;&|]) *([{] |[(])|[$][A-Za-z_?]')
