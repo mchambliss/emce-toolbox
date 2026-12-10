@@ -84,10 +84,8 @@ the owner didn't start.
 
 ## While streams work
 
-- **Answer questions** with `SendMessage`, by the standard, the sound way. Work the
-  standard needs is part of the spec. Neither a ruling nor the spec excuses a break
-  of the standard, unless the spec records the owner's decision to allow it. A
-  ruling that others need goes into the coordination doc first.
+- **Answer questions** with `SendMessage`, by the standard, the sound way. A ruling
+  that others need goes into the coordination doc first.
 - **A change to the spec** is yours to decide and make. Tell every stream it touches.
 - **Work that comes up after a merge,** such as a follow-up or an interface change,
   goes to the spare. Say what to build and which files it owns, and update the table.

@@ -129,9 +129,7 @@ its findings add none.
 - **A spec that asks for a shortcut** it doesn't record as the owner's decision:
   rule for the sound way.
 - **Extra work or a better approach:** add it only if what the spec builds would be
-  broken without it. Otherwise add an `Idea:` line, and don't act on it. Work the
-  standard needs is part of the spec. Neither a ruling nor the spec excuses a
-  break of the standard, unless the spec records the owner's decision to allow it.
+  broken without it. Otherwise add an `Idea:` line, and don't act on it.
 - **A task that still fails after three attempts:** set it aside, as below.
 - **A shell command:** keep it plain, with no variables, `$?`, or groups in braces
   or parentheses. Claude Code would ask before it runs some of those. Add ledger

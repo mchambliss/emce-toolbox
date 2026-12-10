@@ -52,7 +52,7 @@ a reason. Count one that both raised once.
 | Grades | `critical`: it would have built the wrong thing, or it plans a break of the standard that the spec doesn't record as the owner's decision. Otherwise `minor` | `must-fix`: it blocks a merge, as does every break of the standard. Otherwise `should-fix` |
 | Fix | Every `critical`, and each `minor` worth taking | Every `must-fix`, and each `should-fix` that someone using the software would meet |
 | Not fixed | The handover lists it, with why | A `Ruling:` line |
-| Asks for more than the spec, or another approach | The handover lists it, with your view | An `Idea:` line. Work the standard needs is part of the spec. Neither a ruling nor the spec excuses a break of the standard, unless the spec records the owner's decision to allow it. |
+| Asks for more than the spec, or another approach | The handover lists it, with your view | An `Idea:` line |
 | Another round | Only after a real `critical`. Two rounds at most | Only after you fix a `must-fix`. Three rounds at most |
 | Who reviews again | Both | Whoever raised a `must-fix` you fixed |
 | Still open after the last round | The handover lists it, with your position | An `Open:` line |

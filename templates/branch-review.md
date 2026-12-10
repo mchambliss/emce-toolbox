@@ -33,10 +33,6 @@ Read the ledger, the record of the build:
   a ruling already names. If a ruling looks wrong, report that: quote it and say
   what it costs.
 
-Work the standard needs is part of the spec. Neither a ruling nor the spec
-excuses a break of the standard, unless the spec records the owner's decision
-to allow it.
-
 The builders worked to the standard:
 
 @STANDARD@
