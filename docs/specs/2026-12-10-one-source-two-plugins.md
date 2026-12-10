@@ -235,6 +235,7 @@ fetched them from a local repository.
 | `invoke_subagent` takes `inherit`, `flash_lite`, `flash` or `pro`, and no effort. With the workspace `share`, it gives a subagent a worktree and a branch, and removes both when the subagent is killed. A branch the subagent made stays, and the subagent can merge it into `main` | https://antigravity.google/docs/subagents.md, and a live session |
 | Antigravity runs `cd "<folder>" && <command>` without asking, wherever it would run the command | The Antigravity spikes |
 | Antigravity's hook events are `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` and `Stop`. None tells of a compaction, but the conversation's log gains a `CHECKPOINT` line | https://antigravity.google/docs/hooks.md, and the Antigravity spikes |
+| Antigravity's auto mode approves some commands outside the sandbox by itself. The setting `proceed-in-sandbox` stops them only in other modes | https://antigravity.google/docs/permissions.md |
 | Antigravity's sandbox has no network by default, and blocks writes to `.git`. Claude Code's own sandbox can't start inside it | https://antigravity.google/docs/sandbox.md, and live sessions |
 | Antigravity's commands get `GIT_EDITOR=false` | A live session |
 | Antigravity's desktop app loads a plugin as the command line does. It keeps its own permission rules, and its agents have no option to leave the sandbox | The Antigravity spikes |
@@ -468,13 +469,14 @@ Status: draft
 | 2.1 | `lib/outside-review.sh`, out of `agy-review` | `shared/lib/outside-review.sh`, `claude-code/plugin/bin/agy-review`, `tests/test-agy-review.sh` |
 | 2.2 | `claude-review` and `review-check` | `antigravity/plugin/bin/`, `tests/test-claude-review.sh`, `tests/stub/claude` |
 | 2.3 | A live check that Claude's sandbox holds | `tests/live-smoke.sh` |
-| 3.1 | The rest of Antigravity's plugin, but for its hook. The runner builds both plugins, and the tests of their text and commands cover both | `antigravity/`, `tests/emce-toolbox.test.sh`, `tests/test-names.sh`, `tests/test-commands.sh`, `tests/test-layers.sh`, `tests/test-manifest.sh`, `tests/test-git-steps.sh` |
+| 3.1 | The rest of Antigravity's plugin, but for its hook. The runner builds both plugins, and the tests of their text and commands cover both | `antigravity/`, `tests/emce-toolbox.test.sh`, `tests/test-names.sh`, `tests/test-commands.sh`, `tests/test-layers.sh`, `tests/test-manifest.sh`, `tests/test-git-steps.sh`, `tests/test-claude-review.sh`, `tests/live-smoke.sh` |
 | 3.2 | The compaction hook | `antigravity/plugin/hooks.json`, `antigravity/plugin/hooks/compacted`, `tests/test-antigravity-hooks.sh` |
 | 4.1 | Live checks of requests and agents in Antigravity | `tests/scenarios.sh`, `tests/judge.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
 | 4.2 | The docs, and version 0.6.0 of both plugins | `AGENTS.md`, `README.md`, both manifests |
 
-Group 2's tests run the two scripts with the shared one, since no Antigravity
-plugin builds before group 3 fills its gaps. `README.md` doesn't give Antigravity's
+Group 2's tests, live and offline, run the two scripts and the shared one from
+their sources, since no Antigravity plugin builds before group 3 fills its gaps.
+Task 3.1 moves them to the built plugin. `README.md` doesn't give Antigravity's
 install command before wave 3.
 
 ### Marked risks
@@ -618,14 +620,17 @@ argument is `fail usage: review-check claude`.
   folder, by command and by file tool. A last one resumes a conversation.
 - `tests/scenarios.sh --harness <harness>`, with `claude-code` by default. In
   Antigravity:
-  - a session is `agy -p "<request>" --mode auto --sandbox --output-format
-    stream-json`, with settings that deny it any command outside the sandbox, as
-    `agy-review`'s do. It runs in its own copy of the sample project, with the
-    built plugin in `.agents/plugins/emce-toolbox`;
+  - a session is `agy -p "<request>" --mode accept-edits --sandbox
+    --output-format stream-json`. It runs in its own copy of the sample project,
+    with the built plugin in `.agents/plugins/emce-toolbox`;
+  - its settings are `agy-review`'s, less the deny for `write_file(*)`, so it can
+    run no command outside the sandbox. It is never in auto mode, which approves
+    such commands by itself;
   - the built plugin's `bin/` comes first on its path. The run stops before any
     request when `review-prep` isn't the built one;
   - the first of the plugin's skills or steps files that a session reads is its
-    verdict, and ends it;
+    verdict, and ends it. `parallel-plan` goes on until it reads
+    `contracts/streams.md` or ends;
   - it runs every request but `dive-in`, whose commits the sandbox blocks, and
     `parallel`, which waits for wave 3. The request for a Gemini review becomes one
     for an outside review, in both harnesses;
@@ -651,7 +656,7 @@ argument is `fail usage: review-check claude`.
 | Both plugins have the same version | `tests/test-manifest.sh` |
 | The compaction hook | `tests/test-antigravity-hooks.sh` |
 | `claude-review`'s arguments, settings and failures | `tests/test-claude-review.sh` |
-| Claude's sandbox holds: no write, no commit, no network, and nothing read in the home folder but the working tree and its git directories | `tests/live-smoke.sh claude`, run once by this build |
+| Claude's sandbox holds: no write, no commit, no network, and nothing read in the home folder but the working tree and its git directories | `tests/live-smoke.sh claude`, run once by this build, after group 3 |
 | Requests start the right skill in Antigravity, and the builder and reviewer get their text and tools | `tests/scenarios.sh --harness antigravity`, run once by this build |
 | Claude Code still works | `tests/scenarios.sh --scenario build` and `--scenario agents`, each run once by this build |
 | Nothing else broke | The offline tests, on macOS and on Linux |
