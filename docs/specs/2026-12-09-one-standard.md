@@ -36,7 +36,8 @@ At 0.1.9 the plugin's text causes this:
 3. No ruling, review grade or spec reading trades the standard for less work.
    Only the owner can, in the spec.
 4. Every group is reviewed against the standard before its `done` lines. The
-   branch is reviewed again at the end.
+   branch is reviewed again at the end. A build with one group has only the
+   branch review, which covers the same commits.
 5. One rule for handling a group's or a branch's findings.
 6. A builder never runs above Opus at `high`, and runs on Sonnet only for
    routine work.
@@ -48,9 +49,10 @@ At 0.1.9 the plugin's text causes this:
 
 - The Antigravity plugin. It adopts this later.
 - Architecture documents. The code and the specs hold the architecture.
-- Changes to `rules.md`, the fast lane, diagnose, foundations,
-  `templates/stream-start.md`, the closing report and landing. The standard and
-  the build skill already reach them.
+- Changes to the fast lane, diagnose, foundations, `templates/stream-start.md`,
+  the closing report and landing. The standard and the build skill already
+  reach them. `rules.md` only loses "at its size", since the build skill no
+  longer changes with size.
 - Outside reviewers for each group.
 - CI for this repository. It has none, and the offline tests run by hand on
   macOS and Linux. Setting one up is work of its own.
@@ -147,10 +149,16 @@ spec's plan.
   what changes together, not by technical layer.
 - Reuse before you write. Share code that two places need now. Build
   nothing for a need you don't have.
-- Never trade the standard for less work. Only the owner can, in the spec.
+
+The standard is part of every spec. Only the owner's decision, recorded in
+the spec, waives it.
 ```
 
-That brings `rules.md` and `habits.md` to 5,486 characters.
+The closing line covers both lists. It means that a spec can't leave out work
+the standard needs, and that neither a ruling nor a shortcut the spec asks for
+excuses a break, unless the spec records the owner's decision. No other file
+restates it. With "at its size" gone from `rules.md`, `rules.md` and
+`habits.md` come to 5,496 characters.
 
 | Reader | Gets the standard from |
 |---|---|
@@ -173,7 +181,7 @@ A new kind writes a group review's prompt from `branch-review.md`:
 review-prep group --ledger <ledger> --group <n> [--tip <commit>]
 ```
 
-`<base>` is the commit on the ledger's last line `Group <n>: from <commit>`.
+`<base>` is the commit on the ledger's first line `Group <n>: from <commit>`.
 
 | Part | Value |
 |---|---|
@@ -199,8 +207,8 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
 
 - **Before the diff:** read the spec, and the code that the change touches and
   builds on. The code is the architecture.
-- The `spec-mandated` paragraph becomes the shared text, below. "It is the
-  authority" stays: the shared text sets its limit.
+- The `spec-mandated` paragraph goes. The standard's closing line, in the
+  copied section, sets the spec's limit.
 - `@STANDARD@` follows "Before the diff", with one line saying that the
   builders worked to it.
 - **Grades:** `must-fix` blocks a merge, and every break of the standard is
@@ -218,23 +226,15 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
   borderline call on the standard, and anything the spec rules out. A clear
   break of the standard stays `must-fix`.
 
-**The shared text,** word for word, in `templates/branch-review.md`,
-`steps/review.md`, `skills/build/SKILL.md` and `steps/parallel.md`: "Work the
-standard needs is part
-of the spec. Neither a ruling nor the spec excuses a break of the standard,
-unless the spec records the owner's decision to allow it."
-
-It covers a spec that leaves out work the standard needs, and a spec that asks
-for a shortcut.
-
 ### The spec template
 
 - `@STANDARD@` follows the scope, with one line saying that builders will work
   to it and reviewers will judge the code by it.
 - **The design** gains:
-  - for more than 5 tasks, it also says how the relevant code is divided
-    today, and which units the work adds, changes or extracts, building on the
-    code's own. A spec for a new project lays out the initial architecture;
+  - the existing bullet "For more than 5 tasks it also has goals, non-goals…"
+    also asks for how the relevant code is divided today and how the work
+    changes it, building on the code's own units, or for a new project the
+    initial architecture. One bullet, not two that start the same way;
   - independent subsystems get specs of their own.
 - **The build outline:** these replace the checks for shared pieces, layers and
   large files:
@@ -257,12 +257,12 @@ The steps keep their numbers, so "just dive in" still runs steps 1, 3 and 6.
 | Where | Change |
 |---|---|
 | 1. Read first | Read until you can explain how the relevant parts work today and what the change touches |
-| 2. Ask | Ask openly until intent, goals, non-goals, anti-goals and constraints are clear, and give no how before then. Notice whether the owner wants to make the platform, language, library and structure calls, or leaves the how to you. If the request is several independent projects, name them, agree on an order, and spec one at a time: each delivers working, testable software on its own |
+| 2. Ask | Ask openly until intent, goals, non-goals, anti-goals and constraints are clear, and give no how before then. Ask about platform, language, library and structure only when the owner wants to make those calls. If the request is several independent projects, name them, agree on an order, and spec one at a time: each delivers working, testable software on its own |
 | 4. Approaches | Weigh several, and drop any that fight the why or the constraints. Build on what the project already uses, and record each default you choose as your call. Offer the best two or three, with trade-offs and your pick, in a message of their own, before you write the spec |
 | 7. Spikes | Run one when a quick, throwaway prototype is the cheapest way to test feasibility or settle a direction |
 | 9. Hand over | Also list each shortcut the spec records as the owner's decision |
 | The form of a spec | Write the shortest spec the work needs to meet its requirements. "About half a page" and "about a page" go |
-| The full form | The design says how the relevant code is divided today, and which units the work adds, changes or extracts, interface first. On a new project, it lays out the initial architecture for the product |
+| The full form | The design says how the relevant code is divided today, and how the work changes it. On a new project, it lays out the initial architecture for the product. The units themselves, with their interfaces, are in the outline's shape, which both forms have |
 
 The outline's shape becomes:
 
@@ -297,7 +297,7 @@ Once its builder has reported, review it.
   well-specified group: existing patterns, styling, straightforward wiring,
   renames, configuration, docs and routine test additions. Pass neither for any
   other group, such as one with a marked risk, complex logic or debugging, or
-  one that designs or builds an interface or a shared piece. Neither gives Opus
+  one that designs or builds an interface or a shared unit. Neither gives Opus
   at `high`. Never pass more.
 - The prompt: as now.
 - **Groups that run at the same time:** as now. Commit each group's files by
@@ -311,9 +311,19 @@ Once its builder has reported, review it.
      commit.
   3. Start one `emce-toolbox:reviewer` with `Read <prompt> and follow it.`, and
      pass no model or effort.
-  4. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md`, and handle the findings by
-     the "Group or branch" column of its findings table.
+  4. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md`. Grade and fix the findings by
+     the "Group or branch" column of its findings table, and check the risks as
+     it says. Then, here in the build skill:
+     - resume the group's builder for the fixes when every fix is routine, or
+       when it ran on Opus. Otherwise give them to a new builder, passing
+       neither model nor effort;
+     - when another round runs, resume the reviewer with the fixes' commits. If
+       it is gone, start a fresh one with a new prompt from
+       `review-prep group`.
   5. Then add the `done` lines.
+
+  A build with one group skips steps 2 to 4: the branch review covers the same
+  commits.
 - The size split, the separate review of a task with a marked risk, and the
   lead's own check for repeated code all go.
 
@@ -324,12 +334,14 @@ Once its builder has reported, review it.
   group, the ruling widens the group.
 - A spec that asks for a shortcut it doesn't record as the owner's decision:
   rule for the sound way.
-- Extra work or a better approach: as now, followed by the shared text.
+- Extra work or a better approach: as now.
 - The list of reasons to stop doesn't change.
 
-**Finish,** step 2: give a fix to a builder. Have the fix reviewed by one
-`emce-toolbox:reviewer`, with the prompt from the command below, and handle its
-findings as for a group. Then run the full check again.
+**Finish,** step 2: give a fix to a builder, with the model rule from Build.
+Have the fix reviewed by one `emce-toolbox:reviewer`, with the prompt from the
+command below. Handle its findings as in step 4, except that a reviewer who is
+gone is replaced with a new prompt from this command. Then run the full check
+again.
 
 ```text
 review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
@@ -346,7 +358,7 @@ home of these rules for both:
 |---|---|---|
 | Grades | `critical`: it would have built the wrong thing, or it plans a break of the standard that the spec doesn't record as the owner's decision. Otherwise `minor` | `must-fix`: it blocks a merge, as does every break of the standard. Otherwise `should-fix` |
 | Fix | As now | Every `must-fix`, and each `should-fix` that someone using the software would meet |
-| Asks for more than the spec, or another approach | As now | An `Idea:` line. Then the shared text |
+| Asks for more than the spec, or another approach | As now | An `Idea:` line |
 | Another round | As now | Only after you fix a `must-fix`. Three rounds at most |
 | Who reviews again | As now | Whoever raised a `must-fix` you fixed |
 
@@ -355,17 +367,12 @@ The other rows stay as they are, and the `spec-mandated` row goes.
 **The fix pass:**
 
 - On a spec, or outside a build: do it yourself.
-- For a group: resume the group's builder when every fix is routine, as the
-  build skill defines it, or when the builder ran on Opus. Otherwise give the
-  fixes to a new builder, passing neither model nor effort. When another round
-  runs, resume the reviewer with the fixes' commits. If that reviewer is gone,
-  start a fresh one on the group's whole range, with a new prompt from
-  `review-prep group`.
-- For a branch: give the list to one builder, with `model: sonnet` and
-  `effort: medium` only when every fix is routine, and otherwise neither.
+- On a branch in a build: give the list to one builder, with `model: sonnet`
+  and `effort: medium` only when every fix is routine, and otherwise neither.
 
-"A later round" covers specs and branches. A group's later round is the resumed
-reviewer, as above.
+Who fixes a group's findings, and how its reviewer looks again, live in the
+build skill, where they're used. "A later round" stays as it is: it is for
+specs and branches, and needs no word about groups.
 
 "Check each risk a branch review names" becomes "Check each risk a group or
 branch review names". The rest of that rule doesn't change.
@@ -385,18 +392,15 @@ it. These change in `templates/coordination.md`, for streams:
 
 - **The opening line,** "This file speaks for the owner", gains: it never
   records a shortcut as the owner's decision unless the owner made it.
-- **The table of what streams do differently** gains two rows:
-
-  | The skill | You |
-  |---|---|
-  | Widens a group, or rules against a shortcut in the spec | Only inside what you own. A fix that needs other files, such as extracting code another stream owns, or a ruling against the spec, goes to the coordinator first |
-  | Starts a reviewer | Add your own copies and locks to its prompt |
-
+- **The table of what streams do differently** doesn't change. "Questions" and
+  "Files" already send a fix that needs other streams' files, or anything about
+  the spec, to the coordinator.
 - **Rebasing** onto `main` happens only between groups: no builder or reviewer
   running, and every committed group with its `done` lines. This replaces "only
   while no builder is running". A rebase changes the hashes in `done` lines,
   and no open group then has a `Group` line older than the rebase.
-- **Tests:** "your reviewer" becomes "your reviewers".
+- **Tests:** "your reviewer" becomes "your reviewers", so every group review's
+  prompt carries the stream's copies and locks.
 - **A follow-up** is no longer a fast lane change. Give it to a builder, and
   have it reviewed by one `emce-toolbox:reviewer`, with the prompt from the
   command below. Handle its findings as for a group. The next wave's outline is
@@ -410,9 +414,9 @@ These change in `steps/parallel.md`, for the coordinator:
 
 - **Cut the wave into streams:** a shared unit from the outline's shape is
   built by one stream and merged early, as a shared interface is now.
-- **While streams work:** answer questions by the standard, the sound way,
-  followed by the shared text. A shortcut is among what only the owner can
-  decide, and goes into the checkpoint.
+- **While streams work:** answer questions by the standard, the sound way. A
+  shortcut is among what only the owner can decide, and goes into the
+  checkpoint.
 - **At a pause:** a fix for what the full check on `main` finds is a follow-up.
 
 ### The compaction scenario
@@ -458,7 +462,8 @@ All on 2026-12-09.
 - A builder never runs above Opus at `high`. The lead may run on Opus at
   `xhigh` or on Fable.
 - Small builds use builders too.
-- Every group gets its own review, and the branch a separate one.
+- Every group gets its own review, and the branch a separate one. A build with
+  one group has only the branch review.
 - A break of the standard is `must-fix`.
 - A spec's shortcut with no recorded owner's decision: the lead rules for the
   sound way.
@@ -539,7 +544,7 @@ All on 2026-12-09.
   | How the lead handles any review's findings, and who fixes | `steps/review.md` |
   | When and how a group is reviewed | `skills/build/SKILL.md` |
   | What routine work is, and a builder's model | `skills/build/SKILL.md` |
-  | That work the standard needs is part of the spec, and that neither a ruling nor the spec excuses a break | The shared text, in its four files |
+  | That the standard is part of every spec, and only the owner's recorded decision waives it | The standard's closing line, in `habits.md` |
 
 - **Large files:** none. `bin/review-prep` grows by about 40 lines.
 - **Tests:** temporary repositories, as `tests/test-review-prep.sh` makes now.
@@ -564,7 +569,7 @@ All on 2026-12-09.
 | 4.2 | `README.md`, `tests/test-names.sh`, version 0.2.0, and the sweep | `README.md`, `tests/test-names.sh`, `.claude-plugin/plugin.json` |
 
 Group 1 is code and tests. Groups 2 and 3 need its interface. Group 3's tasks
-share the shared text, the routine list, the findings table and the review
+share the routine list, the findings table and the review
 commands, so one builder writes them. Group 4 comes last, since the sweep checks everything.
 
 ### Marked risks
@@ -579,9 +584,8 @@ None.
   `--tip`; `review-group-<n>.md`; `group <n>`; the heading `## The standard`;
   `fail cannot find the standard in <path>`; `fail no Group <n> line in <ledger>`.
 - The ledger line `Group <group>: from <commit>`.
-- The shared text, in its four files: "Work the standard needs is part of the
-  spec. Neither a ruling nor the spec excuses a break of the standard, unless
-  the spec records the owner's decision to allow it."
+- The standard's closing line, in `habits.md` only: "The standard is part of
+  every spec. Only the owner's decision, recorded in the spec, waives it."
 - The fix rule, in `steps/review.md` only: "Every `must-fix`, and each
   `should-fix` that someone using the software would meet".
 - The routine list, in `skills/build/SKILL.md` only: "existing patterns,
@@ -594,9 +598,9 @@ None.
 
 | Requirement | Check |
 |---|---|
-| The standard reaches every reader, word for word | Tests: the spec, branch and group prompts each hold `## The standard`, `**A good test:**` and `**Keep the design.**`, and not `**Check before you claim.**`. The builder hook's test exists |
+| The standard reaches every reader, word for word | Tests: the spec, branch and group prompts each hold `## The standard`. A test with a stand-in `habits.md` shows where the copied section starts and stops. The builder hook's test exists |
 | The budget | `test_startup_text_budget` at 5,500 |
-| `review-prep group` | Tests for its output, the prompt's Commits, Spec, Part and Ledger lines, the base from the last `Group <n>` line, a `--tip` before `HEAD`, and each failure |
+| `review-prep group` | Tests for its output, the prompt's Commits, Spec, Part and Ledger lines, the base from the first `Group <n>` line, a `--tip` before `HEAD`, and each failure |
 | A missing heading fails cleanly | Test: one `fail` line, exit 1, no prompt written |
 | The commands in the build skill and the parallel docs work | `tests/test-git-steps.sh` runs them |
 | The compaction scenario fits the new build skill | `tests/scenarios.sh --scenario compaction`, run once by this build |
@@ -618,7 +622,8 @@ and `templates`, with each file's lines joined first, as `nm_paths` in
 | `in your habits` | Nothing |
 | `fast lane` in `templates/coordination.md` | Nothing |
 | `no builder is running` | Nothing |
-| The shared text, exact | Its four files |
+| `excuses a break` | Nothing |
+| `part of every spec` | `habits.md` only |
 | The fix rule, exact | `steps/review.md` only |
 | The routine list, exact | `skills/build/SKILL.md` only |
 | `the standard` | `habits.md`, and each file that refers to it |
@@ -640,7 +645,7 @@ still credits an outline of about a page.
 | A later edit to `habits.md` renames `## The standard` | Missing heading: one `fail` line, nothing written |
 | A heading added after the standard | The prompt stops at it |
 | No `Group <n>` line in the ledger | `fail no Group <n> line in <ledger>` |
-| Two `Group <n>` lines, after a group was started again | The last one counts |
+| A stray second `Group <n>` line | The first one counts, so the range doesn't shrink |
 | A `Group` line from before a rebase | Not an ancestor: `fail` |
 | A builder that made no commits, so the base is the tip | Same commit: `fail` |
 | `--group 2/x` or `--group ""` | Usage `fail` |
