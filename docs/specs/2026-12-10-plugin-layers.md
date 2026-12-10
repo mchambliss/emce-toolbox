@@ -1,6 +1,6 @@
 # Layers: one source for every shared expectation
 
-Status: draft
+Status: approved 2026-12-10
 
 ## Intent and why
 
@@ -361,7 +361,7 @@ tuned text.
 
 ## Wave 1 outline
 
-Status: draft
+Status: approved 2026-12-10
 
 ### Shape
 
@@ -413,7 +413,7 @@ version is 0.2.3.
 
 ## Wave 2 outline
 
-Status: draft
+Status: approved 2026-12-10
 
 **Size:** Medium, 10 tasks.
 
