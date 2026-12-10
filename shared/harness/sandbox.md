@@ -1,6 +1,6 @@
 ## The sandbox
 
-If you run in Antigravity or Codex, your sandbox is read-only, has no network,
+If you run in {{sandboxes}}, your sandbox is read-only, has no network,
 and can't build or run tests. Don't try: others run the tests. Open files with
 your file tool only inside the working tree, and don't follow a symlink out of
 it. Look at a file elsewhere only with a command like `grep` or `sed -n`. Never
