@@ -89,7 +89,7 @@ the owner didn't start.
   nothing.
 - A seam stream builds once woken, since its outline was approved with its cut.
 - Any other writes its outline once woken, even when what it waits for hasn't
-  merged. Once that has merged, wake it to build.
+  merged. Once its outline and what it waits for have merged, wake it to build.
 - When one stops being busy, wake the next that can start. From 80% of the weekly
   limit in `get_usage`, wake none and notify the owner.
 

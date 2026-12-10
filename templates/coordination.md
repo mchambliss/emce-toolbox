@@ -49,15 +49,16 @@ other stream writes its outline first:
    starting with the lines the streams contract gives. If it can't keep to the
    streams contract on size or shared units, ask the coordinator before its review.
 2. Just before its review, commit it and take what is new on `main`, as above, so
-   that the review sees every outline approved so far. Have it reviewed with
-   `review-prep spec --doc "<outline>"`, and handle the findings as for a spec.
+   that the review sees every outline approved so far. Run the outside reviews on
+   it, with the prompt from `review-prep spec --doc "<outline>"`, and handle the
+   findings as for a spec.
 3. Ask the coordinator for approval. List what a spec's handover lists about its
    findings, and confirm that the outline stays in your scope. On approval, set its
    status line by the streams contract, commit, and merge at once, as below, while
    your branch holds nothing but the outline. There is no branch review and no
    report, since no code moves.
-4. Build once what you wait for has merged, taking the outline as your spec. The
-   coordinator wakes you then.
+4. End your turn. When the coordinator wakes you, build, taking the outline as
+   your spec.
 
 When the coordinator changes what your outline relies on, such as an interface or
 the work you're given:
@@ -66,8 +67,7 @@ the work you're given:
   merge it again.
 - While you build, take the change by the rebase rule below, between groups. Where
   it touches a group you haven't built, revise that part of the outline on your
-  branch, have it reviewed with `review-prep spec --doc "<outline>"`, and get
-  approval before that group builds. It reaches `main` with your branch, never
+  branch, have it reviewed again, and get approval before that group builds. It reaches `main` with your branch, never
   early.
 
 **Build** with the `emce-toolbox:build` skill, except here:
