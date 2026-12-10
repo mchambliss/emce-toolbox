@@ -44,8 +44,7 @@ outline.
 - Each choice about an interface, a dependency, a data format or a migration is
   a stated decision.
 - No placeholders, such as TBD, TODO, "handle appropriately" or "as needed".
-- A plan that breaks the standard is a shortcut. The spec records the owner's
-  decision to allow it.
+- A plan that breaks the standard is a shortcut.
 - Independent subsystems get specs of their own.
 
 **Outside facts** are a table: the fact, a link or command that shows it, and

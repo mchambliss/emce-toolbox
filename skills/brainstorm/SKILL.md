@@ -29,7 +29,8 @@ It gives the sizes and the form of a spec.
    constraints. Build on what the project already uses, and record each default
    you choose as your call. Offer the best two or three, with trade-offs and your
    pick, in a message of their own, before you write the spec. The owner picks.
-   If only one makes sense, say so and why.
+   If only one makes sense, say so and why. Ask the owner before you plan a
+   shortcut.
 5. **Say how big it is,** in plain words, by the sizes in the contract. If it
    turns out to be a fast lane change, say so and make it that way, with no spec.
 6. **Write the spec** at `docs/specs/<date>-<topic>.md`, with the line
