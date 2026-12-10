@@ -212,6 +212,15 @@ test_worktree_never_replaces_a_branch() {
   assert_eq "$before" "$(git -C "$GS_REPO" rev-parse thing)" "the earlier build's branch"
 }
 
+test_full_check_runs_in_the_worktree() {
+  local command
+  gs_start || return 1
+  command=$(gs_command "$GS_BUILD" "${GS_CD}<full check>") || return 1
+  gs_work "$command" 'full check' pwd name thing
+  assert_exit 0 "$GS_RC"
+  assert_eq "$GS_TREE" "$(cat "$GS_TREE/.toolbox/thing/checks.log")" "where the full check ran"
+}
+
 test_scripts_read_the_ledger_the_skill_describes() {
   local out prompt
   gs_start || return 1
@@ -649,7 +658,8 @@ test_waiting_stream_takes_main() {
 
 # Each of these runs for Antigravity too, whose plugin has no parallel sessions yet.
 for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
-  worktree_never_replaces_a_branch review_prep_commands_in_the_text group_review_commands_in_the_text \
+  worktree_never_replaces_a_branch full_check_runs_in_the_worktree \
+  review_prep_commands_in_the_text group_review_commands_in_the_text \
   review_command_for_a_fix_after_the_full_check outside_review_commands_in_the_text \
   set_aside_keeps_all_work set_aside_with_nothing_to_stash set_aside_when_the_revert_conflicts \
   landing_on_a_moved_base landing_shows_what_the_worktree_still_holds landing_never_removes_uncommitted_work \
