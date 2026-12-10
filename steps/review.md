@@ -47,26 +47,35 @@ Check each finding against the spec or the code. Grade it yourself, whatever its
 reviewer called it. Decline a wrong one, or an unlikely case with little cost, with
 a reason. Count one that both raised once.
 
-| | Spec or outline | Branch |
+| | Spec or outline | Group or branch |
 |---|---|---|
-| Grades | `critical`: it would have built the wrong thing. Otherwise `minor` | `must-fix`: it blocks a merge. Otherwise `should-fix` |
-| Fix | Every `critical`, and each `minor` worth taking | Every `must-fix`, and each `should-fix` that someone using the software would meet, or that is copied logic, a broken architecture rule or a weak check |
+| Grades | `critical`: it would have built the wrong thing, or it plans a break of the standard that the spec doesn't record as the owner's decision. Otherwise `minor` | `must-fix`: it blocks a merge, as does every break of the standard. Otherwise `should-fix` |
+| Fix | Every `critical`, and each `minor` worth taking | Every `must-fix`, and each `should-fix` that someone using the software would meet |
 | Not fixed | The handover lists it, with why | A `Ruling:` line |
-| Marked `spec-mandated` | | An `Open:` line for the owner, in place of a fix |
-| Asks for more than the spec, or another approach | The handover lists it, with your view | An `Idea:` line |
+| Asks for more than the spec, or another approach | The handover lists it, with your view | An `Idea:` line. Work the standard needs is part of the spec. Neither a ruling nor the spec excuses a break of the standard, unless the spec records the owner's decision to allow it. |
 | Another round | Only after a real `critical`. Two rounds at most | Only after you fix a `must-fix`. Three rounds at most |
 | Who reviews again | Both | Whoever raised a `must-fix` you fixed |
 | Still open after the last round | The handover lists it, with your position | An `Open:` line |
 
-- Fix everything in one pass, from the complete list. In a Small build, and on a
-  spec, do it yourself. In a Medium build, give the list to one builder, with
-  `model: sonnet` and `effort: medium` when no fix touches a marked risk.
+- Fix everything in one pass, from the complete list:
+  - On a spec, or outside a build: do it yourself.
+  - For a group: resume the group's builder when every fix is routine, as the
+    build skill defines it, or when the builder ran on Opus. Otherwise give the
+    fixes to a new builder, passing neither model nor effort. When another round
+    runs, resume the reviewer with `SendMessage`, naming the fixes' commits. If
+    that reviewer is gone, start a fresh one on the group's whole range, with a
+    new prompt from `review-prep group`.
+  - For a branch: give the list to one builder, with `model: sonnet` and
+    `effort: medium` only when every fix is routine, and otherwise neither.
 - Then run the tests for the fixes, and commit. Outside a build, run the
   project's full check.
-- Check each risk a branch review names. One that proves real is a finding. Drop
-  one that the build's own checks settle. The rest go in the closing report.
+- Check each risk a group or branch review names. One that proves real is a
+  finding. Drop one that the build's own checks settle. The rest go in the
+  closing report.
 
 ## A later round
+
+This is for a spec or a branch. A group's later round is its resumed reviewer.
 
 1. Write `<folder>/review-<round>.md`. Don't run `review-prep`. It holds:
    - for a branch, the commits now under review, `<base>..<tip>`. `<base>` is what
