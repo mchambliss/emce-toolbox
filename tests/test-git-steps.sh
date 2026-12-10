@@ -1,8 +1,8 @@
 # Tests that run the git commands written in skills/build/SKILL.md,
 # steps/landing.md, steps/parallel.md and templates/coordination.md, to show that
 # they lose no work,
-# and the review commands written in steps/review.md, skills/build/SKILL.md and
-# templates/coordination.md.
+# and the review commands written in steps/review.md, skills/build/SKILL.md,
+# steps/parallel.md and templates/coordination.md.
 # Sourced by tests/emce-toolbox.test.sh.
 
 GS_BUILD="$REPO_ROOT/skills/build/SKILL.md"
@@ -204,6 +204,31 @@ prompt=$folder/review-branch.md
 $range
 prompt=$folder/review-branch.md
 $range
+" "$GS_OUT" "output"
+}
+
+# The outline's path and first lines come from the streams contract.
+test_review_commands_for_a_parallel_plan_and_an_outline() {
+  local contract="$REPO_ROOT/contracts/streams.md" repo spec=docs/specs/plan.md outline header commands
+  export GIT_CONFIG_GLOBAL=/dev/null
+  repo=$(new_repo "$TEST_TMP/a b") || return 1
+  PATH="$REPO_ROOT/bin:$PATH"
+  outline=$(sed -n 's/^`\(docs\/build\/outlines\/[^`]*\)`.*/\1/p' "$contract")
+  outline=${outline//<n>/1}
+  outline=${outline//<stream>/api}
+  header=$(awk '/^```text$/ { on = 1; next } /^```$/ { on = 0 } on' "$contract")
+  header=${header//<stream>/api}
+  header=${header//<n>/1}
+  header=${header//<spec path>/$spec}
+  mkdir -p "$repo/docs/specs" "$repo/${outline%/*}"
+  printf '# Plan\n\nStatus: approved 2026-12-10\n\n## Parallel streams\n' > "$repo/$spec"
+  printf '%s\n\n## Shape\n' "$header" > "$repo/$outline"
+  gs_commit "$repo" "A parallel plan and an outline" || return 1
+  commands="$(sed -n 's/.*`\(review-prep spec [^`]*\)`.*/\1/p' "$GS_COORDINATION" | sort -u)
+$(gs_command "$GS_PARALLEL" 'review-prep spec')" || return 1
+  gs_run "$repo" "$commands" outline "$outline" spec "$spec" n 2
+  assert_eq "prompt=$repo/.toolbox/wave-1-api/review-spec.md
+prompt=$repo/.toolbox/plan-wave-2/review-spec.md
 " "$GS_OUT" "output"
 }
 
