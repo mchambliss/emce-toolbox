@@ -83,7 +83,7 @@ the owner didn't start.
 
 ## Waking
 
-- At most three streams are busy at once: writing an outline, having it reviewed,
+- Keep at most three streams busy at once: writing an outline, having it reviewed,
   or building. One that only waits doesn't count, and one not yet woken writes
   nothing.
 - A seam stream builds once woken, since its outline was approved with its cut.
