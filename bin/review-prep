@@ -4,7 +4,7 @@
 #   review-prep branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>]
 #   review-prep group --ledger <ledger> --group <n> [--tip <commit>]
 # For a branch, the ledger gives what isn't passed. For a group, the base is the
-# commit on the ledger's last "Group <n>: from <commit>" line. Prints
+# commit on the ledger's first "Group <n>: from <commit>" line. Prints
 # prompt=<path>, and for a branch or a group range=<base>..<tip>. With a ledger,
 # uncommitted work is a failure.
 # On failure it prints one "fail <reason>" line, exits 1 and changes nothing.
@@ -34,14 +34,9 @@ commit() {
   git rev-parse -q --verify "$1^{commit}" 2> /dev/null
 }
 
-# from_ledger <label> [last]: the text of the ledger's first line that starts
-# with it, or of its last.
+# from_ledger <label>: the text of the ledger's first line that starts with it.
 from_ledger() {
-  [ -z "$ledger" ] || awk -v label="$1" -v last="${2:-}" 'index($0, label) == 1 {
-      text = substr($0, length(label) + 1)
-      if (last == "") { print text; exit }
-    }
-    END { if (last != "") print text }' "$ledger"
+  [ -z "$ledger" ] || awk -v label="$1" 'index($0, label) == 1 { print substr($0, length(label) + 1); exit }' "$ledger"
 }
 
 # fill <template>: replaces each @NAME@ with $FILL_NAME, in one pass and
@@ -150,7 +145,7 @@ if [ -n "$spec" ]; then
 fi
 
 if [ "$kind" = group ]; then
-  base=$(from_ledger "Group $group: from " last)
+  base=$(from_ledger "Group $group: from ")
   [ -n "$base" ] || fail "no Group $group line in $ledger"
   tip=${tip:-HEAD}
   start=$(commit "$base") || fail "not a commit: $base"

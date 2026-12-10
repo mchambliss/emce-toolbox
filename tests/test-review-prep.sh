@@ -287,8 +287,8 @@ test_review_prep_without_the_standard() {
 }
 
 # rp_groups: two groups committed one after the other, on a ledger with a part
-# of its own, where group 1 was started twice; sets RP_BASE, RP_FIRST and
-# RP_SECOND.
+# of its own, where group 1 has a stray second line; sets RP_BASE, RP_FIRST
+# and RP_SECOND.
 rp_groups() {
   rp_setup || return 1
   RP_BASE=$(rp_head)
@@ -298,8 +298,8 @@ rp_groups() {
   printf 'three\n' > "$RP_REPO/three.txt"
   rp_commit "group 2" || return 1
   RP_SECOND=$(rp_head)
-  rp_ledger 'Part: all of it' 'Base: main' "Group 1: from $RP_MAIN" "Group 1: from $RP_BASE" \
-    "Group 2: from $RP_FIRST" "Group 11: from $RP_MAIN"
+  rp_ledger 'Part: all of it' 'Base: main' "Group 11: from $RP_MAIN" "Group 1: from $RP_BASE" \
+    "Group 2: from $RP_FIRST" "Group 1: from $RP_FIRST"
 }
 
 test_review_prep_group() {
