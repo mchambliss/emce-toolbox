@@ -48,11 +48,10 @@ At 0.1.9 the plugin's text causes this:
 
 - The Antigravity plugin. It adopts this later.
 - Architecture documents. The code and the specs hold the architecture.
-- Changes to `rules.md`, the fast lane, diagnose, foundations, the parallel
-  docs, the closing report and landing. The standard and the build skill
-  already reach them.
+- Changes to `rules.md`, the fast lane, diagnose, foundations,
+  `templates/stream-start.md`, the closing report and landing. The standard and
+  the build skill already reach them.
 - Outside reviewers for each group.
-- New ledger lines.
 - CI for this repository. It has none, and the offline tests run by hand on
   macOS and Linux. Setting one up is work of its own.
 
@@ -171,8 +170,10 @@ file. When that heading is missing, it prints
 A new kind writes a group review's prompt from `branch-review.md`:
 
 ```text
-review-prep group --ledger <ledger> --group <n> --base <commit> [--tip <commit>]
+review-prep group --ledger <ledger> --group <n> [--tip <commit>]
 ```
+
+`<base>` is the commit on the ledger's last line `Group <n>: from <commit>`.
 
 | Part | Value |
 |---|---|
@@ -185,8 +186,9 @@ review-prep group --ledger <ledger> --group <n> --base <commit> [--tip <commit>]
 
 It fails, with one `fail` line, when:
 
-- `--ledger`, `--group` or `--base` is missing, or `<n>` isn't a whole number.
-  These print the usage line, which gains the new kind;
+- `--ledger` or `--group` is missing, or `<n>` isn't a whole number. These
+  print the usage line, which gains the new kind;
+- the ledger has no `Group <n>: from` line: `fail no Group <n> line in <ledger>`;
 - `<base>` or `<tip>` isn't a commit;
 - `<base>` isn't an ancestor of `<tip>`, or is the same commit;
 - the working tree has uncommitted work, as for a branch with a ledger.
@@ -217,7 +219,8 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
   break of the standard stays `must-fix`.
 
 **The shared text,** word for word, in `templates/branch-review.md`,
-`steps/review.md` and `skills/build/SKILL.md`: "Work the standard needs is part
+`steps/review.md`, `skills/build/SKILL.md` and `steps/parallel.md`: "Work the
+standard needs is part
 of the spec. Neither a ruling nor the spec excuses a break of the standard,
 unless the spec records the owner's decision to allow it."
 
@@ -279,10 +282,12 @@ The outline still gives no function's body, and no steps to write one.
 
 ### The build skill
 
-**Start,** resuming: commits after the newest commit in a `done` line belong to
-the groups that have no `done` lines yet. Each group's commits are its own,
-since groups are committed one after another. Once a group's builder has
-reported, review it from the commit before its first.
+**The ledger** gains one line, `Group <group>: from <commit>`, with the full
+hash of `HEAD` just before the group's first commit. Add it when you start a
+builder that commits, or before you commit a group's files yourself.
+
+**Start,** resuming: a group with a `Group` line and no `done` lines is open.
+Once its builder has reported, review it.
 
 **Build,** at every size:
 
@@ -301,9 +306,9 @@ reported, review it from the commit before its first.
   only after every one of their reviews is over.
 - **After each report:**
   1. Look at the diff and the commits to confirm the report.
-  2. Run `review-prep group`, with `--base` set to the commit before the
-     group's first. When later commits are already on the branch, set `--tip`
-     to the group's last commit.
+  2. Run `review-prep group --ledger "<ledger>" --group <n>`. When later
+     commits are already on the branch, add `--tip` with the group's last
+     commit.
   3. Start one `emce-toolbox:reviewer` with `Read <prompt> and follow it.`, and
      pass no model or effort.
   4. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md`, and handle the findings by
@@ -373,6 +378,43 @@ branch review names". The rest of that rule doesn't change.
 - `reviewer.md`: the description reads "Reviews a spec, a group of tasks or a
   branch". "On a branch or a task" becomes "On a group or a branch".
 
+### Parallel builds
+
+Streams run the build skill, so they get group reviews and the model rule from
+it. These change in `templates/coordination.md`, for streams:
+
+- **The opening line,** "This file speaks for the owner", gains: it never
+  records a shortcut as the owner's decision unless the owner made it.
+- **The table of what streams do differently** gains two rows:
+
+  | The skill | You |
+  |---|---|
+  | Widens a group, or rules against a shortcut in the spec | Only inside what you own. A fix that needs other files, such as extracting code another stream owns, or a ruling against the spec, goes to the coordinator first |
+  | Starts a reviewer | Add your own copies and locks to its prompt |
+
+- **Rebasing** onto `main` happens only between groups: no builder or reviewer
+  running, and every committed group with its `done` lines. This replaces "only
+  while no builder is running". A rebase changes the hashes in `done` lines,
+  and no open group then has a `Group` line older than the rebase.
+- **Tests:** "your reviewer" becomes "your reviewers".
+- **A follow-up** is no longer a fast lane change. Give it to a builder, and
+  have it reviewed by one `emce-toolbox:reviewer`, with the prompt from the
+  command below. Handle its findings as for a group. The next wave's outline is
+  as now.
+
+  ```text
+  review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
+  ```
+
+These change in `steps/parallel.md`, for the coordinator:
+
+- **Cut the wave into streams:** a shared unit from the outline's shape is
+  built by one stream and merged early, as a shared interface is now.
+- **While streams work:** answer questions by the standard, the sound way,
+  followed by the shared text. A shortcut is among what only the owner can
+  decide, and goes into the checkpoint.
+- **At a pause:** a fix for what the full check on `main` finds is a follow-up.
+
 ### The compaction scenario
 
 `run_compaction` in `tests/scenarios.sh` builds part of the sample spec with
@@ -424,6 +466,16 @@ All on 2026-12-09.
 - The swallowed-errors rule stays in the reviewer's correctness check, not in
   the standard.
 - A spec is the shortest the work needs. No fixed lengths.
+- Parallel builds keep the same rules:
+  - a stream rebases only between groups, with no builder or reviewer running;
+  - a widened group stays inside what the stream owns. A fix that needs other
+    files, or a ruling against the spec, goes to the coordinator first;
+  - a stream puts its own copies and locks in every reviewer's prompt;
+  - a follow-up goes to a builder and is reviewed, not built as a fast lane
+    change;
+  - the coordinator decides by the standard, and records a shortcut as the
+    owner's decision only on the owner's word;
+  - a shared unit is built by one stream and merged early.
 
 ## My own calls
 
@@ -434,10 +486,11 @@ All on 2026-12-09.
 - `habits.md` gains the heading `## The standard`, its three checking habits
   come first, and its last line no longer uses "standard" in another sense.
 - `review-prep group`, its arguments and its prompt's name.
-- No ledger line for group reviews: a group's `done` lines come only after its
-  review, and the resume rule finds a group waiting for one.
-- A fix after the full check is reviewed through the branch kind, with its own
-  base and part.
+- The ledger line `Group <n>: from <commit>`. `review-prep group` reads its
+  base from it, and the resume rule finds an open group by it. Since streams
+  rebase only between groups, an open group's commit is always on the branch.
+- A fix after the full check, and a follow-up in a parallel wave, are reviewed
+  through the branch kind, with their own base and part.
 - The branch template examines each marked risk in its part, and looks for code
   that repeats code outside the range.
 - `steps/review.md` holds the handling of group findings, so the build skill
@@ -468,7 +521,7 @@ All on 2026-12-09.
 
 ## Build outline
 
-**Size:** Medium, 11 tasks, one wave.
+**Size:** Medium, 12 tasks, one wave.
 
 ### Shape
 
@@ -486,7 +539,7 @@ All on 2026-12-09.
   | How the lead handles any review's findings, and who fixes | `steps/review.md` |
   | When and how a group is reviewed | `skills/build/SKILL.md` |
   | What routine work is, and a builder's model | `skills/build/SKILL.md` |
-  | That work the standard needs is part of the spec, and that neither a ruling nor the spec excuses a break | The shared text, in its three files |
+  | That work the standard needs is part of the spec, and that neither a ruling nor the spec excuses a break | The shared text, in its four files |
 
 - **Large files:** none. `bin/review-prep` grows by about 40 lines.
 - **Tests:** temporary repositories, as `tests/test-review-prep.sh` makes now.
@@ -506,12 +559,13 @@ All on 2026-12-09.
 | 3.2 | The review steps | `steps/review.md` |
 | 3.3 | The builder and reviewer agents | `agents/builder.md`, `agents/reviewer.md` |
 | 3.4 | The brainstorm skill | `skills/brainstorm/SKILL.md` |
+| 3.5 | The parallel docs, and the test that runs the follow-up command | `steps/parallel.md`, `templates/coordination.md`, `tests/test-git-steps.sh` |
 | 4.1 | The compaction scenario | `tests/scenarios.sh`, and `tests/test-scenarios.sh` if its pinned text changes |
 | 4.2 | `README.md`, `tests/test-names.sh`, version 0.2.0, and the sweep | `README.md`, `tests/test-names.sh`, `.claude-plugin/plugin.json` |
 
 Group 1 is code and tests. Groups 2 and 3 need its interface. Group 3's tasks
-share the shared text, the routine list and the findings table, so one
-builder writes them. Group 4 comes last, since the sweep checks everything.
+share the shared text, the routine list, the findings table and the review
+commands, so one builder writes them. Group 4 comes last, since the sweep checks everything.
 
 ### Marked risks
 
@@ -522,9 +576,10 @@ None.
 - `habits.md`, above.
 - Budget: 5,500. Version: `0.2.0`.
 - The `review-prep` interface: the kind `group`; `--ledger`, `--group`,
-  `--base`, `--tip`; `review-group-<n>.md`; `group <n>`; the heading
-  `## The standard`; `fail cannot find the standard in <path>`.
-- The shared text, in its three files: "Work the standard needs is part of the
+  `--tip`; `review-group-<n>.md`; `group <n>`; the heading `## The standard`;
+  `fail cannot find the standard in <path>`; `fail no Group <n> line in <ledger>`.
+- The ledger line `Group <group>: from <commit>`.
+- The shared text, in its four files: "Work the standard needs is part of the
   spec. Neither a ruling nor the spec excuses a break of the standard, unless
   the spec records the owner's decision to allow it."
 - The fix rule, in `steps/review.md` only: "Every `must-fix`, and each
@@ -541,9 +596,9 @@ None.
 |---|---|
 | The standard reaches every reader, word for word | Tests: the spec, branch and group prompts each hold `## The standard`, `**A good test:**` and `**Keep the design.**`, and not `**Check before you claim.**`. The builder hook's test exists |
 | The budget | `test_startup_text_budget` at 5,500 |
-| `review-prep group` | Tests for its output, the prompt's Commits, Spec, Part and Ledger lines, a `--tip` before `HEAD`, and each failure |
+| `review-prep group` | Tests for its output, the prompt's Commits, Spec, Part and Ledger lines, the base from the last `Group <n>` line, a `--tip` before `HEAD`, and each failure |
 | A missing heading fails cleanly | Test: one `fail` line, exit 1, no prompt written |
-| The commands in the build skill work | `tests/test-git-steps.sh` runs them |
+| The commands in the build skill and the parallel docs work | `tests/test-git-steps.sh` runs them |
 | The compaction scenario fits the new build skill | `tests/scenarios.sh --scenario compaction`, run once by this build |
 | Prose agrees across files | The sweep below, in task 4.2 |
 | The plugin loads | `claude plugin validate .` |
@@ -561,7 +616,9 @@ and `templates`, with each file's lines joined first, as `nm_paths` in
 | `risky task` | Nothing |
 | `Small` in `skills/build/SKILL.md` | Nothing |
 | `in your habits` | Nothing |
-| The shared text, exact | Its three files |
+| `fast lane` in `templates/coordination.md` | Nothing |
+| `no builder is running` | Nothing |
+| The shared text, exact | Its four files |
 | The fix rule, exact | `steps/review.md` only |
 | The routine list, exact | `skills/build/SKILL.md` only |
 | `the standard` | `habits.md`, and each file that refers to it |
@@ -582,8 +639,10 @@ still credits an outline of about a page.
 |---|---|
 | A later edit to `habits.md` renames `## The standard` | Missing heading: one `fail` line, nothing written |
 | A heading added after the standard | The prompt stops at it |
-| `--base` on another branch | Not an ancestor: `fail` |
-| A builder that made no commits, so `--base` is the tip | Same commit: `fail` |
+| No `Group <n>` line in the ledger | `fail no Group <n> line in <ledger>` |
+| Two `Group <n>` lines, after a group was started again | The last one counts |
+| A `Group` line from before a rebase | Not an ancestor: `fail` |
+| A builder that made no commits, so the base is the tip | Same commit: `fail` |
 | `--group 2/x` or `--group ""` | Usage `fail` |
 | A concurrent group's uncommitted files | Uncommitted work: `fail` |
 | Two groups committed one after the other | `--tip` keeps the second group's commits out of the first group's range |
