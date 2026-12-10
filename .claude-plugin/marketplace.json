@@ -7,7 +7,11 @@
   "plugins": [
     {
       "name": "emce-toolbox",
-      "source": "./"
+      "source": {
+        "source": "url",
+        "url": "https://github.com/mchambliss/emce-toolbox.git",
+        "ref": "claude-code"
+      }
     }
   ]
 }
