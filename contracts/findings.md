@@ -28,5 +28,6 @@
 - in a spec or an outline: a choice the spec leaves to the builder, and a
   missing rejected alternative, since a reviewer can't see what was weighed;
 - in a group or a branch: what the reviewer can't point at, a style preference,
-  a borderline call on the standard, and anything the spec rules out. A clear
-  break of the standard stays `must-fix`.
+  a borderline call on the standard, anything the spec rules out, and a problem
+  a `Ruling:` line already names, unless it breaks the standard. A clear break
+  of the standard stays `must-fix`.
