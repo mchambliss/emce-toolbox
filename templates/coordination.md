@@ -13,12 +13,10 @@ the owner made it. Where it differs from a skill or steps file, follow this file
 
 ## Streams
 
-What each stream owns, adds to and waits for is in its entry in the spec's cut.
-
 | Stream | Session id | Outline | Status |
 |---|---|---|---|
 | coordinator: <title> | `<session id>` | | |
-| <stream> | `<session id>` | `<outline path>` | <waiting, outlining, building, merged or archived> |
+| <stream> | `<session id>` | `<outline path>` | <waiting, outlining, building, finished or archived> |
 
 ## Shared on this computer
 
@@ -33,9 +31,9 @@ What each stream owns, adds to and waits for is in its entry in the spec's cut.
 
 ## Rules for every stream
 
-**Start.** If your start message says to wait, read this file and the spec, then
-end your turn. A message wakes you. Then take what is new on `main`, with the first
-command, or with the second if you already have commits:
+**Start.** If your start message says to wait, end your turn. A message wakes you.
+Then take what is new on `main`, with the first command, or with the second if you
+already have commits:
 
 ```bash
 git merge --ff-only main
@@ -94,13 +92,12 @@ the work you're given:
 
 - Touch only what your entry in the cut gives you, your outline and your report.
   Add to a shared file as the cut says.
-- The coordinator owns the spec and `docs/build/`, except the outlines and the
-  reports. Your builders and reviewers
-  read your branch's copy of the spec. So when the coordinator changes it, and again
-  before the branch review, commit your work and run `git rebase main`. Do that only
-  between groups: no builder or reviewer running, and every committed group with
-  its `done` lines. A rebase changes commit hashes, so no group may be open across
-  one.
+- The coordinator owns the spec and the rest of `docs/build/`. Your builders and
+  reviewers read your branch's copy of the spec. So when the coordinator changes it,
+  and again before the branch review, commit your work and run `git rebase main`.
+  Do that only between groups: no builder or reviewer running, and every committed
+  group with its `done` lines. A rebase changes commit hashes, so no group may be
+  open across one.
 - Never push. Never switch the main checkout's branch or leave changes in it.
 
 **Tests.** Use your own copy of what can be copied, and take the lock for the rest.

@@ -50,9 +50,9 @@ plan, read `${CLAUDE_PLUGIN_ROOT}/contracts/streams.md` beside it.
    - each finding you declined or left open, with why;
    - which reviewers ran.
 10. **On approval,** change the status to `Status: approved <date>`, with each
-    status line the contracts tie to it, and commit. Then load the
-    `emce-toolbox:build` skill. For a parallel plan, end the session instead: the
-    owner takes the spec to a coordinator.
+    status line the contracts tie to it, and commit. For a parallel plan, end the
+    session there: the owner takes the spec to a coordinator. Otherwise load the
+    `emce-toolbox:build` skill.
 
 **After "just dive in",** do only steps 1, 3 and 6, with the small form and the line
 `Status: dive in <date>`. Then load the `emce-toolbox:build` skill.

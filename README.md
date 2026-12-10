@@ -74,14 +74,14 @@ loses Claude Code's built-in rules.
 | Tests or CI | Claude surveys the project and proposes what it needs |
 | A review by Gemini or Claude | The review, with each finding checked |
 | A plan for parallel sessions | Claude writes a spec cut into streams, for you to approve, and ends the session there |
-| An approved plan run in parallel sessions | The session coordinates others that build it at the same time. Each writes its own outline, then builds it. This needs the Claude desktop app |
+| An approved plan run in parallel sessions | The session coordinates others that build it at the same time. Most streams write their own outline first, then build it. This needs the Claude desktop app |
 | Codex reviews | Codex reviews specs too, for the rest of the session. This needs the Codex CLI, signed in |
 
 - The last three happen only when you ask. Claude never offers them.
 - Claude commits without asking. It asks before it merges into the main branch or
   pushes, and opens a pull request only when you ask. In parallel sessions, your go at
-  the start of each wave covers the merges, and lets the coordinator approve each
-  stream's outline.
+  the start of each wave covers the merges, and lets the coordinator approve the
+  outlines that streams write.
 - Specs are in `docs/specs/`. A build keeps its progress in `.toolbox/`, which git
   ignores, so it survives a compaction and another session can go on with it. Start
   that session in the main checkout: from another worktree it won't find the build.

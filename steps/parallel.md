@@ -109,8 +109,7 @@ the owner didn't start.
   make. Tell every stream it touches.
 - **Work that comes up after a merge,** such as a follow-up or an interface change,
   goes to the spare. Say what to build and which files it owns, record that in the
-  cut, and update the table. The spare also takes ad-hoc fixes, research, or
-  anything else you hand it.
+  cut, and update the table.
 - **What only the owner can decide,** such as extra scope, a shortcut, a requirement
   changed or dropped, or anything destructive or security-sensitive, goes into the
   checkpoint. Send one `PushNotification` under 200 characters that starts with the
@@ -150,8 +149,8 @@ the owner didn't start.
    review-prep spec --doc "<spec>" --wave <n>
    ```
 
-3. Complete the checkpoint, with the result of that check. From the cut's review,
-   add each finding you declined or left open, with why, and which reviewers ran.
+3. Complete the checkpoint, with the result of that check. Add what a spec's
+   handover lists about the findings of the cut's review.
 4. Notify the owner, wake nothing, and wait. Their answer starts the next kickoff.
 
 ## After a compaction, or as a new coordinator

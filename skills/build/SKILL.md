@@ -83,9 +83,9 @@ yourself. Later builders that fix its findings add none.
 - **The kind of work:** dispatch a group whose tasks are all routine as routine
   work, and any other as judgment work, with the model and effort the Subagents
   rule gives each.
-- **The prompt** holds the spec's path, and for an outline the path of the spec it
-  builds on, the group, the rulings that touch it, and what earlier builders said
-  it must know. It repeats nothing the spec says.
+- **The prompt** holds the spec's path, the group, the rulings that touch it, and
+  what earlier builders said it must know. For an outline, it holds the path of the
+  spec it builds on too. It repeats nothing the spec says.
 - **Groups run at the same time** only when their files don't overlap. Tell those
   builders not to commit. Commit each group's files by itself, by path, one group
   after another, and review each group once all of them are committed. Commit
