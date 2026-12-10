@@ -190,6 +190,7 @@ All on 2026-12-10:
 - Antigravity supports parallel sessions. A hard split is fine there, if later
   changes keep the two in step.
 - Antigravity's install command names its branch.
+- Wave 2 starts before wave 1 is pushed, whatever The waves says.
 - Kept from the layers spec: shared text keeps Claude Code's own forms for paths
   and skill names, and the build maps them for Antigravity.
 
