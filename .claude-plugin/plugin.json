@@ -5,8 +5,8 @@
   "author": {
     "name": "Michael Chambliss"
   },
-  "homepage": "https://github.com/mchambliss/emce-toolbox-claude",
-  "repository": "https://github.com/mchambliss/emce-toolbox-claude",
+  "homepage": "https://github.com/mchambliss/emce-toolbox",
+  "repository": "https://github.com/mchambliss/emce-toolbox",
   "license": "MIT",
   "keywords": [
     "workflow",

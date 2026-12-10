@@ -21,7 +21,7 @@ Don't run it alongside another plugin with its own workflow skills or startup ru
 they conflict. In a shell:
 
 ```sh
-claude plugin install emce-toolbox --marketplace mchambliss/emce-toolbox-claude
+claude plugin install emce-toolbox --marketplace mchambliss/emce-toolbox
 ```
 
 Then add the auto mode rules below and start a new session. To check the reviews, ask
@@ -38,7 +38,7 @@ claude plugin update emce-toolbox@emce-toolbox
 To try a checkout for one session:
 
 ```sh
-claude --plugin-dir /path/to/emce-toolbox-claude
+claude --plugin-dir /path/to/emce-toolbox
 ```
 
 ## Auto mode rules
