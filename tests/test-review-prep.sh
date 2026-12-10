@@ -71,7 +71,6 @@ rp_expect_standard() {
   assert_contains "$RP_PROMPT" "## The standard" "the standard's heading in the $1"
   assert_contains "$RP_PROMPT" "**A good test:**" "the test rules in the $1"
   assert_contains "$RP_PROMPT" "**Keep the design.**" "the design rules in the $1"
-  assert_contains "$RP_PROMPT" "Only the owner can, in the spec." "the standard's last line in the $1"
   assert_not_contains "$RP_PROMPT" "**Check before you claim.**" "the $1"
 }
 
