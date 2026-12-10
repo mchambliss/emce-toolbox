@@ -1,45 +1,48 @@
 # Outside reviews
 
-Gemini and Claude each review a spec, a wave's outline or a finished branch. You
-check what they find. Run every command from the working tree under review.
+Two reviewers each review a spec, a wave's outline or a finished branch. The
+outside reviewer is {{outside-name}}, and your own reviewer is {{own-name}}. You check what they
+find. Run every command from the working tree under review.
 
 ## The first round
 
-1. Check that Gemini may run. On a `fail` line, Claude reviews alone:
+1. Check that the outside reviewer may run. On a `fail` line, your own reviewer
+   reviews alone:
 
    ```bash
-   review-check agy
+   {{in-worktree}}review-check {{outside}}
    ```
 
 2. Commit your work, then write the prompt:
 
    | Review | Command |
    |---|---|
-   | A spec | `review-prep spec --doc "<spec>"` |
-   | Wave `<n>`'s outline | `review-prep spec --doc "<spec>" --wave <n>` |
-   | A branch | `review-prep branch --ledger "<ledger>"` |
-   | A branch with no ledger | `review-prep branch --base <branch it started from>`, and `--spec "<spec>"` if it has one |
+   | A spec | `{{in-worktree}}review-prep spec --doc "<spec>"` |
+   | Wave `<n>`'s outline | `{{in-worktree}}review-prep spec --doc "<spec>" --wave <n>` |
+   | A branch | `{{in-worktree}}review-prep branch --ledger "<ledger>"` |
+   | A branch with no ledger | `{{in-worktree}}review-prep branch --base <branch it started from>`, and `--spec "<spec>"` if it has one |
 
    It prints `prompt=<path>`. `<folder>` below is that file's folder. On a `fail`
    line, fix what it names and run it again.
 
 3. Start both reviewers in one message:
 
-   - Gemini, with the Bash tool's `run_in_background`:
+   - The outside reviewer, {{in-background}}:
 
      ```bash
-     agy-review --prompt "<prompt>" --out "<folder>/gemini-1.md"
+     {{in-worktree}}{{outside}}-review --prompt "<prompt>" --out "<folder>/outside-1.md"
      ```
 
-   - Claude: the `emce-toolbox:reviewer` agent, with the prompt
+   - Your own reviewer: the `emce-toolbox:reviewer` agent, with the prompt
      `Read <prompt> and follow it.` Pass no model or effort.
 
 4. Wait for both. You're told when each finishes. Until then, change nothing in
-   the working tree. Gemini's review is in `gemini-1.md`, and its command prints
-   `ok conversation=<conversation>`. Claude's review is the agent's report.
+   the working tree. The outside reviewer's review is in `outside-1.md`, and its
+   command prints `ok conversation=<conversation>`. Your own reviewer's review is
+   the agent's report.
 
 5. In a build, add a `Review` line to the ledger, with its entries as
-   `gemini <conversation>, claude <agent id>`.
+   `outside <conversation>, own <agent id>`.
 
 ## What to do with the findings
 
@@ -49,17 +52,17 @@ Read `findings.md`, in this file's folder, and follow it.
 
 1. Write `<folder>/review-<round>.md`. Don't run `review-prep`. It holds:
    - for a branch, the commits now under review, `<base>..<tip>`. `<base>` is what
-     `git merge-base <base branch> HEAD` prints. For a spec, its path;
+     `{{in-worktree}}git merge-base <base branch> HEAD` prints. For a spec, its path;
    - each finding so far, and what was done about it;
    - a request to confirm the fixes, and to report only new `critical` or
      `must-fix` problems.
-2. Resume Gemini, in the background again:
+2. Resume the outside reviewer, in the background again:
 
    ```bash
-   agy-review --prompt "<folder>/review-<round>.md" --out "<folder>/gemini-<round>.md" --resume <conversation>
+   {{in-worktree}}{{outside}}-review --prompt "<folder>/review-<round>.md" --out "<folder>/outside-<round>.md" --resume <conversation>
    ```
 
-3. Resume Claude with `SendMessage` to the agent's id:
+3. Resume your own reviewer with `{{message}}` to the agent's id:
    `Read <folder>/review-<round>.md and follow it.` If that agent is gone, start a
    fresh one with a new prompt from the command that made the first.
 
@@ -69,8 +72,8 @@ Read `findings.md`, in this file's folder, and follow it.
 
 ## When a reviewer fails
 
-A `fail` line from `review-check` or `agy-review` means Gemini failed. So does a
-review that says it couldn't read the work.
+A `fail` line from `review-check` or `{{outside}}-review` means the outside reviewer
+failed. So does a review that says it couldn't read the work.
 
 - One failed: the other's review stands. Don't stop.
 - The handover or closing report quotes each failure. When both failed, it says

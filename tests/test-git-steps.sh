@@ -308,14 +308,14 @@ test_agy_review_commands_in_the_text() {
   export STUB_AGY_DIR="$TEST_TMP/agy"
   PATH="$PLUGIN/bin:$TEST_TMP/stubbin:$PATH"
   first=$(gs_commands "$GS_REVIEW" '3. Start both' '4. Wait for both')
-  later=$(gs_commands "$GS_REVIEW" '2. Resume Gemini' '3. Resume Claude')
+  later=$(gs_commands "$GS_REVIEW" '2. Resume the outside reviewer' '3. Resume your own')
   gs_run "$GS_TREE" "$first" prompt "$folder/review-branch.md" folder "$folder"
   assert_eq $'ok conversation=conv-1\n' "$GS_OUT" "the first round"
-  assert_file "$folder/gemini-1.md"
+  assert_file "$folder/outside-1.md"
   # The stub answers as conv-1 unless it is told to resume another conversation.
   gs_run "$GS_TREE" "$later" folder "$folder" round 2 conversation conv-9
   assert_eq $'ok conversation=conv-9\n' "$GS_OUT" "a later round"
-  assert_file "$folder/gemini-2.md"
+  assert_file "$folder/outside-2.md"
 }
 
 test_set_aside_keeps_all_work() {
