@@ -7,26 +7,38 @@ description: Use for a large effort, a new feature or a high-level idea, before 
 
 Build nothing before the owner approves the spec. Spikes are the exception.
 
-1. **Read first.** Read the project and whatever the owner pointed at. Never ask
-   what they already answer.
+1. **Read first.** Read the project and whatever the owner pointed at, until you
+   can explain how the relevant parts work today and what the change touches.
+   Never ask what they already answer.
 2. **Ask one question at a time,** and only what would change the result. Ask
-   openly until the why is clear. After that, give options with your pick.
+   openly until intent, goals, non-goals, anti-goals and constraints are clear,
+   and give no how before then. After that, give options with your pick.
+   - Notice whether the owner wants to make the platform, language, library and
+     structure calls, or leaves the how to you.
+   - If the request is several independent projects, name them, agree on an
+     order, and spec one at a time. Each delivers working, testable software on
+     its own.
 3. **Check the facts.** List every outside claim that a decision would rest on.
    Check each with a live web search, or at its source, before you offer an
    approach built on it. Training data never counts as a check. Do the same for
    any claim you add later.
-4. **Offer two or three approaches,** with a recommendation. The owner picks. If
-   only one makes sense, say so and why.
+4. **Weigh several approaches,** and drop any that fight the why or the
+   constraints. Build on what the project already uses, and record each default
+   you choose as your call. Offer the best two or three, with trade-offs and your
+   pick, in a message of their own, before you write the spec. The owner picks.
+   If only one makes sense, say so and why.
 5. **Say how big it is,** in plain words, from the table below. If it turns out to
    be a fast lane change, say so and make it that way, with no spec.
 6. **Write the spec** at `docs/specs/<date>-<topic>.md`, with the line
    `Status: draft`. Commit only that file.
-7. **Run spikes** on the riskiest assumptions. They are throwaway and need no
-   approval. Put the results in the spec.
+7. **Run a spike** when a quick, throwaway prototype is the cheapest way to test
+   feasibility or settle a direction. It needs no approval. Put the result in the
+   spec.
 8. **Have it reviewed** when its size calls for it. Read
    `${CLAUDE_PLUGIN_ROOT}/steps/review.md` and follow it.
 9. **Hand it over.** Link the spec and ask for approval. List:
    - requirements the owner didn't ask for, and your own calls;
+   - each shortcut the spec records as the owner's decision;
    - any fact still unverified;
    - each finding you declined or left open, with why;
    - which reviewers ran.
@@ -54,15 +66,19 @@ lines.
 
 ## The form of a spec
 
-**Small,** about half a page: status, what, why, the decisions, the outside facts
-and the build outline.
+Write the shortest spec the work needs to meet its requirements.
+
+**Small:** status, what, why, the decisions, the outside facts and the build
+outline.
 
 **Full:**
 
 - status, intent and why, goals, non-goals, anti-goals and constraints. An
   anti-goal is a way it would have failed even if it works;
 - the approaches, with the one picked and why;
-- the design, including each interface that other work might need;
+- the design. It says how the relevant code is divided today, and which units
+  the work adds, changes or extracts, interface first. On a new project, it lays
+  out the initial architecture for the product;
 - your own calls, kept apart from the owner's decisions;
 - the outside facts;
 - what is left to the builder;
@@ -72,17 +88,21 @@ and the build outline.
 date you checked it. One that can't be checked says `unverified`, and becomes a
 spike or a question for the owner. With none, the section says so.
 
-**The build outline** is about a page:
+**The build outline:**
 
 - its size;
 - the shape, before the tasks:
-  - each piece that two or more tasks need, such as a helper, a timer or a test
-    fake: its home, its signature and the tasks that use it. The first group
-    builds these;
-  - each new rule the code applies, and the layer the project's architecture
-    gives it. A shortcut across that line is the owner's decision;
-  - each large file a task would add to, and where the new code goes instead;
-  - how tests will control time, input and outside services, and where that lives;
+  - each unit the work adds or extracts, with its responsibility, its interface,
+    its home and the tasks that use it. The first group builds the shared ones;
+  - each data format that two tasks share, such as a file or a message, with its
+    home and the tasks that use it;
+  - each new rule, and the unit that owns it;
+  - each file a task changes that has grown unwieldy, and how it splits;
+  - the code the work touches that is copied or tangled, and the extraction that
+    fixes it, where the work warrants one;
+  - how tests control time, input and outside services, and where that lives;
+  - a plan that breaks the standard is a shortcut. Ask the owner, and record the
+    decision in the spec;
 - the groups of tasks, in order, with the files each touches. Number tasks
   `<group>.<task>`. A group is tasks that share code, not tasks of the same kind.
   Keep a task with a marked risk out of a group of routine tasks;
@@ -92,8 +112,8 @@ spike or a question for the owner. With none, the section says so.
 - the exact values and limits that every builder must respect;
 - the inputs most likely to break it, each with its test.
 
-The outline gives names, signatures and homes. It never gives a function's body or
-the steps to write it.
+The outline gives names, interfaces and homes. It never gives a function's body
+or the steps to write one.
 
 If the project has no quick way to run one test, or no CI that runs the same
 commands, load the `emce-toolbox:foundations` skill while you write. The first
