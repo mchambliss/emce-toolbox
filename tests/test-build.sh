@@ -256,6 +256,23 @@ fail one/forms line 3 isn't a form, a tab and what replaces it
 fail one/forms line 4 isn't a form, a tab and what replaces it" one out
 }
 
+test_build_refuses_braces_that_start_no_gap() {
+  bd_setup || return 1
+  bd_write shared/a.md 'Use {{Tool}} and {{ tool }}.\n{{\n'
+  bd_write shared/b.md '{{tool}}\n{{{tool}}}\n'
+  bd_write shared/c.md 'Only {{tool}}, {tool} and }}.\n'
+  bd_write shared/bin/run 'echo {{ x }}\n'
+  bd_write one/plugin/own.md '{{ x }}\n'
+  bd_write one/gaps/tool.md '{{ x }}\n'
+  bd_refuses 'fail {{ starts no gap, in shared/a.md
+fail {{ starts no gap, in shared/b.md' one out
+  rm "$BD_SRC/one/gaps/tool.md"
+  bd_refuses "fail {{ starts no gap, in shared/a.md
+fail one doesn't fill {{tool}}, in shared/b.md
+fail {{ starts no gap, in shared/b.md
+fail one doesn't fill {{tool}}, in shared/c.md" one out
+}
+
 # The README.md at the top ships, so another can't vanish under it.
 test_build_refuses_a_second_readme() {
   bd_setup || return 1

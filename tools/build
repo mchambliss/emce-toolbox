@@ -40,6 +40,11 @@ gaps_in() {
   perl -ne 'print "$1\n" while /$ENV{GAP}/g' "$1" | LC_ALL=C sort -u
 }
 
+# stray <file>: each line of it with a {{ that starts no gap.
+stray() {
+  perl -ne 'print if /(?!$ENV{GAP})\{\{/' "$1"
+}
+
 # fill <file> <harness folder>: prints the file with the harness's forms written,
 # and its gaps filled.
 fill() {
@@ -111,6 +116,7 @@ while IFS= read -r path; do
     named+="$name "
     [ -f "$gaps/$name.md" ] || problem "$harness doesn't fill {{$name}}, in shared/$path"
   done
+  [ -z "$(stray "$root/shared/$path")" ] || problem "{{ starts no gap, in shared/$path"
 done <<< "$shared"
 for path in "$gaps"/*.md; do
   [ -e "$path" ] || continue
