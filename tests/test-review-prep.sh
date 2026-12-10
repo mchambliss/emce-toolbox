@@ -29,16 +29,35 @@ rp_ledger() {
   printf '%s\n' "# Ledger: $RP_SPEC" "$@" > "$RP_LEDGER"
 }
 
-# rp_plugin <line...>: a copy of review-prep and the templates, beside a
-# contracts/standard.md of these lines and a habits.md that isn't the standard;
-# sets RP_BIN to the copy.
+# The plugin files that review-prep fills in whole: all of them in a spec
+# prompt, and all but the form of a spec in a branch prompt.
+RP_FILLS='contracts/standard.md harness/sandbox.md'
+RP_BRANCH_FILLS='contracts/standard.md harness/sandbox.md'
+
+# rp_plugin: RP_PLUGIN, a copy of review-prep and the templates, beside fill
+# files of two sections that hold @SPEC@, & and backslashes, and a habits.md
+# that isn't the standard; sets RP_BIN to the copy.
 rp_plugin() {
-  local root="$TEST_TMP/plugin"
-  mkdir -p "$root/bin" "$root/contracts" && cp "$REPO_ROOT/bin/review-prep" "$root/bin/" &&
-    cp -R "$REPO_ROOT/templates" "$root/" || return 1
-  printf '%s\n' "$@" > "$root/contracts/standard.md"
-  printf '## Testing and checking\n\nhabits text\n' > "$root/habits.md"
-  RP_BIN="$root/bin/review-prep"
+  local file
+  RP_PLUGIN="$TEST_TMP/plugin"
+  mkdir -p "$RP_PLUGIN/bin" "$RP_PLUGIN/contracts" "$RP_PLUGIN/harness" &&
+    cp "$REPO_ROOT/bin/review-prep" "$RP_PLUGIN/bin/" && cp -R "$REPO_ROOT/templates" "$RP_PLUGIN/" || return 1
+  for file in $RP_FILLS; do
+    printf '## %s\n\n%s text\n\n## After\n\nafter %s, @SPEC@ & \\1 a\\\\b\n' "$file" "$file" "$file" \
+      > "$RP_PLUGIN/$file" || return 1
+  done
+  printf '## Testing and checking\n\nhabits text\n' > "$RP_PLUGIN/habits.md"
+  RP_BIN="$RP_PLUGIN/bin/review-prep"
+}
+
+# rp_holds <root> <prompt> <file...>: asserts RP_PROMPT holds the whole text of
+# each <file> under <root>.
+rp_holds() {
+  local root=$1 prompt=$2 file
+  shift 2
+  for file in "$@"; do
+    assert_contains "$RP_PROMPT" "$(cat "$root/$file")" "$file in the $prompt prompt"
+  done
 }
 
 # rp_run <args>: runs review-prep, or RP_BIN, in RP_CWD, or in RP_REPO; sets
@@ -245,54 +264,70 @@ test_review_prep_failures_change_nothing() {
   rp_expect_fail "git repository"
 }
 
-test_review_prep_fills_in_the_standard() {
-  local standard
-  standard=$(cat "$REPO_ROOT/contracts/standard.md") || return 1
-  rp_setup || return 1
-  rp_ledger 'Base: main'
+test_review_prep_fills_in_each_file() {
+  rp_groups || return 1
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
-  assert_contains "$RP_PROMPT" "$standard" "the standard in the spec prompt"
+  # shellcheck disable=SC2086 # one file per word
+  rp_holds "$REPO_ROOT" spec $RP_FILLS
   rp_run spec --doc "$RP_SPEC" --wave 2
   rp_expect "$RP_REPO/.toolbox/thing-wave-2/review-spec.md" || return
-  assert_contains "$RP_PROMPT" "$standard" "the standard in the wave prompt"
+  # shellcheck disable=SC2086 # one file per word
+  rp_holds "$REPO_ROOT" wave $RP_FILLS
   rp_run branch --ledger "$RP_LEDGER"
-  rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$(rp_head)" || return
-  assert_contains "$RP_PROMPT" "$standard" "the standard in the branch prompt"
+  rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$RP_SECOND" || return
+  # shellcheck disable=SC2086 # one file per word
+  rp_holds "$REPO_ROOT" branch $RP_BRANCH_FILLS
+  assert_not_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/contracts/spec.md")" "the branch prompt"
+  rp_run group --ledger "$RP_LEDGER" --group 2
+  rp_expect "$RP_REPO/.toolbox/thing/review-group-2.md" "$RP_FIRST..$RP_SECOND" || return
+  # shellcheck disable=SC2086 # one file per word
+  rp_holds "$REPO_ROOT" group $RP_BRANCH_FILLS
 }
 
-test_review_prep_fills_in_the_whole_standard_as_written() {
+test_review_prep_fills_in_each_file_as_written() {
+  local file
   rp_setup || return 1
-  rp_plugin '## The standard' '' 'standard text' '' '## After' '' 'after text, @SPEC@ & \1 a\\b'
+  rp_plugin || return 1
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
-  assert_contains "$RP_PROMPT" '## The standard
+  for file in $RP_FILLS; do
+    assert_contains "$RP_PROMPT" "## $file
 
-standard text
+$file text
 
 ## After
 
-after text, @SPEC@ & \1 a\\b
-' "the standard"
+after $file, @SPEC@ & \1 a\\\\b
+" "$file in the prompt"
+  done
   assert_not_contains "$RP_PROMPT" "habits text" "the prompt"
+  rp_run branch --base main
+  rp_expect "$RP_REPO/.toolbox/feat-x/review-branch.md" "$RP_MAIN..$(rp_head)" || return
+  # shellcheck disable=SC2086 # one file per word
+  rp_holds "$RP_PLUGIN" branch $RP_BRANCH_FILLS
 }
 
-test_review_prep_without_the_standard() {
-  local file="$TEST_TMP/plugin/contracts/standard.md" args
+test_review_prep_without_a_fill_file() {
+  local file args
   rp_groups || return 1
-  rp_plugin '## The standard'
-  rm "$file"
-  for args in "spec --doc $RP_SPEC" "branch --ledger $RP_LEDGER" "group --ledger $RP_LEDGER --group 1"; do
-    # shellcheck disable=SC2086 # each case is split into its arguments
-    rp_run $args
-    rp_expect_fail "cannot read $file"
-    assert_eq "fail cannot read $file" "$RP_OUT" "the fail line for $args"
+  for file in $RP_FILLS; do
+    rp_plugin || return 1
+    rm "$RP_PLUGIN/$file"
+    for args in "spec --doc $RP_SPEC" "spec --doc $RP_SPEC --wave 2" "branch --ledger $RP_LEDGER" \
+      "group --ledger $RP_LEDGER --group 1"; do
+      case "$file $args" in "contracts/spec.md branch "* | "contracts/spec.md group "*) continue ;; esac
+      # shellcheck disable=SC2086 # each case is split into its arguments
+      rp_run $args
+      assert_eq "fail cannot read $RP_PLUGIN/$file" "$RP_OUT" "the fail line without $file for $args"
+      assert_exit 1 "$RP_RC"
+    done
   done
-  mkdir "$file"
+  mkdir "$RP_PLUGIN/harness/sandbox.md"
   rp_run spec --doc "$RP_SPEC"
-  assert_eq "fail cannot read $file" "$RP_OUT" "the fail line for a folder"
+  assert_eq "fail cannot read $RP_PLUGIN/harness/sandbox.md" "$RP_OUT" "the fail line for a folder"
   assert_exit 1 "$RP_RC"
-  assert_no_file "$RP_REPO/.toolbox/thing/review-spec.md"
+  assert_no_file "$RP_REPO/.toolbox/thing-wave-2"
   assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
 }
 

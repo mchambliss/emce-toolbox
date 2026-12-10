@@ -56,12 +56,15 @@ fill() {
 }
 
 # Each line: a fill's name, and the plugin file that fills it in whole.
-FILE_FILLS='STANDARD contracts/standard.md'
+FILE_FILLS='STANDARD contracts/standard.md
+SANDBOX harness/sandbox.md'
 
-# fill_from_files: exports FILL_<name> for each line of FILE_FILLS.
+# fill_from_files <template>: exports FILL_<name> for each line of FILE_FILLS
+# whose @<name>@ the template holds.
 fill_from_files() {
   local name file text
   while read -r name file; do
+    grep -qF -- "@$name@" "$1" 2> /dev/null || continue
     text=$(cat -- "$root/$file" 2> /dev/null) || fail "cannot read $root/$file"
     export "FILL_$name=$text"
   done <<< "$FILE_FILLS"
@@ -72,7 +75,7 @@ write_prompt() {
   local prompt="$1" folder template text
   folder=$(dirname -- "$prompt")
   template="$root/templates/$2-review.md"
-  fill_from_files
+  fill_from_files "$template"
   text=$(fill "$template") || fail "cannot fill in $template"
   mkdir -p "$folder" 2> /dev/null || fail "cannot write $prompt"
   case "$folder" in
