@@ -18,15 +18,17 @@ field() {
 
 log=$(field transcriptPath)
 artifacts=$(field artifactDirectoryPath)
-[ -f "$log" ] && [ -d "$artifacts" ] || nothing
+[ -f "$log" ] && [ -r "$log" ] && [ -d "$artifacts" ] || nothing
 
 count=$(grep -a CHECKPOINT "$log" 2> /dev/null |
   jq -Rn '[inputs | fromjson? | objects | select(.type == "CHECKPOINT")] | length' 2> /dev/null)
 saved="$artifacts/scratch/emce-toolbox-compactions"
 last=$(cat "$saved" 2> /dev/null)
 case "$last" in '' | *[!0-9]*) last=0 ;; esac
-[ "${count:-0}" -gt "$last" ] || nothing
+# Rewinding the conversation can lower the count.
+[ "${count:-$last}" -ne "$last" ] || nothing
 { mkdir -p "$artifacts/scratch" && printf '%s\n' "$count" > "$saved"; } 2> /dev/null || nothing
+[ "$count" -gt "$last" ] || nothing
 
 text='This conversation was just compacted. Before your next step, read again the skill, steps file or prompt you were following, and the spec.'
 cwd=$(field cwd)

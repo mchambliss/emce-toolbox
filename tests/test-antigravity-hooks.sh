@@ -63,6 +63,22 @@ test_antigravity_compaction_is_told_once() {
   ah_not_told "after both"
 }
 
+# Rewinding a conversation can take a compaction out of its log.
+test_antigravity_compaction_after_a_rewind_is_told() {
+  ah_setup || return 1
+  ah_log CHECKPOINT first
+  cp "$AH_LOG" "$TEST_TMP/rewound" || return 1
+  ah_log CHECKPOINT second
+  ah_run
+  assert_contains "$(ah_told)" "compacted" "two compactions"
+  cp "$TEST_TMP/rewound" "$AH_LOG"
+  ah_run
+  ah_not_told "after the rewind"
+  ah_log CHECKPOINT third
+  ah_run
+  assert_contains "$(ah_told)" "compacted" "a compaction after the rewind"
+}
+
 test_antigravity_compaction_tells_of_a_build() {
   local tree
   ah_setup || return 1
