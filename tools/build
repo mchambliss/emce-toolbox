@@ -1,0 +1,72 @@
+#!/bin/bash
+# build <harness> [<out>]: puts the harness's plugin in <out>, or in
+# .build/<harness> at the top of the repository. The plugin is everything in
+# shared/ and <harness>/plugin/, plus README.md and LICENSE.
+# Prints plugin=<full path>. On failure it prints a "fail <reason>" line for each
+# problem, exits 1 and leaves no new files.
+
+set -u -o pipefail
+
+failed=no
+
+problem() {
+  printf 'fail %s\n' "$*"
+  failed=yes
+}
+
+fail() {
+  problem "$@"
+  exit 1
+}
+
+# files <folder>: each file in it, by its path from there.
+files() {
+  (cd "$1" 2> /dev/null && find . ! -type d ! -name .DS_Store) | sed 's|^\./||' | LC_ALL=C sort
+}
+
+# add <folder> <path>: puts the folder's file at that path in the plugin. cp
+# keeps it executable.
+add() {
+  [ ! -e "$plugin/$2" ] && mkdir -p "$(dirname -- "$plugin/$2")" && cp "$1/$2" "$plugin/$2" ||
+    fail "cannot add $2"
+}
+
+root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || fail "cannot find the repository"
+harness=${1:-}
+out=${2:-}
+usage='usage: tools/build <harness> [<out>]'
+[ "$#" -le 2 ] && [ -n "${2-none}" ] || fail "$usage"
+case "$harness" in '' | .* | */*) fail "$usage" ;; esac
+[ -d "$root/$harness/plugin" ] || fail "$usage"
+
+shared=$(files "$root/shared") || fail "cannot read shared/"
+own=$(files "$root/$harness/plugin") || fail "cannot read $harness/plugin/"
+
+if [ -e "$out" ] || [ -e "${out%/}" ] || [ -L "${out%/}" ]; then
+  problem "$out exists"
+fi
+while IFS= read -r path; do
+  [ -z "$path" ] || [ ! -e "$root/shared/$path" ] || problem "$path is in shared/ and $harness/plugin/"
+done <<< "$own"
+[ "$failed" = no ] || exit 1
+
+to=${out:-$root/.build/$harness}
+parent=$(dirname -- "$to")
+mkdir -p -- "$parent" && parent=$(CDPATH= cd -- "$parent" && pwd -P) &&
+  work=$(mktemp -d "$parent/.build.XXXXXX") || fail "cannot write $to"
+trap 'rm -rf "$work"' EXIT
+plugin="$work/plugin"
+
+while IFS= read -r path; do
+  [ -z "$path" ] || add "$root/shared" "$path"
+done <<< "$shared"
+while IFS= read -r path; do
+  [ -z "$path" ] || add "$root/$harness/plugin" "$path"
+done <<< "$own"
+add "$root" README.md
+add "$root" LICENSE
+
+to="$parent/$(basename -- "$to")"
+[ -n "$out" ] || rm -rf "$to" || fail "cannot replace $to"
+mv "$plugin" "$to" || fail "cannot write $to"
+printf 'plugin=%s\n' "$to"

@@ -1,0 +1,157 @@
+# Tests for `tools/build`. Sourced by tests/emce-toolbox.test.sh.
+
+BD_USAGE='fail usage: tools/build <harness> [<out>]'
+
+# bd_setup: BD_SRC, a stand-in source of two harnesses, with tools/build in it.
+bd_setup() {
+  BD_SRC="$TEST_TMP/src"
+  mkdir -p "$BD_SRC/tools" "$BD_SRC/two/plugin" || return 1
+  cp "$REPO_ROOT/tools/build" "$BD_SRC/tools/" || return 1
+  bd_write README.md 'About it.\n'
+  bd_write LICENSE 'Terms.\n'
+  bd_write shared/rules.md 'The rules.\n'
+  bd_write one/plugin/hooks/hooks.json '{}\n'
+}
+
+# bd_write <path> <format>: writes a file of the source.
+bd_write() {
+  mkdir -p "$(dirname "$BD_SRC/$1")" && printf -- "$2" > "$BD_SRC/$1"
+}
+
+# bd_run <args>: runs the source's tools/build in TEST_TMP; sets BD_OUT, BD_RC.
+bd_run() {
+  BD_OUT=$(cd "$TEST_TMP" && "$BD_SRC/tools/build" "$@" 2>&1)
+  BD_RC=$?
+}
+
+# bd_tree <folder>: everything in it.
+bd_tree() {
+  (cd "$1" && find . | LC_ALL=C sort)
+}
+
+# bd_refuses <lines> <args>: the build fails with those lines, and nothing is
+# left or lost.
+bd_refuses() {
+  local lines=$1 before
+  shift
+  before=$(bd_tree "$TEST_TMP")
+  bd_run "$@"
+  assert_eq "$lines" "$BD_OUT" "build $*"
+  assert_exit 1 "$BD_RC"
+  assert_eq "$before" "$(bd_tree "$TEST_TMP")" "the files after build $*"
+}
+
+test_build_holds_both_folders() {
+  local path
+  bd_setup || return 1
+  bd_write shared/skills/deep/SKILL.md 'A skill.\n'
+  bd_write shared/bin/run 'echo {{name}} $1\n'
+  bd_write one/plugin/.claude-plugin/plugin.json '{"name": "one"}\n'
+  bd_write one/plugin/bin/own.md 'Its own {{name}}.\n'
+  bd_write two/plugin/other.md 'Another harness.\n'
+  chmod +x "$BD_SRC/shared/bin/run" "$BD_SRC/one/plugin/bin/own.md" "$BD_SRC/shared/skills/deep/SKILL.md"
+  touch "$BD_SRC/shared/.DS_Store" "$BD_SRC/one/plugin/bin/.DS_Store"
+  bd_run one
+  assert_eq "plugin=$BD_SRC/.build/one" "$BD_OUT" "the output"
+  assert_exit 0 "$BD_RC"
+  assert_eq ".
+./.claude-plugin
+./.claude-plugin/plugin.json
+./LICENSE
+./README.md
+./bin
+./bin/own.md
+./bin/run
+./hooks
+./hooks/hooks.json
+./rules.md
+./skills
+./skills/deep
+./skills/deep/SKILL.md" "$(bd_tree "$BD_SRC/.build/one")" "the plugin's files"
+  assert_eq 'About it.' "$(cat "$BD_SRC/.build/one/README.md")" "README.md"
+  assert_eq 'The rules.' "$(cat "$BD_SRC/.build/one/rules.md")" "rules.md"
+  assert_eq 'echo {{name}} $1' "$(cat "$BD_SRC/.build/one/bin/run")" "a shared file that isn't Markdown"
+  assert_eq 'Its own {{name}}.' "$(cat "$BD_SRC/.build/one/bin/own.md")" "the harness's own Markdown"
+  for path in bin/run bin/own.md skills/deep/SKILL.md; do
+    [ -x "$BD_SRC/.build/one/$path" ] || _fail "$path isn't executable"
+  done
+  [ ! -x "$BD_SRC/.build/one/rules.md" ] || _fail "rules.md is executable"
+}
+
+test_build_replaces_only_its_own_build() {
+  bd_setup || return 1
+  bd_write .build/one/stale.md 'Old.\n'
+  bd_write .build/two/kept.md 'Kept.\n'
+  bd_run one
+  assert_exit 0 "$BD_RC"
+  assert_no_file "$BD_SRC/.build/one/stale.md"
+  assert_file "$BD_SRC/.build/one/rules.md"
+  assert_eq '.
+..
+one
+two' "$(LC_ALL=C ls -a "$BD_SRC/.build")" "the builds"
+  assert_file "$BD_SRC/.build/two/kept.md"
+}
+
+test_build_takes_out_from_where_it_runs() {
+  bd_setup || return 1
+  bd_run one 'new folder/my plugin'
+  assert_eq "plugin=$TEST_TMP/new folder/my plugin" "$BD_OUT" "the output"
+  assert_exit 0 "$BD_RC"
+  assert_file "$TEST_TMP/new folder/my plugin/rules.md"
+  assert_eq '.
+..
+my plugin' "$(LC_ALL=C ls -a "$TEST_TMP/new folder")" "the files beside it"
+  assert_no_file "$BD_SRC/.build"
+}
+
+test_build_refuses_an_out_that_exists() {
+  local out
+  bd_setup || return 1
+  mkdir "$TEST_TMP/folder" || return 1
+  printf 'Mine.\n' > "$TEST_TMP/file"
+  ln -s "$TEST_TMP/nowhere" "$TEST_TMP/link" || return 1
+  for out in folder folder/ file file/ link "$TEST_TMP/file"; do
+    bd_refuses "fail $out exists" one "$out"
+  done
+  assert_eq 'Mine.' "$(cat "$TEST_TMP/file")" "the file there"
+}
+
+test_build_usage() {
+  bd_setup || return 1
+  mkdir "$BD_SRC/plugin" "$TEST_TMP/plugin" "$BD_SRC/empty" || return 1
+  bd_write .build/one/kept.md 'Kept.\n'
+  bd_refuses "$BD_USAGE"
+  bd_refuses "$BD_USAGE" ''
+  bd_refuses "$BD_USAGE" one ''
+  bd_refuses "$BD_USAGE" one out extra
+  bd_refuses "$BD_USAGE" three
+  bd_refuses "$BD_USAGE" empty
+  bd_refuses "$BD_USAGE" .
+  bd_refuses "$BD_USAGE" ..
+  bd_refuses "$BD_USAGE" ../src/one
+}
+
+test_build_refuses_a_file_in_both_folders() {
+  bd_setup || return 1
+  bd_write shared/steps/a.md 'Shared.\n'
+  bd_write one/plugin/steps/a.md 'Its own.\n'
+  bd_write one/plugin/rules.md 'Its own.\n'
+  bd_refuses 'fail rules.md is in shared/ and one/plugin/
+fail steps/a.md is in shared/ and one/plugin/' one
+  bd_refuses 'fail rules.md is in shared/ and one/plugin/
+fail steps/a.md is in shared/ and one/plugin/' one out
+}
+
+test_build_refuses_a_source_it_cannot_read() {
+  bd_setup || return 1
+  rm -r "$BD_SRC/shared" || return 1
+  bd_refuses 'fail cannot read shared/' one out
+}
+
+# The README.md at the top ships, so another can't vanish under it.
+test_build_refuses_a_second_readme() {
+  bd_setup || return 1
+  bd_write shared/README.md 'About shared/.\n'
+  bd_refuses 'fail cannot add README.md' one out
+}
