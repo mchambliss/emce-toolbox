@@ -13,8 +13,8 @@ Build nothing before the owner approves the spec. Spikes are the exception.
 2. **Ask one question at a time,** and only what would change the result. Ask
    openly until intent, goals, non-goals, anti-goals and constraints are clear,
    and give no how before then. After that, give options with your pick.
-   - Notice whether the owner wants to make the platform, language, library and
-     structure calls, or leaves the how to you.
+   - Ask about platform, language, library and structure only when the owner
+     wants to make those calls.
    - If the request is several independent projects, name them, agree on an
      order, and spec one at a time. Each delivers working, testable software on
      its own.
@@ -76,9 +76,10 @@ outline.
 - status, intent and why, goals, non-goals, anti-goals and constraints. An
   anti-goal is a way it would have failed even if it works;
 - the approaches, with the one picked and why;
-- the design. It says how the relevant code is divided today, and which units
-  the work adds, changes or extracts, interface first. On a new project, it lays
-  out the initial architecture for the product;
+- the design. It says how the relevant code is divided today, and how the work
+  changes it. On a new project, it lays out the initial architecture for the
+  product. The units themselves, with their interfaces, go in the outline's
+  shape, which both forms have;
 - your own calls, kept apart from the owner's decisions;
 - the outside facts;
 - what is left to the builder;
