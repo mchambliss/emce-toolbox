@@ -171,25 +171,52 @@ test_recovery_text_with_a_long_ledger() {
   assert_contains "${HOOK_OUT[1]}" "Read each ledger in full." "recovery text"
 }
 
-test_builder_gets_the_habits() {
-  local root
-  root=$(hook_plugin) || return 1
-  run_hooks SubagentStart "$PLUGIN_NAME:builder" "$root"
-  assert_eq 1 "${#HOOK_OUT[@]}" "hooks run for the builder"
-  assert_eq SubagentStart "$(printf '%s' "${HOOK_OUT[0]}" | jq -r .hookSpecificOutput.hookEventName)" "hookEventName"
-  assert_eq "Say \"done\" & mean it.
+# hook_field <field>: that field of the first hook's hookSpecificOutput.
+hook_field() {
+  printf '%s' "${HOOK_OUT[0]}" | jq -r ".hookSpecificOutput.$1"
+}
 
-	C:\\new" "$(printf '%s' "${HOOK_OUT[0]}" | jq -r .hookSpecificOutput.additionalContext)" "additionalContext"
-  rm "$root/habits.md"
-  run_hooks SubagentStart "$PLUGIN_NAME:builder" "$root"
-  assert_eq "" "${HOOK_OUT[0]}" "output without habits.md"
+# hook_agent_gets <agent> <file>...: asserts that the agent gets these files of
+# hook_plugin's, in order, each with the others missing in turn, and nothing
+# without them.
+hook_agent_gets() {
+  local agent=$1 root gone file rest
+  shift
+  root=$(hook_plugin) || return 1
+  run_hooks SubagentStart "$agent" "$root"
+  assert_eq 1 "${#HOOK_OUT[@]}" "hooks run for $agent"
+  assert_eq SubagentStart "$(hook_field hookEventName)" "hookEventName for $agent"
+  assert_eq "$(hook_join "$@")" "$(hook_field additionalContext)" "what $agent gets"
+  for gone in "$@"; do
+    root=$(hook_plugin) || return 1
+    rm "$root/$gone"
+    run_hooks SubagentStart "$agent" "$root"
+    rest=()
+    for file in "$@"; do [ "$file" = "$gone" ] || rest+=("$file"); done
+    if [ "${#rest[@]}" -eq 0 ]; then
+      assert_eq "" "${HOOK_OUT[0]}" "output for $agent without $gone"
+    else
+      assert_eq "$(hook_join "${rest[@]}")" "$(hook_field additionalContext)" "what $agent gets without $gone"
+    fi
+  done
+  for file in "$@"; do rm -f "$root/$file"; done
+  run_hooks SubagentStart "$agent" "$root"
+  assert_eq "" "${HOOK_OUT[0]}" "output for $agent without any file"
+}
+
+test_builder_gets_habits_the_standard_and_the_shell_rule() {
+  hook_agent_gets "$PLUGIN_NAME:builder" habits.md contracts/standard.md harness/shell.md
+}
+
+test_reviewer_gets_the_shell_rule() {
+  hook_agent_gets "$PLUGIN_NAME:reviewer" harness/shell.md
 }
 
 test_other_agents_get_nothing() {
   local root agent
   root=$(hook_plugin) || return 1
-  for agent in general-purpose builder "$PLUGIN_NAME:reviewer" "$PLUGIN_NAME:builder-extra" \
-    "other:builder" "other-$PLUGIN_NAME:builder"; do
+  for agent in general-purpose builder reviewer "$PLUGIN_NAME:builder-extra" "$PLUGIN_NAME:reviewer-extra" \
+    "other:builder" "other:reviewer" "other-$PLUGIN_NAME:builder"; do
     run_hooks SubagentStart "$agent" "$root"
     assert_eq 0 "${#HOOK_OUT[@]}" "hooks run for $agent"
   done
@@ -211,6 +238,8 @@ test_hooks_without_jq_or_any_tool() {
     assert_contains "${HOOK_OUT[1]}" "compacted" "recovery text, PATH=$path"
     HOOK_PATH="$path" run_hooks SubagentStart "$PLUGIN_NAME:builder" "$root"
     assert_contains "${HOOK_OUT[0]}" "mean it" "builder's habits, PATH=$path"
+    HOOK_PATH="$path" run_hooks SubagentStart "$PLUGIN_NAME:reviewer" "$root"
+    assert_contains "${HOOK_OUT[0]}" "plain" "reviewer's shell rule, PATH=$path"
   done
 }
 

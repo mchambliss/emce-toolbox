@@ -1,0 +1,19 @@
+#!/bin/bash
+# agent-start <file>...: gives an agent the plugin files it can read, as one
+# SubagentStart additionalContext. Builds the JSON in bash, so it works without jq.
+
+shopt -u patsub_replacement 2> /dev/null
+
+text=""
+for file in "$@"; do
+  [ -r "$CLAUDE_PLUGIN_ROOT/$file" ] || continue
+  text+="$(< "$CLAUDE_PLUGIN_ROOT/$file")"$'\n\n'
+done
+[ -n "$text" ] || exit 0
+text=${text%$'\n\n'}
+text=${text//\\/\\\\}
+text=${text//\"/\\\"}
+text=${text//$'\t'/\\t}
+text=${text//$'\n'/\\n}
+printf '{"hookSpecificOutput":{"hookEventName":"SubagentStart","additionalContext":"%s"}}\n' "$text"
+exit 0

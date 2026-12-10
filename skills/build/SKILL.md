@@ -143,9 +143,7 @@ yourself. Later builders that fix its findings add none.
 - **Extra work or a better approach:** add it only if what the spec builds would be
   broken without it. Otherwise add an `Idea:` line, and don't act on it.
 - **A task that still fails after three attempts:** set it aside, as below.
-- **A shell command:** keep it plain, with no variables, `$?`, or groups in braces
-  or parentheses. Claude Code would ask before it runs some of those. Add ledger
-  lines with the Edit tool.
+- **Ledger lines:** add them with the Edit tool.
 
 Stop only for:
 

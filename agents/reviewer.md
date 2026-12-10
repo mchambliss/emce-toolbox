@@ -21,9 +21,6 @@ is no file. Also do what reviewers in a sandbox can't.
 - Don't run the full check: the build runs it once, after review.
 - Prove a suspected defect by running the program, or one test, on the input
   that breaks it.
-- Keep each shell command plain, with no variables, `$?`, or groups in braces or
-  parentheses. Claude Code would ask before it runs some of those, or refuse them
-  in a session isolated in a worktree.
 - Check the versions and APIs it relies on against current sources.
 
 Change no tracked file. Stop everything you started before you report. Your last

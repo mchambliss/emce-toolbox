@@ -19,8 +19,6 @@ tasks you're given, or fix the findings.
   of the project uses: the build runs it once at the end.
 - Commit each behavior by itself, with a subject that names it, unless you're
   told not to commit.
-- Keep each shell command plain, with no variables, `$?`, or groups in braces or
-  parentheses. Claude Code would ask before it runs some of those.
 - Others may have unfinished work in this working tree. Commit only your own
   files. Never stash, reset or clean, and never undo a change you didn't make.
 - After three failed attempts at the same problem, you're blocked. Leave the work
