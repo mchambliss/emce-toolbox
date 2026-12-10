@@ -24,8 +24,8 @@ and a script builds a complete, native plugin for each harness from it.
    `v0.4.0` holds, but for the version and any change an approved outline lists.
 4. **Parity.** Antigravity gets all that Claude Code has, parallel sessions and
    Codex reviews included.
-5. **No drift.** The build or a test fails when one harness's part changes without
-   the other's.
+5. **No drift.** The build or a test stops each kind of drift under Staying in
+   step.
 6. **Simple installs.** Claude Code's install command stays the same.
    Antigravity's is
    `agy plugin install https://github.com/mchambliss/emce-toolbox/tree/antigravity`.
@@ -125,16 +125,19 @@ Only these may shape its folder.
 
 | Antigravity | So its plugin |
 |---|---|
+| Has its own formats for the manifest, hooks and agents' settings | Has its own of each |
 | Can't move a session into a worktree | Fills name the worktree in each command and path |
 | Has no tool that starts a session | Runs parallel streams as subagents |
-| Gives a subagent a model tier and no effort, and gets its report as a message | Has its own models rule, agent settings and reporting fills |
+| Gives a subagent a model tier and no effort, and gets its report as a message | Has its own models rule and reporting fills |
 | Loads startup text from rules files, which reach subagents too | Includes the same startup files as Claude Code's hook prints, and says which part a subagent ignores |
 | Has no event for a compaction | Works it out from the conversation's log |
 | Fills in no plugin path, and names skills without a prefix | Has the build write the path it installs to, `~/.gemini/config/plugins/emce-toolbox`, for `${CLAUDE_PLUGIN_ROOT}` and `@ROOT@`, and drop `emce-toolbox:` |
 | May run commands in a sandbox with no network | Runs the Claude review outside it |
 
-Its outside reviewer is Claude, and its own reviewer is Gemini. Who gets each
-text stays as `AGENTS.md` says.
+Its outside reviewer is Claude, and its own reviewer is Gemini. Everyone that
+`AGENTS.md` lists for a text still gets it. Antigravity's agents see the rest of
+the startup text too: the setting that stops it also hides the project's own
+instructions from them.
 
 Two pieces of `emce-toolbox-agy` may come over: the script that runs Claude
 reviews, cut down, and the way it finds a compaction. Each is checked against
@@ -147,6 +150,7 @@ Antigravity first.
 | A gap that one harness doesn't fill, or a fill with no gap | The build fails |
 | A harness's word in shared text | `tests/test-layers.sh`, over `shared/` |
 | One harness's tool in the other's built plugin | `tests/test-layers.sh`, from wave 2 |
+| A rule in a fill, or in a file only one harness has | Reviews, by the rules in `AGENTS.md` |
 | A procedure that both harnesses hold as files of their own, such as parallel sessions if gaps can't cover it | A test that fails when one copy changes, until someone records that they compared it with the other, from wave 3 |
 
 ### The waves
@@ -154,12 +158,13 @@ Antigravity first.
 | Wave | Builds | Version |
 |---|---|---|
 | 1 | The layout, the build and the release, with Claude Code's plugin unchanged | 0.5.0 |
-| 2 | Antigravity's plugin, but for parallel sessions and Codex. Build, review, landing, the agents and the review prompts move to `shared/`, with gaps. The Claude review script, compaction, and tests over both built plugins | 0.6.0 |
+| 2 | Antigravity's plugin, but for parallel sessions and Codex. Build, review, landing and the agents move to `shared/`, with gaps. The Claude review script, compaction, and tests over both built plugins | 0.6.0 |
 | 3 | Parallel sessions and Codex in Antigravity. Its branch is released, and takes over from `emce-toolbox-agy` | 0.7.0 |
 
-Each wave is merged, pushed and in use before the next starts. Until wave 3, the
-owner's Antigravity keeps `emce-toolbox-agy`: both plugins have the same name, so
-installing the new one replaces the old.
+Each wave is merged and pushed before the next starts, and Claude Code runs on it.
+Antigravity's branch is released only in wave 3: installing it replaces
+`emce-toolbox-agy`, which has the same name. Until then only test sessions load
+it, from a build that names the folder they load it from.
 
 ## The owner's decisions
 
@@ -184,7 +189,8 @@ All on 2026-12-10:
   to `claude/` and `antigravity/`. This spec says `claude-code/`, so that folder
   and branch match. A branch named `claude` can't exist beside the `claude/...`
   branches that the desktop app makes.
-- The release script commits and never pushes.
+- The release script builds what is committed, so that no stray file ships. It
+  never pushes.
 - `bin/build-status` and `bin/review-prep` move to `shared/` in wave 1. They name
   no harness.
 - `shared-files.txt` goes. The folder is the list.
@@ -194,8 +200,9 @@ All on 2026-12-10:
 
 ## Outside facts
 
-All checked on 2026-12-10, with Claude Code 2.1.341 and `agy` 1.5.27. "Tried"
-means a throwaway plugin, with a local repository standing in for GitHub.
+All checked on 2026-12-10, with Claude Code 2.1.341 and `agy` 1.5.27 and 1.5.28.
+"Tried" means with a throwaway plugin. The addresses were GitHub's, and git
+fetched them from a local repository.
 
 | Fact | Source |
 |---|---|
@@ -203,13 +210,16 @@ means a throwaway plugin, with a local repository standing in for GitHub.
 | Claude Code replaces an installed plugin only when its version changes | https://code.claude.com/docs/en/plugins/loading.md, "Versions and updates" |
 | Claude Code copies only the plugin's own folder when it installs it | https://code.claude.com/docs/en/plugins/loading.md, "In-place and copied plugins" |
 | `agy plugin install` takes a GitHub address ending `/tree/<branch>`. Without it, it takes the default branch, and fails with `could not detect plugin structure` when no plugin is there | Tried |
-| Antigravity installs to `~/.gemini/config/plugins/<name>`, and its agents read files and run scripts by that path | https://antigravity.google/docs/build-plugins.md, and a live session |
+| Antigravity replaces an installed plugin with one of the same name | Tried |
+| Antigravity installs to `~/.gemini/config/plugins/<name>`, and its agents read files by that path | https://antigravity.google/docs/build-plugins.md, and a live session |
+| Antigravity runs the scripts in an installed plugin's `bin/` by name, but not those of a plugin in a workspace | `agy changelog`, and a live session |
 | Antigravity's rules files take 24,000 bytes each, and can include other files with `@[label](path)` | https://antigravity.google/docs/rules.md, and the include in a live session |
-| Antigravity's rules reach subagents | A live session |
-| No Antigravity tool enters a worktree or starts a session. `invoke_subagent` takes `inherit`, `flash_lite`, `flash` or `pro`, and no effort | A live session's tool definitions |
+| Antigravity's rules reach subagents by default. An agent with `inheritCustomizations: false` gets neither them nor the project's `AGENTS.md` | https://antigravity.google/docs/build-plugins.md, "Subagents", and a live session |
+| No Antigravity tool moves a session into a worktree or starts one. `invoke_subagent` can give a subagent a worktree of its own, which is removed when the subagent is killed. It takes `inherit`, `flash_lite`, `flash` or `pro`, and no effort | A live session's tool definitions, and https://antigravity.google/docs/subagents.md |
 | Antigravity's hook events are `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` and `Stop` | https://antigravity.google/docs/build-plugins.md, "Lifecycle hooks" |
-| Antigravity's sandbox, where it is on, has no network | https://antigravity.google/docs/permissions.md |
-| Antigravity can run parallel streams as subagents | `emce-toolbox-agy` does, says the owner |
+| Antigravity's sandbox has no network by default | https://antigravity.google/docs/sandbox.md |
+| Antigravity can run parallel streams as subagents | https://antigravity.google/docs/subagents.md, and `emce-toolbox-agy` does, says the owner |
+| `git push --atomic` pushes every branch or none, and fails where the server can't | https://git-scm.com/docs/git-push |
 | Claude Code treats a project's `.claude/` as its own settings, and guards edits there | https://code.claude.com/docs/en/permission-modes.md, "Protected paths" |
 | Git can't hold the branches `claude` and `claude/x` together, and the desktop app's prefix here is `claude` | Tried, and the app's settings |
 
@@ -235,6 +245,8 @@ Status: draft
   `.build/<harness>` at the top of the repository. Group 1. Task 2.1's tests, the
   live scripts and `tools/release` use it.
 - **`tools/release <harness>`** commits one built plugin to its branch. Group 3.
+- Both scripts find the repository by their own path, and take `<out>` from the
+  folder they are run in.
 - **`PLUGIN`,** set by the test runner: the built Claude Code plugin under test.
   The runner builds it once, in its own temporary folder. Every test that reads a
   file of the plugin reads it there. Group 2.
@@ -282,7 +294,9 @@ Each keeps its path below its new folder. No moved file's text changes but
 **`tools/build`**
 
 - Success prints `plugin=<full path>` and exits 0.
-- Failure prints a line for each problem, exits 1, and leaves no new files:
+- Failure prints a line for each problem, exits 1, and leaves no new files. A
+  shared file's `<path>` in the third line is its path in a built plugin. In the
+  fourth, it is from the top of the repository:
 
   | Line | When |
   |---|---|
@@ -297,23 +311,26 @@ Each keeps its path below its new folder. No moved file's text changes but
 - A harness with no `gaps/` folder fills no gap.
 - A fill goes in as it is: special characters stay, and a gap inside a fill isn't
   filled. Each of its lines after the first gets the indentation of the line the
-  gap is on, and blank ones stay blank. A line that holds only a gap goes when
-  the fill is empty.
+  gap is on, and blank ones stay blank. A line that holds only a gap, indented
+  or not, goes when the fill is empty.
 
 **`tools/release`**
 
+- It builds what `HEAD` holds. Uncommitted work changes nothing about it.
+- The version is `version` in the built plugin's `.claude-plugin/plugin.json`.
 - Success prints `branch=<harness> commit=<hash>` and exits 0. The current branch,
   the index and the working tree stay as they were.
 - The commit's parent is the tip of the local branch, or of `origin`'s when there
   is no local one. With neither, it has none.
-- The commit's message is `<version>, built from <hash of HEAD>`.
-- Failure prints one line, exits 1, and changes no branch:
+- The commit's message is `<version>, built from <hash of HEAD>`. Both hashes are
+  full.
+- Failure prints one line, or each of the build's, exits 1, and changes no branch:
 
   | Line | When |
   |---|---|
-  | `fail usage: tools/release <harness>` | Bad arguments |
-  | `fail uncommitted changes in <path>` | In `shared/`, `<harness>/`, `tools/`, `README.md` or `LICENSE`, untracked files included |
-  | `fail <harness> <version> is already released: raise its version` | The branch's tip has that version |
+  | `fail usage: tools/release <harness>` | Bad arguments, or `HEAD` has no folder `<harness>/plugin` |
+  | `fail <harness> has no version` | The built plugin's manifest is missing, or gives none |
+  | `fail <harness> <version> is already released: raise its version` | The parent's manifest has that version |
   | The build's own lines | The build fails |
 
 **The marketplace entry's source:**
@@ -339,6 +356,8 @@ git push --atomic origin main claude-code
 | The built plugin works in real sessions | `tests/scenarios.sh --scenario agents` and `--scenario compaction`, each run once by this build |
 | The marketplace entry names the plugin and its branch | `tests/test-manifest.sh` |
 | Shared text names no harness | `tests/test-layers.sh` |
+| `AGENTS.md` says where each file goes | The branch review |
+| Claude Code's install command still works | A hand check, since it needs the branch on GitHub |
 | Nothing else broke | `bash tests/emce-toolbox.test.sh` on macOS, and `orb run -m emce-toolbox-test bash tests/emce-toolbox.test.sh` |
 
 **Finished** means every task is committed, the checks above pass, and the version
@@ -357,11 +376,12 @@ is 0.5.0.
 |---|---|
 | A fill of several lines, in a gap inside a list | Each line is indented as the gap's line is |
 | A fill that holds `$`, `&`, a backslash or `{{x}}` | It goes in unchanged |
-| A gap alone on its line, with an empty fill | The line goes |
+| A gap alone on its line, with an empty fill, indented and not | The line goes |
 | The same file in both folders | It fails, and leaves nothing |
 | A gap unfilled, and a fill with no gap, in one build | Both lines print |
 | An `<out>` that exists, or has spaces in its path | Refused and untouched; built |
 | A script that loses its executable bit | It stays executable, in a build and, in `tests/test-release.sh`, on the branch |
 | A folder whose name the repository's `.gitignore` matches | In `tests/test-release.sh`: the branch holds every built file |
 | A second release of the same version | In `tests/test-release.sh`: refused, and the branch stays |
-| An untracked file in `shared/` at a release | In `tests/test-release.sh`: refused |
+| Staged, changed, untracked and ignored files at a release, in `shared/` and elsewhere | In `tests/test-release.sh`: none is on the branch, and all stay as they were |
+| A release with the branch only on `origin` | In `tests/test-release.sh`: the commit follows `origin`'s, and the same version is refused |
