@@ -23,6 +23,10 @@ hook or by `review-prep`. This work gives every shared expectation that
 treatment, and divides the plugin into layers that a second harness can adopt.
 The next step brings the Antigravity plugin into one repository with this one.
 
+A recent build also found gaps in today's text, listed in
+`docs/2026-12-10-build-wave-feedback-edits.md`. Wave 1 fixes them first, so that
+wave 2's build runs on the fixed text.
+
 ## Goals
 
 1. Each expectation that more than one role shares lives in one file. It
@@ -38,7 +42,8 @@ The next step brings the Antigravity plugin into one repository with this one.
    Harness mechanics stay in harness files.
 4. `AGENTS.md` states the architecture as the rule for every later change.
 5. The first three gaps above are closed.
-6. Version 0.3.0.
+6. Wave 1 closes the gaps the recent build found, and ships as 0.2.3 before
+   wave 2 starts. Wave 2 ships as 0.3.0.
 
 ## Non-goals
 
@@ -111,6 +116,29 @@ steps file, agent and template holds its own copy of whatever else it needs. Onl
 the standard is shared by delivery: `hooks/session-start` and
 `hooks/builder-start` print `habits.md`, and `review-prep` copies its
 `## The standard` section into review prompts.
+
+### Wave 1: tuning today's text
+
+Wave 1 applies the seven edits in `docs/2026-12-10-build-wave-feedback-edits.md`
+to today's files, with two changes, so that the writer and the checker share each
+rule:
+
+- **Edit 1:** the Grades row stays as it is. The standard gains "No change
+  weakens or drops a check." after its list of what a good test is. Every break
+  of the standard is already `must-fix`, and builders and every session get the
+  standard.
+- **Edit 5:** the rule of a unit for the whole of each copy also goes into the
+  brainstorm skill's outline shape, beside the spec template's copy.
+
+Wave 2 then moves each tuned rule to its home:
+
+- the whole-copy rule to `contracts/spec.md`;
+- the check rule to `contracts/standard.md`;
+- the new kinds of judgment work to `rules.md`;
+- the round and commit rules to `steps/findings.md`.
+
+Since edit 7 takes the sentence on risks out of the sandbox paragraph,
+`harness/sandbox.md` doesn't carry it.
 
 ### Layers
 
@@ -272,8 +300,10 @@ what several roles share, and the budget covers the startup text.
   forms both harnesses read was declined.
 - 2026-12-10: `AGENTS.md` adds three principles: native forms stay native, push
   before pull, and name actions, not tools.
-- Needs the owner's word at approval: the startup budget rises from 5,500 to
-  6,500 characters.
+- 2026-12-10: the startup budget rises from 5,500 to 6,600 characters, in wave
+  1.
+- 2026-12-10: a tuning wave goes first, from the feedback edits, with the changes
+  to edits 1 and 5.
 
 ## My own calls
 
@@ -324,7 +354,68 @@ what several roles share, and the budget covers the startup text.
 
 ## Build outline
 
-**Size:** Medium, 10 tasks, one wave.
+**Size:** Larger, in two waves. Wave 1 tunes today's text: Small, 4 tasks. Wave 2
+builds the layers: Medium, 10 tasks. Before wave 2 starts, wave 1 is merged and
+pushed, and Claude Code updates the plugin, so that wave 2's build follows the
+tuned text.
+
+## Wave 1 outline
+
+Status: draft
+
+### Shape
+
+No new units: prose edits, one sentence in the standard, and the budget test.
+
+### Groups
+
+| Task | What | Files |
+|---|---|---|
+| 1.1 | Edits 2 and 3 | `steps/review.md` |
+| 1.2 | Edit 4 | `skills/build/SKILL.md` |
+| 1.3 | Edit 5, in both places, and edit 6 | `skills/brainstorm/SKILL.md`, `templates/spec-review.md`, `templates/branch-review.md` |
+| 1.4 | Edit 1, as the standard's new sentence. Edit 7. The budget at 6,600. Version 0.2.3 | `habits.md`, `templates/branch-review.md`, `tests/test-hooks.sh`, `.claude-plugin/plugin.json` |
+
+One group: tasks 1.3 and 1.4 share the branch template.
+
+### Marked risks
+
+None.
+
+### Exact values
+
+- The standard's new sentence, after its list of what a good test is: "No
+  change weakens or drops a check."
+- In the brainstorm skill's shape, the bullet on copied or tangled code gains
+  "with a unit for the whole of each copy".
+- Every other edit's new text, as the feedback doc gives it. Edit 1's Grades row
+  stays as it is.
+- Budget: 6,600. Version: `0.2.3`.
+
+### Checks
+
+| Requirement | Check |
+|---|---|
+| The budget | `test_startup_text_budget` at 6,600 |
+| Each edit is in, and its old text is gone | A search for each edit, run by the builder: its new text in its files, its old text nowhere. Edit 5 in both files |
+| The plugin loads | `claude plugin validate .` |
+| Nothing else broke | `bash tests/emce-toolbox.test.sh` on macOS, and `orb run -m emce-toolbox-test bash tests/emce-toolbox.test.sh` |
+
+**Finished** means the four tasks are committed, the checks above pass, and the
+version is 0.2.3.
+
+### Inputs most likely to break it
+
+| Input | Test |
+|---|---|
+| The new sentence takes the startup text over budget | `test_startup_text_budget` |
+| An edit changes text that a test pins | The offline tests |
+
+## Wave 2 outline
+
+Status: draft
+
+**Size:** Medium, 10 tasks.
 
 ### Shape
 
@@ -389,7 +480,7 @@ None.
 - The standard's new rules, in its own voice: "Where the spec is silent about an
   input, do what a reasonable user would expect. Never swallow an error that
   nothing handles."
-- Budget: 6,500 characters over the startup text, on the owner's word.
+- Budget: 6,600 characters over the startup text, as wave 1 sets it.
 - The routine list, in `rules.md` only: "existing patterns, styling,
   straightforward wiring, renames, configuration, docs and routine test
   additions".
@@ -416,7 +507,7 @@ None.
 | Requirement | Check |
 |---|---|
 | The startup text: five files, in order, `@ROOT@` filled in, a missing one skipped | `test_session_start_prints_the_startup_text` and `test_session_start_with_a_file_missing`, with a stand-in plugin |
-| The budget | `test_startup_text_budget` at 6,500, over the five files |
+| The budget | `test_startup_text_budget` at 6,600, over the five files |
 | The builder gets habits, the standard and the shell rule; the reviewer gets the shell rule; no other agent gets anything; quotes, backslashes, tabs and `&` survive | `tests/test-hooks.sh` |
 | Agents get that in a real session | `tests/judge.sh` checks a line of each file the agent should get, and that the reviewer gets neither habits nor the standard, with offline tests in `tests/test-scenarios.sh`. Then `tests/scenarios.sh --scenario agents`, run once by this build |
 | A compacted build still recovers | `tests/scenarios.sh --scenario compaction`, run once by this build |
@@ -439,7 +530,8 @@ row says otherwise. Each gives the result shown:
 | `data loss, a security hole or a concurrency bug` | `contracts/spec.md` only |
 | `Small: up to 5 tasks` | `contracts/spec.md` only |
 | `would build the wrong thing`, `blocks a merge`, `missing rejected alternative` | `contracts/findings.md` only |
-| `reasonable user`, `swallow` | `contracts/standard.md` only |
+| `reasonable user`, `swallow`, `weakens or drops a check` | `contracts/standard.md` only |
+| `whole of each copy` | `contracts/spec.md` only |
 | `groups in braces` | `harness/shell.md` only |
 | `read-only, has no network` | `harness/sandbox.md` only |
 | The routine list, exact | `rules.md` only |
