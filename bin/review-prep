@@ -44,6 +44,14 @@ name_spec() {
   FILL_SPEC="$FILL_SPEC, an outline, and \`$builds_on\`, the spec it builds on"
 }
 
+# parallel_plan <spec>: whether it has a "## Parallel streams" heading outside
+# fenced code.
+parallel_plan() {
+  awk '/^ *(```|~~~)/ { code = !code; next }
+    !code && /^## Parallel streams[[:space:]]*$/ { found = 1; exit }
+    END { exit !found }' "$1"
+}
+
 # commit <ref>: its full hash, when it names a commit.
 commit() {
   git rev-parse -q --verify "$1^{commit}" 2> /dev/null
@@ -148,7 +156,7 @@ if [ "$kind" = spec ]; then
   name=$(basename -- "$path" .md)
   if [ -n "$builds_on" ]; then
     FILL_SCOPE='this outline, against the spec it builds on and the outlines approved beside it'
-  elif grep -q '^## Parallel streams[[:space:]]*$' "$path"; then
+  elif parallel_plan "$path"; then
     FILL_SCOPE='the whole spec, and the seam outlines its cut points at'
     [ -z "$wave" ] || FILL_SCOPE="wave $wave's cut and its seam outlines, against the rest of the spec"
   else

@@ -152,6 +152,17 @@ test_review_prep_serial_spec_has_no_streams_contract() {
   assert_not_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/$RP_STREAMS")" "a serial wave's prompt"
 }
 
+test_review_prep_serial_spec_that_quotes_the_heading_in_code() {
+  rp_setup || return 1
+  printf 'Status: approved\n\n## Design\n\n```markdown\n## Parallel streams\n```\n\n## Build outline\n' \
+    > "$RP_REPO/$RP_SPEC"
+  rp_commit "quote the heading"
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
+  assert_eq "- Scope: the whole spec" "$(rp_scope)" "the scope"
+  assert_not_contains "$RP_PROMPT" "$(cat "$REPO_ROOT/$RP_STREAMS")" "a serial spec's prompt"
+}
+
 test_review_prep_parallel_plan() {
   rp_setup || return 1
   rp_parallel_plan || return 1
