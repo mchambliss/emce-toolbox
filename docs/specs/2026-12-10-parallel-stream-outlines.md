@@ -144,9 +144,11 @@ inputs. It:
 - covers every requirement in its scope.
 
 `contracts/spec.md` keeps one rule on size and gains one sentence. Under Waves,
-"or at most Medium per session when the owner has asked for parallel ones" gives
-way to: a plan for parallel streams gives each wave's streams instead of a full
-outline, and each stream writes its own.
+"A wave is at most Medium, or at most Medium per session when the owner has asked
+for parallel ones" becomes: "A wave that one session builds is at most Medium. A
+plan for parallel streams gives each wave's streams instead of a full outline, and
+each stream writes its own." A parallel wave may hold several streams of Medium
+size, and `contracts/streams.md` holds the limit for each.
 
 ### What each reader gets
 
@@ -379,7 +381,7 @@ None.
 | Search | Result |
 |---|---|
 | `merges before the streams that use it` | `contracts/streams.md` only |
-| `at most Medium` | `contracts/spec.md` for a wave, and `contracts/streams.md` for a stream |
+| `at most Medium` | `contracts/spec.md` for a wave that one session builds, and `contracts/streams.md` for a stream |
 | `docs/build/outlines/` | `contracts/streams.md`, and the procedures that name the file |
 | `Cut the wave into streams` | Nothing |
 | `the next wave's outline` | Only "Writes the next wave's outline \| Skip that", in `templates/coordination.md` |
