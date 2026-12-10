@@ -8,7 +8,7 @@ Small build, and the full form for any other.
 | **Needs your attention** | One list, called Decisions | By kind |
 | **What was built** | The outcome | Also the branch, its tip, and every change from the spec |
 | **Hand checks:** what no test or agent covered, each with its expected result | Yes | Yes |
-| **Risks:** yours and the branch review's, each with the check that would settle it | No. Make each one left from the review a hand check | Yes |
+| **Risks:** yours and the reviews', each with the check that would settle it | No. Make each one left from the review a hand check | Yes |
 | **Friction:** what got in the way from outside the change, what it cost, and what would remove it | No | Four at most |
 | **Reviews:** the rounds, and any reviewer that failed | One line | One line |
 
