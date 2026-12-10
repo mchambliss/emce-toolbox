@@ -60,7 +60,10 @@ Builders will work to this standard, and reviewers will judge their code by it:
 **The build outline**
 
 - Every requirement reaches a task, and every task traces to a requirement.
-- No task needs something that a later one builds.
+- Each group is tasks that share code (not unrelated tasks of the same kind) and
+  fits one builder and one review.
+- Each group builds and passes its checks on its own, without needing a later
+  group.
 - The shape lets the code keep the standard: each unit the work adds or
   extracts has a responsibility, an interface and one home; each data format
   that two tasks share is named; each new rule has the unit that owns it; and

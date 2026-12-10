@@ -66,7 +66,9 @@ lines.
 
 ## The form of a spec
 
-Write the shortest spec the work needs to meet its requirements.
+Write the shortest spec the work needs to meet its requirements. Say each thing
+once: point at a doc it builds on instead of quoting it, and don't repeat the
+design or the shape in the tasks.
 
 **Small:** status, what, why, the decisions, the outside facts and the build
 outline.
@@ -106,7 +108,9 @@ spike or a question for the owner. With none, the section says so.
     decision in the spec;
 - the groups of tasks, in order, with the files each touches. Number tasks
   `<group>.<task>`. A group is tasks that share code, not tasks of the same kind.
-  Keep a task with a marked risk out of a group of routine tasks;
+  Each group fits one builder and one review, and builds and passes its checks
+  without needing a later group. Keep a task with a marked risk out of a group
+  of routine tasks;
 - the marked risks, by task;
 - how each requirement is checked, by the cheapest check that proves it, and what
   "finished" means;
