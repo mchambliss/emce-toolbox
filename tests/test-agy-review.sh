@@ -330,7 +330,7 @@ PROMPT
 
 test_agy_review_paths_with_spaces() {
   ar_setup || return 0
-  mkdir -p "$TEST_TMP/plug in" && cp -R "$PLUGIN/bin" "$TEST_TMP/plug in/" || return 1
+  cp -R "$PLUGIN" "$TEST_TMP/plug in" || return 1
   AR_PLUGIN="$TEST_TMP/plug in"
   ar_use_repo "$(new_repo "$TEST_TMP/re po")" || return 1
   ar_review
