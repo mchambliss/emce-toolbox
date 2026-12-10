@@ -49,10 +49,11 @@ At 0.1.9 the plugin's text causes this:
 
 - The Antigravity plugin. It adopts this later.
 - Architecture documents. The code and the specs hold the architecture.
-- Changes to the fast lane, diagnose, foundations, `templates/stream-start.md`,
-  the closing report and landing. The standard and the build skill already
-  reach them. `rules.md` only loses "at its size", since the build skill no
-  longer changes with size.
+- Changes to the fast lane, diagnose, foundations, `templates/stream-start.md`
+  and landing. The standard and the build skill already reach them. `rules.md`
+  only loses "at its size", since the build skill no longer changes with size.
+  The closing report only takes its risks from "the reviews'", not "the branch
+  review's", since group reviews name risks too.
 - Outside reviewers for each group.
 - CI for this repository. It has none, and the offline tests run by hand on
   macOS and Linux. Setting one up is work of its own.
@@ -220,8 +221,8 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
   2. The spec, as now.
   3. Interfaces that disagree between tasks.
   4. Each marked risk the spec lists for the part built here.
-  5. Each break of the standard, and code in the range that repeats code
-     outside it.
+  5. Each break of the standard in code the range adds or changes, and code in
+     the range that repeats code outside it.
   6. Missing checks, as now.
 - The Maintainability and Weak checks items go: the standard holds them.
 - **Not findings:** an unlikely case with little cost, a style preference, a
@@ -232,6 +233,8 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
 
 - `@STANDARD@` follows the scope, with one line saying that builders will work
   to it and reviewers will judge the code by it.
+- **Grades:** `critical` also covers a plan that breaks the standard without
+  the owner's recorded decision, anywhere in the spec, as in `steps/review.md`.
 - **The design** gains:
   - the existing bullet "For more than 5 tasks it also has goals, non-goals…"
     also asks for how the relevant code is divided today and how the work
@@ -245,9 +248,7 @@ The `spec` and `branch` kinds don't change, apart from `@STANDARD@`.
     that two tasks share is named; each new rule has the unit that owns it; and
     each unwieldy file a task changes has a split;
   - it extracts code the work touches that is copied or tangled, where the work
-    warrants it, and adds nothing for a need the work doesn't have;
-  - a plan that breaks the standard is `critical` unless the spec records it as
-    the owner's decision.
+    warrants it, and adds nothing for a need the work doesn't have.
 - "The outline is about a page" becomes: no text the build doesn't need, such
   as a function's body, the steps to write one, or a repeat of the code or of
   another section.
@@ -289,8 +290,8 @@ hash of `HEAD` just before the group's first commit. The ledger section gives
 its form. Build says when to write it: one line per group, when you start a
 builder that commits, or before you commit a group's files yourself.
 
-**Start,** resuming: a group with a `Group` line and no `done` lines is open.
-Once its builder has reported, review it.
+**Start,** resuming: a group with a `Group` line and no `done` or `set aside`
+lines is open. Once its builder has reported, review it.
 
 **Build,** at every size:
 
@@ -334,7 +335,8 @@ Once its builder has reported, review it.
 
 - A question: decide it by the standard, the sound way, even when that costs
   more, and add a `Ruling:` line. When the sound way needs files outside the
-  group, the ruling widens the group.
+  group, the ruling widens the group. A tangle in code the work doesn't change
+  is an `Idea:` line, so a ruling never grows into a refactor nobody asked for.
 - A spec that asks for a shortcut it doesn't record as the owner's decision:
   rule for the sound way.
 - Extra work or a better approach: as now.
