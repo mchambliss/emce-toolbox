@@ -69,7 +69,8 @@ Builders will work to this standard, and reviewers will judge their code by it:
   that two tasks share is named; each new rule has the unit that owns it; and
   each unwieldy file a task changes has a split.
 - It extracts code the work touches that is copied or tangled, where the work
-  warrants it, and adds nothing for a need the work doesn't have.
+  warrants it, with a unit in the shape for the whole of each copy. It adds
+  nothing for a need the work doesn't have.
 - Behavior that depends on time, input or outside services has a way for tests to
   control it.
 - It holds no text the build doesn't need, such as a function's body, the

@@ -102,7 +102,8 @@ spike or a question for the owner. With none, the section says so.
   - each new rule, and the unit that owns it;
   - each file a task changes that has grown unwieldy, and how it splits;
   - the code the work touches that is copied or tangled, and the extraction that
-    fixes it, where the work warrants one;
+    fixes it, with a unit for the whole of each copy, where the work warrants
+    one;
   - how tests control time, input and outside services, and where that lives;
   - a plan that breaks the standard is a shortcut. Ask the owner, and record the
     decision in the spec;
