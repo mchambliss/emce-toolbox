@@ -4,7 +4,8 @@
 # Whole words, case-sensitive. A new term of one harness joins its list.
 LAYERS_CLAUDE_CODE=(Claude claude Opus opus Sonnet sonnet Haiku Fable
   EnterWorktree ExitWorktree SendMessage start_session run_in_background
-  agy-review "Bash tool" "Edit tool")
+  agy-review "Bash tool" "Edit tool" CLAUDE_PLUGIN_DATA CLAUDE_PROJECT_DIR
+  user_config)
 LAYERS_ANTIGRAVITY=(Antigravity antigravity agy Gemini gemini flash flash_lite
   pro invoke_subagent send_message define_subagent manage_subagents manage_task
   run_command read_file edit_file write_file search_web ask_question
