@@ -99,10 +99,11 @@ yourself. Later builders that fix its findings add none.
 - **The model:** pass `model: sonnet` and `effort: medium` for a routine,
   well-specified group: existing patterns, styling, straightforward wiring,
   renames, configuration, docs and routine test additions. Pass neither for any
-  other group, such as one with a marked risk, complex logic or debugging, or
-  one that designs or builds an interface or a shared unit. Judge whether a
-  group is routine from its tasks, not from a label in the spec. With neither,
-  the builder runs on Opus at `high`. Never pass a stronger model or effort.
+  other group, such as one with a marked risk, complex logic, concurrency or
+  debugging, a refactor across many modules, or one that designs or builds an
+  interface or a shared unit. Judge whether a group is routine from its tasks,
+  not from a label in the spec. With neither, the builder runs on Opus at
+  `high`. Never pass a stronger model or effort.
 - **The prompt** holds the spec's path, the group, the rulings that touch it, and
   what earlier builders said it must know. It repeats nothing the spec says.
 - **Groups run at the same time** only when their files don't overlap. Tell those
