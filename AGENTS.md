@@ -55,6 +55,7 @@ harness: here, `hooks/session-start`, `hooks/hooks.json`, the fills in
 | `harness/shell.md` | The reviewer agent |
 | `contracts/standard.md`, `contracts/findings.md`, `harness/sandbox.md` | Every review prompt |
 | `contracts/spec.md` | Spec and outline review prompts, and whoever writes a spec or an outline |
+| `contracts/streams.md` | Review prompts of a parallel plan or a stream's outline, and whoever writes or runs a parallel plan: its design session, the coordinator and each stream |
 | `contracts/findings.md` | Whoever handles findings |
 | `contracts/ledger.md` | The build session |
 

@@ -11,8 +11,9 @@ the design or the shape.
 | Larger | The full form, built in waves |
 
 **Waves.** The spec covers the whole design and says roughly what each wave
-builds. A wave is at most Medium, or at most Medium per session when the owner
-has asked for parallel ones. Only the next wave has a full outline.
+builds. A wave that one session builds is at most Medium. Only the next wave has
+a full outline, or, in a parallel plan the owner asked for, a full cut into
+streams.
 
 **Status lines.** A spec starts at `Status: draft`. It reads
 `Status: approved <date>` once the owner approves it, or `Status: dive in <date>`
