@@ -18,6 +18,10 @@ sandbox: a refused request ends your review. When a check fails in the sandbox,
 leave it and say so. You can't look facts up, so say when one only looks wrong
 from memory.
 
+Builders will work to this standard, and reviewers will judge their code by it:
+
+@STANDARD@
+
 ## Grades
 
 - `critical`: left alone, it would build the wrong thing.

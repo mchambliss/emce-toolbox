@@ -47,10 +47,21 @@ fill() {
   }' "$1" 2> /dev/null
 }
 
+# standard: the lines of the plugin's habits.md from "## The standard" up to the
+# next heading.
+standard() {
+  awk '$0 == "## The standard" { found = 1; print; next }
+    found && /^## / { exit }
+    found { print }
+    END { exit !found }' "$root/habits.md" 2> /dev/null
+}
+
 # write_prompt <folder>: writes the prompt and prints its path.
 write_prompt() {
   local template text prompt="$1/review-$kind.md"
-  template="$(dirname -- "${BASH_SOURCE[0]}")/../templates/$kind-review.md"
+  template="$root/templates/$kind-review.md"
+  FILL_STANDARD=$(standard) || fail "cannot find the standard in $root/habits.md"
+  export FILL_STANDARD
   text=$(fill "$template") || fail "cannot fill in $template"
   mkdir -p "$1" 2> /dev/null || fail "cannot write $prompt"
   case "$1" in
@@ -86,6 +97,7 @@ case "$kind" in
 esac
 case "$wave" in *[!0-9]*) usage ;; esac
 
+root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || fail "cannot find the plugin"
 top=$(git rev-parse --show-toplevel 2> /dev/null) || fail "not in a git repository"
 export FILL_TREE=$top
 

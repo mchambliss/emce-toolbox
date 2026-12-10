@@ -29,9 +29,19 @@ rp_ledger() {
   printf '%s\n' "# Ledger: $RP_SPEC" "$@" > "$RP_LEDGER"
 }
 
-# rp_run <args>: runs review-prep in RP_CWD, or in RP_REPO; sets RP_OUT, RP_RC.
+# rp_plugin <line...>: a copy of review-prep and the templates, beside a
+# habits.md of these lines; sets RP_BIN to the copy.
+rp_plugin() {
+  local root="$TEST_TMP/plugin"
+  mkdir -p "$root/bin" && cp "$REPO_ROOT/bin/review-prep" "$root/bin/" && cp -R "$REPO_ROOT/templates" "$root/" || return 1
+  printf '%s\n' "$@" > "$root/habits.md"
+  RP_BIN="$root/bin/review-prep"
+}
+
+# rp_run <args>: runs review-prep, or RP_BIN, in RP_CWD, or in RP_REPO; sets
+# RP_OUT, RP_RC.
 rp_run() {
-  RP_OUT=$(cd "${RP_CWD:-$RP_REPO}" && "$REPO_ROOT/bin/review-prep" "$@" 2>&1)
+  RP_OUT=$(cd "${RP_CWD:-$RP_REPO}" && "${RP_BIN:-$REPO_ROOT/bin/review-prep}" "$@" 2>&1)
   RP_RC=$?
 }
 
@@ -53,6 +63,16 @@ rp_expect_fail() {
     "fail "*"$1"*) ;;
     *) _fail "expected a fail line with [$1], got [$RP_OUT]" ;;
   esac
+}
+
+# rp_expect_standard <prompt>: asserts that RP_PROMPT holds the standard from
+# habits.md, and none of the habits before it.
+rp_expect_standard() {
+  assert_contains "$RP_PROMPT" "## The standard" "the standard's heading in the $1"
+  assert_contains "$RP_PROMPT" "**A good test:**" "the test rules in the $1"
+  assert_contains "$RP_PROMPT" "**Keep the design.**" "the design rules in the $1"
+  assert_contains "$RP_PROMPT" "Only the owner can, in the spec." "the standard's last line in the $1"
+  assert_not_contains "$RP_PROMPT" "**Check before you claim.**" "the $1"
 }
 
 test_review_prep_spec() {
@@ -230,4 +250,39 @@ test_review_prep_failures_change_nothing() {
   printf 'x\n' > "$TEST_TMP/plain/spec.md"
   RP_CWD="$TEST_TMP/plain" rp_run spec --doc spec.md
   rp_expect_fail "git repository"
+}
+
+test_review_prep_copies_the_standard() {
+  rp_setup || return 1
+  rp_ledger 'Base: main'
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
+  rp_expect_standard "spec prompt"
+  rp_run branch --ledger "$RP_LEDGER"
+  rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$(rp_head)" || return
+  rp_expect_standard "branch prompt"
+}
+
+test_review_prep_stops_the_standard_at_the_next_heading() {
+  rp_setup || return 1
+  rp_plugin '## Before' '' 'before text' '' '## The standard' '' 'standard text' '' '## After' '' 'after text'
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
+  assert_contains "$RP_PROMPT" "## The standard
+
+standard text
+" "the standard"
+  assert_not_contains "$RP_PROMPT" "before text" "the prompt"
+  assert_not_contains "$RP_PROMPT" "after text" "the prompt"
+}
+
+test_review_prep_without_the_standard() {
+  rp_setup || return 1
+  rp_ledger 'Base: main'
+  rp_plugin '## Testing and checking' '' 'text' '' '## The standards' '' 'renamed'
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect_fail "cannot find the standard in $TEST_TMP/plugin/habits.md"
+  rp_run branch --ledger "$RP_LEDGER"
+  rp_expect_fail "cannot find the standard in $TEST_TMP/plugin/habits.md"
+  assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
 }

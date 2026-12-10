@@ -33,6 +33,10 @@ Read the ledger, the record of the build:
 Neither the spec nor a ruling excuses a broken architecture rule, copied logic or
 a weak check. Report it, marked `spec-mandated`. The owner decides.
 
+The builders worked to this standard:
+
+@STANDARD@
+
 ## Grades
 
 - `must-fix` blocks a merge.
