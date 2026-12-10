@@ -1,0 +1,1 @@
+{"emce-toolbox": {"PreInvocation": [{"type": "command", "command": "bash ./hooks/compacted", "timeout": 10}]}}

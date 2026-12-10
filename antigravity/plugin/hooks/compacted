@@ -1,0 +1,38 @@
+#!/bin/bash
+# compacted: runs before each model call, and tells a conversation that was just
+# compacted what to read again. Antigravity has no event for a compaction, but the
+# conversation's log gains a line of type CHECKPOINT.
+
+nothing() {
+  printf '{}\n'
+  exit 0
+}
+
+bin=$(cd "$(dirname -- "$0")/../bin" 2> /dev/null && pwd -P)
+event=$(cat)
+
+# field <name>: that field of the event, when it is text.
+field() {
+  printf '%s' "$event" | jq -r --arg name "$1" '.[$name] | strings' 2> /dev/null
+}
+
+log=$(field transcriptPath)
+artifacts=$(field artifactDirectoryPath)
+[ -f "$log" ] && [ -d "$artifacts" ] || nothing
+
+count=$(grep -a CHECKPOINT "$log" 2> /dev/null |
+  jq -Rn '[inputs | fromjson? | objects | select(.type == "CHECKPOINT")] | length' 2> /dev/null)
+saved="$artifacts/scratch/emce-toolbox-compactions"
+last=$(cat "$saved" 2> /dev/null)
+case "$last" in '' | *[!0-9]*) last=0 ;; esac
+[ "${count:-0}" -gt "$last" ] || nothing
+{ mkdir -p "$artifacts/scratch" && printf '%s\n' "$count" > "$saved"; } 2> /dev/null || nothing
+
+text='This conversation was just compacted. Before your next step, read again the skill, steps file or prompt you were following, and the spec.'
+cwd=$(field cwd)
+status=$([ -d "$cwd" ] && cd "$cwd" && "$bin/build-status" 2> /dev/null)
+if [ -n "$status" ]; then
+  text+=" If this session runs the build below, load the \`build\` skill too."$'\n\n'"$status"
+fi
+jq -nc --arg text "$text" '{injectSteps: [{systemMessage: {systemMessage: $text}}]}' || nothing
+exit 0
