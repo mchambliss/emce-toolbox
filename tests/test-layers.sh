@@ -35,7 +35,7 @@ layers_pattern() {
   local left="" right=""
   case "$1" in [A-Za-z0-9_]*) left='(^|[^A-Za-z0-9_])' ;; esac
   case "$1" in *[A-Za-z0-9_]) right='([^A-Za-z0-9_]|$)' ;; esac
-  printf '%s%s%s' "$left" "$1" "$right"
+  printf '%s%s%s' "$left" "$(printf '%s' "$1" | sed 's/[]\\.[(){}*+?^$|]/\\&/g')" "$right"
 }
 
 # layers_names <file> <text> <harness> <word>...: a line for each word the text
@@ -85,15 +85,18 @@ test_neutral_files_name_nothing_of_one_harness() {
 
 test_layers_check_finds_each_fault() {
   local root="$TEST_TMP/plugin"
+  LAYERS_CLAUDE_CODE+=('$ARGUMENTS' 'Task(')
   mkdir -p "$root/contracts/deep" "$root/harness" "$root/steps" || return 1
   printf 'rules.md\ncontracts/\nsteps/gone.md' > "$root/shared-files.txt"
-  printf 'Run it with the Bash\n  tool.\n' > "$root/rules.md"
+  printf 'Run it with the Bash\n  tool, as Task(x) with $ARGUMENTS.\n' > "$root/rules.md"
   printf 'Ask agy.\n' > "$root/contracts/deep/form.md"
   printf 'Read `${CLAUDE_PLUGIN_ROOT}/x` from <plugin-root>, not agyx or the pros.\n' \
     > "$root/contracts/paths.md"
   printf 'Claude reads `@ROOT@/x`.\n' > "$root/harness/shell.md"
   printf 'Gemini.\n' > "$root/steps/other.md"
   assert_eq "rules.md names Bash tool, of Claude Code
+rules.md names \$ARGUMENTS, of Claude Code
+rules.md names Task(, of Claude Code
 contracts/deep/form.md names agy, of Antigravity
 contracts/paths.md names <plugin-root>, of Antigravity
 steps/gone.md is listed, and missing
