@@ -2,7 +2,8 @@
 # The plugin's offline tests. No network, never the real claude, agy or codex.
 #
 # Usage: bash tests/emce-toolbox.test.sh [area...]
-#   Builds the Claude Code plugin in PLUGIN, for the tests to read.
+#   Builds the Claude Code plugin in PLUGIN, and Antigravity's in ANTIGRAVITY,
+#   for the tests to read.
 #   Sources tests/test-<area>.sh for each area named (all tests/test-*.sh when
 #   none), then runs every test_* function in its own subshell with a fresh
 #   TEST_TMP. Prints PASS/FAIL per test; exits 1 if any test failed.
@@ -35,10 +36,16 @@ else
 fi
 
 PLUGIN="$SUITE_TMP/plugin"
-if ! built=$("$REPO_ROOT/tools/build" claude-code "$PLUGIN"); then
+# With a space, so that its scripts are tested at such a path.
+ANTIGRAVITY="$SUITE_TMP/antigravity plugin"
+build_plugin() {
+  local built
+  built=$("$REPO_ROOT/tools/build" "$1" "$2") && return
   printf '%s\n' "$built"
   exit 1
-fi
+}
+build_plugin claude-code "$PLUGIN"
+build_plugin antigravity "$ANTIGRAVITY"
 
 for file in ${area_files[@]+"${area_files[@]}"}; do
   . "$file"

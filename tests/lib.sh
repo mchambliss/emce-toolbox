@@ -48,6 +48,11 @@ assert_no_file() {
   return 0
 }
 
+# plugin_text <plugin>: all the text that agents read in a built plugin.
+plugin_text() {
+  find "$1" -name '*.md' ! -path "$1/README.md" -exec cat {} +
+}
+
 # ---------------------------------------------------------------------------
 # Repositories and PATH control.
 
