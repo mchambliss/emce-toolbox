@@ -22,6 +22,9 @@ fails in the sandbox, leave it. Don't list what the sandbox can't do as a risk.
 Read the spec. It is the authority. What lies outside the part built here is
 built elsewhere: don't report it as missing, but check the interfaces with it.
 
+Read the code that the change touches and builds on. The code is the
+architecture.
+
 Read the ledger, the record of the build:
 
 - `Task <id>: set aside` means the task's commits were reverted on purpose. Its
@@ -30,51 +33,42 @@ Read the ledger, the record of the build:
   a ruling already names. If a ruling looks wrong, report that: quote it and say
   what it costs.
 
-Neither the spec nor a ruling excuses a broken architecture rule, copied logic or
-a weak check. Report it, marked `spec-mandated`. The owner decides.
+Work the standard needs is part of the spec. Neither a ruling nor the spec
+excuses a break of the standard, unless the spec records the owner's decision
+to allow it.
 
-The builders worked to this standard:
+The builders worked to the standard:
 
 @STANDARD@
 
 ## Grades
 
-- `must-fix` blocks a merge.
+- `must-fix` blocks a merge. Every break of the standard is `must-fix`.
 - `should-fix` is worth doing and doesn't block.
 
 ## What to check, in this order
 
-1. **Correctness.** Behavior that is wrong or fragile. Where the spec is silent
-   about an input, judge by what a reasonable user would expect.
+1. **Correctness.** Behavior that is wrong or fragile, and an error swallowed
+   where nothing handles it. Where the spec is silent about an input, judge by
+   what a reasonable user would expect.
 2. **The spec.** Requirements that aren't built, stubs, quietly narrowed scope,
    and behavior nobody asked for.
-3. **Integration.** Interfaces that disagree between tasks, duplicated machinery,
-   unclear ownership of state or lifecycle, such as several flags guarding one
-   transition, and a rule in a layer the project's architecture gives to another.
-4. **Maintainability** you would block a merge over: swallowed errors, copied
-   logic, a unit doing two jobs, a file made much larger when the new code has a
-   home of its own.
-5. **Missing checks.**
+3. **Integration.** Interfaces that disagree between tasks.
+4. **Marked risks.** Each risk the spec marks for the part built here, and
+   whether the code handles it.
+5. **The standard.** Each break of it, and code in the range that repeats code
+   outside it.
+6. **Missing checks.**
    - `must-fix`: a requirement or a real risk that nothing checks, when the spec
      doesn't give it to an agent run or a person. Name the behavior, what
      triggers it, what it costs, and why the tests miss it.
    - `should-fix` at most: the spec left it to an agent run or a person, and you
      see a reasonable test.
    - Not a finding: a generic request for more coverage.
-6. **Weak checks.** A test that:
-   - asserts a value someone chose, such as a color, a size or a delay, rather
-     than a behavior;
-   - inspects structure: a framework's type names, reflection or private wiring;
-   - uses a fixed sleep, or waits on the wall clock where it could control
-     time;
-   - needs a test-only hook in production code;
-   - copies a helper that the shared test code should hold.
-
-   It is `must-fix` when it is a requirement's only check.
 
 Report only what you can point at. These aren't findings: an unlikely case with
-little cost, a style preference, and anything the spec rules out that isn't
-`spec-mandated`.
+little cost, a style preference, a borderline call on the standard, and anything
+the spec rules out. A clear break of the standard stays `must-fix`.
 
 ## Your report
 
