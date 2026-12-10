@@ -116,8 +116,15 @@ its findings add none.
      are already on the branch, add `--tip <commit>` with the group's last commit.
   3. Start one `emce-toolbox:reviewer` agent with `Read <prompt> and follow it.`
      Pass no model or effort.
-  4. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md`, and handle the findings by the
-     "Group or branch" column of its findings table.
+  4. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md`. Grade and fix the findings by
+     the "Group or branch" column of its findings table, and check the risks as
+     it says. For the fixes and any later round:
+     - resume the group's builder with `SendMessage` when every fix is routine,
+       or when it ran on Opus. Otherwise give the fixes to a new builder,
+       passing neither model nor effort;
+     - when another round runs, resume the reviewer with `SendMessage`, naming
+       the fixes' commits. If it is gone, start a fresh one with a new prompt
+       from `review-prep group`.
   5. Then add the `done` lines.
 - **Run the real thing early,** as soon as there is something to run.
 

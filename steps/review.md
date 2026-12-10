@@ -59,14 +59,8 @@ a reason. Count one that both raised once.
 
 - Fix everything in one pass, from the complete list:
   - On a spec, or outside a build: do it yourself.
-  - For a group: resume the group's builder when every fix is routine, as the
-    build skill defines it, or when the builder ran on Opus. Otherwise give the
-    fixes to a new builder, passing neither model nor effort. When another round
-    runs, resume the reviewer with `SendMessage`, naming the fixes' commits. If
-    that reviewer is gone, start a fresh one on the group's whole range, with a
-    new prompt from `review-prep group`.
-  - For a branch: give the list to one builder, with `model: sonnet` and
-    `effort: medium` only when every fix is routine, and otherwise neither.
+  - On a branch in a build: give the list to one builder, with `model: sonnet`
+    and `effort: medium` only when every fix is routine, and otherwise neither.
 - Then run the tests for the fixes, and commit. Outside a build, run the
   project's full check.
 - Check each risk a group or branch review names. One that proves real is a
@@ -74,8 +68,6 @@ a reason. Count one that both raised once.
   closing report.
 
 ## A later round
-
-This is for a spec or a branch. A group's later round is its resumed reviewer.
 
 1. Write `<folder>/review-<round>.md`. Don't run `review-prep`. It holds:
    - for a branch, the commits now under review, `<base>..<tip>`. `<base>` is what
