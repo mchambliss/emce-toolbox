@@ -14,14 +14,14 @@ LAYERS_ANTIGRAVITY=(Antigravity antigravity agy Gemini gemini flash flash_lite
   conversationId rootConversationId "<plugin-root>")
 
 # layers_files <root>: each path shared-files.txt lists there, with a path that
-# ends in / standing for every file under it.
+# ends in / standing for every file under it but dotfiles, such as .DS_Store.
 layers_files() {
   local path
   while IFS= read -r path || [ -n "$path" ]; do
     case "$path" in
       '') ;;
       */) if [ -d "$1/$path" ]; then
-            (cd "$1" && find "${path%/}" -type f) | LC_ALL=C sort
+            (cd "$1" && find "${path%/}" -type f ! -name '.*') | LC_ALL=C sort
           else
             printf '%s\n' "$path"
           fi ;;
@@ -77,7 +77,7 @@ layers_findings() {
         *"$word"*) printf '%s holds %s, and files there name no plugin file\n' "$file" "$word" ;;
       esac
     done
-  done < <(cd "$root" && find contracts harness -type f 2> /dev/null | LC_ALL=C sort)
+  done < <(cd "$root" && find contracts harness -type f ! -name '.*' 2> /dev/null | LC_ALL=C sort)
 }
 
 test_neutral_files_name_nothing_of_one_harness() {
@@ -109,6 +109,7 @@ test_layers_check_finds_each_fault() {
     > "$root/contracts/paths.md"
   printf "Claude reads \`@ROOT@/x\`, then \`y.md\` in this\n  file's folder.\n" > "$root/harness/shell.md"
   printf 'Gemini.\n' > "$root/steps/other.md"
+  printf 'Ask agy for `@ROOT@/x`.\n' | tee "$root/contracts/.DS_Store" > "$root/harness/.DS_Store"
   assert_eq "rules.md names Bash tool, of Claude Code
 rules.md names \$ARGUMENTS, of Claude Code
 rules.md names Task(, of Claude Code
