@@ -35,6 +35,10 @@ Builders will work to this standard, and reviewers will judge their code by it:
   and how it is built. For more than 5 tasks it also has goals, non-goals,
   anti-goals, constraints, and the approaches considered, with the one picked
   and why.
+- For more than 5 tasks it also says how the relevant code is divided today,
+  and which units the work adds, changes or extracts, building on the code's
+  own. A spec for a new project lays out the initial architecture instead.
+- Independent subsystems get specs of their own.
 - A requirement two competent engineers could read differently: name both
   readings and what each would build.
 - A place where a builder would have to guess, and a wrong guess would change the
@@ -57,15 +61,18 @@ Builders will work to this standard, and reviewers will judge their code by it:
 
 - Every requirement reaches a task, and every task traces to a requirement.
 - No task needs something that a later one builds.
-- A piece that two or more tasks need has one home in the shape, not a copy in
-  each task.
-- Each rule the code applies sits in the layer the project's
-  architecture gives it.
-- A task that would add to a large file says where the new code goes instead.
+- The shape lets the code keep the standard: each unit the work adds or
+  extracts has a responsibility, an interface and one home; each data format
+  that two tasks share is named; each new rule has the unit that owns it; and
+  each unwieldy file a task changes has a split.
+- It extracts code the work touches that is copied or tangled, where the work
+  warrants it, and adds nothing for a need the work doesn't have.
+- A plan that breaks the standard is `critical` unless the spec records it as
+  the owner's decision.
 - Behavior that depends on time, input or outside services has a way for tests to
   control it.
-- The outline is about a page. It gives no function's body, and no steps to
-  write one.
+- It holds no text the build doesn't need, such as a function's body, the
+  steps to write one, or a repeat of the code or of another section.
 - Each requirement has the cheapest check that proves it. Work left for a person
   says so.
 - Each task that risks data loss, a security hole or a concurrency bug is marked,
