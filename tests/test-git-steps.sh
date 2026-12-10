@@ -5,12 +5,40 @@
 # steps/parallel.md and templates/coordination.md.
 # Sourced by tests/emce-toolbox.test.sh.
 
-GS_BUILD="$PLUGIN/skills/build/SKILL.md"
-GS_LEDGER_CONTRACT="$PLUGIN/contracts/ledger.md"
-GS_LANDING="$PLUGIN/steps/landing.md"
+# gs_use <plugin>: the plugin whose text the test runs.
+gs_use() {
+  GS_PLUGIN=$1
+  GS_BUILD="$1/skills/build/SKILL.md"
+  GS_LEDGER_CONTRACT="$1/contracts/ledger.md"
+  GS_LANDING="$1/steps/landing.md"
+  GS_REVIEW="$1/steps/review.md"
+}
+
+# Claude Code's plugin, unless a test says otherwise. GS_CD is what starts each
+# command that runs in the worktree, and GS_EDITOR is the GIT_EDITOR that the
+# harness sets.
+gs_use "$PLUGIN"
+GS_CD=""
+GS_WORKTREES=.claude/worktrees
+GS_REVIEWER=agy
+GS_EDITOR=true
 GS_COORDINATION="$PLUGIN/templates/coordination.md"
 GS_PARALLEL="$PLUGIN/steps/parallel.md"
-GS_REVIEW="$PLUGIN/steps/review.md"
+
+# gs_antigravity <test>: that test, of Antigravity's plugin. Its session stays in
+# the main checkout, where the owner has uncommitted work that it must not touch.
+gs_antigravity() {
+  gs_use "$ANTIGRAVITY"
+  GS_CD='cd "<worktree>" && '
+  GS_WORKTREES=.worktrees
+  GS_REVIEWER=claude
+  GS_EDITOR=false
+  "$1" || return
+  [ -z "${GS_OWNED:-}" ] || assert_eq "mine
+mine
+ M README.md
+?? owners" "$(cd "$GS_REPO" && cat README.md owners && git status --short --untracked-files=normal -- README.md owners)" "the owner's work"
+}
 
 # gs_commands <file> <from> <to>: the lines of every bash block between the first
 # line that holds <from> and the next that holds <to>, without their indent.
@@ -50,11 +78,18 @@ gs_run() {
       _fail "a placeholder is left in [$line]"
       return 1
     fi
-    # Claude Code's Bash tool sets GIT_EDITOR the same way.
-    out=$(cd "$dir" && GIT_EDITOR=true bash -c "$line" 2>&1 < /dev/null) || GS_RC=$?
+    out=$(cd "$dir" && GIT_EDITOR="$GS_EDITOR" bash -c "$line" 2>&1 < /dev/null) || GS_RC=$?
     GS_OUT+=$out$'\n'
     [ "$GS_RC" -eq 0 ] || return 0
   done <<< "$commands"
+}
+
+# gs_work <commands> [<placeholder> <value>]...: runs commands for the worktree,
+# from the folder that the session is in.
+gs_work() {
+  local dir=$GS_TREE
+  [ -z "$GS_CD" ] || dir=$GS_REPO
+  gs_run "$dir" "$@" worktree "$GS_TREE"
 }
 
 gs_commit() {
@@ -63,19 +98,24 @@ gs_commit() {
 
 # gs_start: a repository in a folder whose name holds a space, and a worktree of it
 # with a ledger, made as the build skill and the ledger contract say. Sets GS_REPO,
-# GS_TREE and GS_LEDGER.
+# GS_TREE and GS_LEDGER. When the session stays in the main checkout, the owner's
+# work there is an edit and a new file, and GS_OWNED is set.
 gs_start() {
   export GIT_CONFIG_GLOBAL=/dev/null
   GS_REPO=$(new_repo "$TEST_TMP/a b") || return 1
-  GS_TREE="$GS_REPO/.claude/worktrees/thing"
+  GS_TREE="$GS_REPO/$GS_WORKTREES/thing"
   mkdir -p "$GS_REPO/docs/specs"
   printf '# Thing\n' > "$GS_REPO/docs/specs/thing.md"
   printf 'one\ntwo\nthree\n' > "$GS_REPO/shared"
   gs_commit "$GS_REPO" "The spec and the code" || return 1
+  if [ -n "$GS_CD" ]; then
+    GS_OWNED=yes
+    printf 'mine\n' | tee "$GS_REPO/README.md" > "$GS_REPO/owners"
+  fi
   gs_run "$GS_REPO" "$(gs_command "$GS_BUILD" "printf ")
 $(gs_command "$GS_BUILD" 'git worktree add')" name thing
   assert_exit 0 "$GS_RC" || { printf '%s\n' "$GS_OUT"; return 1; }
-  gs_run "$GS_TREE" "$(gs_command "$GS_BUILD" 'mkdir ')" name thing
+  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}mkdir ")" name thing
   GS_LEDGER=$(awk '/^## The ledger/ { on = 1 } on' "$GS_LEDGER_CONTRACT" | sed -n 's/^`\(\.toolbox\/[^`]*\)`.*/\1/p')
   GS_LEDGER="$GS_TREE/${GS_LEDGER//<name>/thing}"
   gs_ledger | grep -v '^Finished' > "$GS_LEDGER"
@@ -89,13 +129,19 @@ gs_ledger() {
       -e 's|<the branch this one started from>|main|'
 }
 
+# gs_move_base: commits a file to main, and none of the owner's work.
+gs_move_base() {
+  printf 'moved\n' > "$GS_REPO/moved" && git -C "$GS_REPO" add moved &&
+    git -C "$GS_REPO" commit -q -m "Meanwhile" -- moved
+}
+
 gs_set_aside() {
-  gs_run "$GS_TREE" "$(gs_commands "$GS_BUILD" '## Set a task aside' '## Finish')" id 1.2 commits "$1"
+  gs_work "$(gs_commands "$GS_BUILD" '## Set a task aside' '## Finish')" id 1.2 commits "$1"
 }
 
 # The merge's steps before the session leaves the worktree.
 gs_land_in_worktree() {
-  gs_run "$GS_TREE" "$(gs_commands "$GS_LANDING" '## Merge' 'Call `ExitWorktree`')" base main
+  gs_work "$(gs_commands "$GS_LANDING" '## Merge' '4. Check that')" base main
 }
 
 # gs_landing_step <from> <to> [<folder>]: the commands between the two lines.
@@ -107,7 +153,7 @@ gs_landing_step() {
 # gs_merge [<folder>]: the check and the merge, from the folder the session is in.
 # GS_RC is 99 when the check says to ask.
 gs_merge() {
-  gs_landing_step 'Call `ExitWorktree`' '5. Merge' "${1:-}"
+  gs_landing_step '4. Check that' '5. Merge' "${1:-}"
   [ "$GS_OUT" = $'main\n' ] || { GS_RC=99; return 0; }
   gs_landing_step '5. Merge' '6. Only when' "${1:-}"
 }
@@ -131,7 +177,7 @@ gs_refused() {
 # gs_other_build: another build's worktree, with a stash for a task of the same
 # number. Sets GS_OTHER.
 gs_other_build() {
-  GS_OTHER="$GS_REPO/.claude/worktrees/other"
+  GS_OTHER="$GS_REPO/$GS_WORKTREES/other"
   git -C "$GS_REPO" worktree add -q -b other "$GS_OTHER" || return 1
   printf 'not ours\n' > "$GS_OTHER/theirs"
   git -C "$GS_OTHER" stash push -q --include-untracked -m "set aside: Task 1.2"
@@ -148,10 +194,10 @@ test_worktree_starts_from_the_local_commit_and_is_ignored() {
   assert_eq $'\n' "$GS_OUT" "check-ignore before"
   gs_run "$GS_REPO" "$(gs_command "$GS_BUILD" 'printf ')"
   gs_run "$GS_REPO" "$check" name thing
-  assert_contains "$GS_OUT" ".claude/worktrees/thing" "check-ignore after"
+  assert_contains "$GS_OUT" "$GS_WORKTREES/thing" "check-ignore after"
   gs_run "$GS_REPO" "$(gs_command "$GS_BUILD" 'git worktree add')" name thing
   assert_eq "$(git -C "$GS_REPO" rev-parse main)" \
-    "$(git -C "$GS_REPO/.claude/worktrees/thing" rev-parse thing)" "where the branch starts"
+    "$(git -C "$GS_REPO/$GS_WORKTREES/thing" rev-parse thing)" "where the branch starts"
   assert_eq "" "$(git -C "$GS_REPO" status --short)" "the main checkout's status"
 }
 
@@ -188,11 +234,11 @@ test_review_prep_commands_in_the_text() {
   local rows option folder range
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
-  PATH="$PLUGIN/bin:$PATH"
-  rows=$(sed -n 's/^ *|.*| `\(review-prep [^`]*\)`.*/\1/p' "$GS_REVIEW")
+  PATH="$GS_PLUGIN/bin:$PATH"
+  rows=$(sed -n 's/^ *|.*| `\('"$GS_CD"'review-prep [^`]*\)`.*/\1/p' "$GS_REVIEW")
   option=$(sed -n 's/^ *|.*`\(--[^`]*\)` if it has one.*/\1/p' "$GS_REVIEW")
   [ -n "$option" ] || _fail "no option for a branch that has a spec"
-  gs_run "$GS_TREE" "$rows
+  gs_work "$rows
 ${rows##*$'\n'} $option" spec docs/specs/thing.md n 2 ledger "$GS_LEDGER" 'branch it started from' main
   folder="$GS_TREE/.toolbox/thing"
   range="range=$(git -C "$GS_TREE" rev-parse main)..$(git -C "$GS_TREE" rev-parse thing)"
@@ -238,7 +284,7 @@ gs_start_group() {
   local line commit
   line=$(gs_ledger | grep '^Group ')
   [ -n "$line" ] || { _fail "no Group line in the ledger"; return 1; }
-  gs_run "$GS_TREE" "$(sed -n '/^## Build/,/^- Give each group/s/.*`\(git rev-parse [^`]*\)`.*/\1/p' "$GS_BUILD")"
+  gs_work "$(sed -n '/^## Build/,/^- Give each group/s/.*`\('"$GS_CD"'git rev-parse [^`]*\)`.*/\1/p' "$GS_BUILD")"
   commit=$(printf '%s' "$GS_OUT" | tr -d '\n')
   line=${line//<group>/$1}
   printf '%s\n' "${line//<commit>/$commit}" >> "$GS_LEDGER"
@@ -247,9 +293,9 @@ gs_start_group() {
 test_group_review_commands_in_the_text() {
   local group tip first folder
   gs_start || return 1
-  PATH="$PLUGIN/bin:$PATH"
+  PATH="$GS_PLUGIN/bin:$PATH"
   folder="$GS_TREE/.toolbox/thing"
-  group=$(sed -n 's/.*`\(review-prep group [^`]*\)`.*/\1/p' "$GS_BUILD")
+  group=$(sed -n 's/.*`\('"$GS_CD"'review-prep group [^`]*\)`.*/\1/p' "$GS_BUILD")
   tip=$(sed -n 's/.*add `\(--tip [^`]*\)`.*/\1/p' "$GS_BUILD")
   [ -n "$tip" ] || _fail "no option for a group with later commits"
   gs_start_group 1 || return 1
@@ -257,11 +303,11 @@ test_group_review_commands_in_the_text() {
   first=$(git -C "$GS_TREE" rev-parse HEAD)
   gs_start_group 2
   printf 'two\n' > "$GS_TREE/two" && gs_commit "$GS_TREE" "Task 2.1"
-  gs_run "$GS_TREE" "$group $tip" ledger "$GS_LEDGER" n 1 commit "$first"
+  gs_work "$group $tip" ledger "$GS_LEDGER" n 1 commit "$first"
   assert_eq "prompt=$folder/review-group-1.md
 range=$(git -C "$GS_TREE" rev-parse main)..$first
 " "$GS_OUT" "group 1, with group 2 committed after it"
-  gs_run "$GS_TREE" "$group" ledger "$GS_LEDGER" n 2
+  gs_work "$group" ledger "$GS_LEDGER" n 2
   assert_eq "prompt=$folder/review-group-2.md
 range=$first..$(git -C "$GS_TREE" rev-parse HEAD)
 " "$GS_OUT" "group 2"
@@ -270,13 +316,13 @@ range=$first..$(git -C "$GS_TREE" rev-parse HEAD)
 test_review_command_for_a_fix_after_the_full_check() {
   local command before part
   gs_start || return 1
-  PATH="$PLUGIN/bin:$PATH"
+  PATH="$GS_PLUGIN/bin:$PATH"
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   before=$(git -C "$GS_TREE" rev-parse HEAD)
   printf 'fixed\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "The fix"
-  command=$(gs_command "$GS_BUILD" 'review-prep branch') || return 1
+  command=$(gs_command "$GS_BUILD" "${GS_CD}review-prep branch") || return 1
   part=$(printf '%s' "$command" | sed -n 's/.*--part "\([^"]*\)".*/\1/p')
-  gs_run "$GS_TREE" "$command" ledger "$GS_LEDGER" 'commit before the fix' "$before"
+  gs_work "$command" ledger "$GS_LEDGER" 'commit before the fix' "$before"
   assert_eq "prompt=$GS_TREE/.toolbox/thing/review-branch.md
 range=$before..$(git -C "$GS_TREE" rev-parse HEAD)
 " "$GS_OUT" "output"
@@ -299,21 +345,24 @@ range=$before..$(git -C "$GS_TREE" rev-parse HEAD)
 - Part of the spec built here: the more file" "the spec and the part in the prompt"
 }
 
-test_agy_review_commands_in_the_text() {
+test_outside_review_commands_in_the_text() {
   local folder first later
   gs_start || return 1
   folder=$(dirname "$GS_LEDGER")
   printf 'Review this.\n' | tee "$folder/review-branch.md" > "$folder/review-2.md"
-  mkdir "$TEST_TMP/stubbin" && ln -s "$STUB_DIR/agy" "$TEST_TMP/stubbin/agy" || return 1
-  export STUB_AGY_DIR="$TEST_TMP/agy"
-  PATH="$PLUGIN/bin:$TEST_TMP/stubbin:$PATH"
+  mkdir "$TEST_TMP/stubbin" && ln -s "$STUB_DIR/$GS_REVIEWER" "$TEST_TMP/stubbin/" || return 1
+  export STUB_AGY_DIR="$TEST_TMP/agy" STUB_CLAUDE_DIR="$TEST_TMP/claude"
+  PATH="$GS_PLUGIN/bin:$TEST_TMP/stubbin:$PATH"
+  # What claude-review's sandbox needs on Linux.
+  fake_command bwrap :
+  fake_command socat :
   first=$(gs_commands "$GS_REVIEW" '3. Start both' '4. Wait for both')
   later=$(gs_commands "$GS_REVIEW" '2. Resume the outside reviewer' '3. Resume your own')
-  gs_run "$GS_TREE" "$first" prompt "$folder/review-branch.md" folder "$folder"
+  gs_work "$first" prompt "$folder/review-branch.md" folder "$folder"
   assert_eq $'ok conversation=conv-1\n' "$GS_OUT" "the first round"
   assert_file "$folder/outside-1.md"
   # The stub answers as conv-1 unless it is told to resume another conversation.
-  gs_run "$GS_TREE" "$later" folder "$folder" round 2 conversation conv-9
+  gs_work "$later" folder "$folder" round 2 conversation conv-9
   assert_eq $'ok conversation=conv-9\n' "$GS_OUT" "a later round"
   assert_file "$folder/outside-2.md"
 }
@@ -371,9 +420,11 @@ test_set_aside_when_the_revert_conflicts() {
   printf 'half\n' > "$GS_TREE/half"
   gs_set_aside HEAD~1
   assert_contains "$GS_OUT" "CONFLICT" "the revert"
-  go_on=$(sed -n 's/.*`\(git revert --continue[^`]*\)`.*/\1/p' "$GS_BUILD")
+  go_on=$(sed -n 's/.*`\('"$GS_CD"'git revert --continue[^`]*\)`.*/\1/p' "$GS_BUILD")
+  # Antigravity's shell rule, since the harness sets an editor that fails.
+  [ "$GS_EDITOR" = true ] || go_on=${go_on/git revert/GIT_EDITOR=true git revert}
   printf 'one\ntwo\nTHREE\n' > "$GS_TREE/shared"
-  gs_run "$GS_TREE" "git add shared
+  gs_work "${GS_CD}git add shared
 $go_on"
   assert_exit 0 "$GS_RC"
   assert_eq "" "$(git -C "$GS_TREE" status --short)" "status after"
@@ -384,7 +435,7 @@ $go_on"
 test_landing_on_a_moved_base() {
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
-  printf 'moved\n' > "$GS_REPO/moved" && gs_commit "$GS_REPO" "Meanwhile"
+  gs_move_base || return 1
   printf 'one\ntwo\nmine\n' > "$GS_REPO/shared"
   printf 'mine\n' > "$GS_REPO/untracked"
 
@@ -410,6 +461,7 @@ test_landing_shows_what_the_worktree_still_holds() {
   printf 'new\n' > "$GS_TREE/new"
   printf 'edit\n' > "$GS_TREE/shared"
   gs_land_in_worktree
+  assert_eq "## thing" "${GS_OUT%%$'\n'*}" "the first line, which names the branch"
   assert_contains "$GS_OUT" " M shared" "an edit"
   assert_contains "$GS_OUT" "?? new" "a new file"
   assert_contains "$GS_OUT" "!! local.db" "an ignored file"
@@ -464,7 +516,7 @@ test_landing_never_overwrites_the_main_checkout() {
     assert_eq mine "$(cat "$GS_REPO/$file")" "the owner's $file"
     assert_eq "$before" "$(git -C "$GS_REPO" rev-parse main)" "main, with the owner's $file"
     rm "$GS_REPO/$file"
-    git -C "$GS_REPO" checkout -q -- .
+    git -C "$GS_REPO" checkout -q -- shared
   done
 }
 
@@ -472,7 +524,7 @@ test_landing_when_the_base_moves_again() {
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   gs_land_in_worktree
-  printf 'moved\n' > "$GS_REPO/moved" && gs_commit "$GS_REPO" "Meanwhile"
+  gs_move_base || return 1
   gs_merge
   gs_refused "a moved base"
   gs_land_in_worktree
@@ -486,7 +538,7 @@ test_landing_checks_the_main_checkouts_branch() {
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   git -C "$GS_REPO" switch -q -c owners
-  gs_landing_step 'Call `ExitWorktree`' '5. Merge' "$GS_TREE"
+  gs_landing_step '4. Check that' '5. Merge' "$GS_TREE"
   assert_eq $'owners\n' "$GS_OUT" "what the check prints before the merge"
 }
 
@@ -516,8 +568,8 @@ test_landing_a_detached_worktree() {
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   gs_land_in_worktree
   assert_contains "$GS_OUT" "## HEAD (no branch)" "the status"
-  branch=$(sed -n 's/.*`\(git switch [^`]*\)`.*/\1/p' "$GS_LANDING")
-  gs_run "$GS_TREE" "$branch" branch thing
+  branch=$(sed -n 's/.*`\('"$GS_CD"'git switch [^`]*\)`.*/\1/p' "$GS_LANDING")
+  gs_work "$branch" branch thing
   gs_land_in_worktree
   assert_contains "$GS_OUT" "## thing" "the status on a branch"
   gs_land_in_main
@@ -594,3 +646,15 @@ test_waiting_stream_takes_main() {
   gs_run "$GS_B" "${commands##*$'\n'}"
   assert_eq $'Stream b\nA ruling' "$(git -C "$GS_B" log -2 --format=%s)" "a stream with commits"
 }
+
+# Each of these runs for Antigravity too, whose plugin has no parallel sessions yet.
+for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
+  worktree_never_replaces_a_branch review_prep_commands_in_the_text group_review_commands_in_the_text \
+  review_command_for_a_fix_after_the_full_check outside_review_commands_in_the_text \
+  set_aside_keeps_all_work set_aside_with_nothing_to_stash set_aside_when_the_revert_conflicts \
+  landing_on_a_moved_base landing_shows_what_the_worktree_still_holds landing_never_removes_uncommitted_work \
+  landing_never_overwrites_the_main_checkout landing_when_the_base_moves_again \
+  landing_checks_the_main_checkouts_branch landing_never_deletes_an_unmerged_branch \
+  landing_from_inside_the_worktree landing_a_detached_worktree; do
+  eval "test_antigravity_$gs_test() { gs_antigravity test_$gs_test; }"
+done
