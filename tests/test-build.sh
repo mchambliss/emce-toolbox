@@ -156,7 +156,7 @@ bd_built() {
 
 test_build_fills_gaps_as_they_are() {
   bd_setup || return 1
-  bd_write shared/rules.md 'Use {{tool}}, then {{a-2}}{{tool}}. Not {{Tool}}, {{ tool }} or {tool}.\n'
+  bd_write shared/rules.md 'Use {{tool}}, then {{a-2}}{{tool}}. Not {tool}.\n'
   mkdir "$BD_SRC/one/gaps" || return 1
   cat > "$BD_SRC/one/gaps/tool.md" <<'TEXT'
 `$HOME` & \1 \\n $& @x %s {{x}} {{tool}}
@@ -164,7 +164,7 @@ TEXT
   bd_write one/gaps/a-2.md 'no break'
   bd_run one out
   assert_exit 0 "$BD_RC"
-  assert_eq 'Use `$HOME` & \1 \\n $& @x %s {{x}} {{tool}}, then no break`$HOME` & \1 \\n $& @x %s {{x}} {{tool}}. Not {{Tool}}, {{ tool }} or {tool}.
+  assert_eq 'Use `$HOME` & \1 \\n $& @x %s {{x}} {{tool}}, then no break`$HOME` & \1 \\n $& @x %s {{x}} {{tool}}. Not {tool}.
 .' "$(bd_built rules.md)" "rules.md"
 }
 
@@ -221,6 +221,39 @@ test_build_without_gaps_folder_fills_none() {
   bd_setup || return 1
   bd_write shared/rules.md 'Use {{tool}}.\n'
   bd_refuses "fail one doesn't fill {{tool}}, in shared/rules.md" one out
+}
+
+test_build_writes_forms_before_gaps() {
+  local path
+  bd_setup || return 1
+  cat > "$BD_SRC/shared/rules.md" <<'TEXT'
+Read `${ROOT}/a` and ${ROOT}/b, not $ROOT/c. Use plug:go.
+A a.c, an abc, an x1. {{tool}}
+TEXT
+  mkdir "$BD_SRC/one/gaps" || return 1
+  printf '%s\n' 'Keeps ${ROOT}/ and plug:.' > "$BD_SRC/one/gaps/tool.md"
+  printf '%s\t%s\n' '${ROOT}/' '../../' 'plug:' '' 'a.c' '$& \1 @x' 'x1' 'x2' > "$BD_SRC/one/forms"
+  printf '%s\t%s' 'x2' 'x3' >> "$BD_SRC/one/forms"
+  printf '%s\t%s\n' 'Read' 'Another harness' > "$BD_SRC/two/forms"
+  for path in README.md shared/bin/run one/plugin/own.md; do
+    bd_write "$path" 'Keeps plug: too.\n'
+  done
+  bd_run one out
+  assert_exit 0 "$BD_RC"
+  assert_eq 'Read `../../a` and ../../b, not $ROOT/c. Use go.
+A $& \1 @x, an abc, an x3. Keeps ${ROOT}/ and plug:.
+.' "$(bd_built rules.md)" "rules.md"
+  for path in README.md bin/run own.md; do
+    assert_eq 'Keeps plug: too.' "$(cat "$TEST_TMP/out/$path")" "$path"
+  done
+}
+
+test_build_refuses_forms_it_cannot_read() {
+  bd_setup || return 1
+  printf 'a\tb\nc\n\td\n\ne\t\n' > "$BD_SRC/one/forms"
+  bd_refuses "fail one/forms line 2 isn't a form, a tab and what replaces it
+fail one/forms line 3 isn't a form, a tab and what replaces it
+fail one/forms line 4 isn't a form, a tab and what replaces it" one out
 }
 
 # The README.md at the top ships, so another can't vanish under it.

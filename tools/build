@@ -1,8 +1,9 @@
 #!/bin/bash
 # build <harness> [<out>]: puts the harness's plugin in <out>, or in
 # .build/<harness> at the top of the repository. The plugin is everything in
-# shared/ and <harness>/plugin/, plus README.md and LICENSE. A gap is {{<name>}}
-# in shared Markdown, and <harness>/gaps/<name>.md fills it.
+# shared/ and <harness>/plugin/, plus README.md and LICENSE. In shared Markdown,
+# it writes the forms in <harness>/forms, each line a form, a tab and what replaces
+# it. Then <harness>/gaps/<name>.md fills each gap, {{<name>}}.
 # Prints plugin=<full path>. On failure it prints a "fail <reason>" line for each
 # problem, exits 1 and leaves no new files.
 
@@ -39,20 +40,31 @@ gaps_in() {
   perl -ne 'print "$1\n" while /$ENV{GAP}/g' "$1" | LC_ALL=C sort -u
 }
 
-# fill <file> <gaps folder>: prints the file with its gaps filled.
+# fill <file> <harness folder>: prints the file with the harness's forms written,
+# and its gaps filled.
 fill() {
   perl -e '
-    my ($file, $gaps) = @ARGV;
+    my ($file, $harness) = @ARGV;
     my $gap = qr/$ENV{GAP}/;
     sub text {
-      my $path = "$gaps/$_[0].md";
+      my $path = "$harness/gaps/$_[0].md";
       open my $in, "<", $path or die "$path: $!\n";
       my $text = join "", <$in>;
       $text =~ s/\n\z//;
       return $text;
     }
+    my @forms;
+    if (-e "$harness/forms") {
+      open my $in, "<", "$harness/forms" or die "$harness/forms: $!\n";
+      chomp(my @lines = <$in>);
+      @forms = map { [split /\t/, $_, 2] } @lines;
+    }
     open my $in, "<", $file or die "$file: $!\n";
     while (my $line = <$in>) {
+      for (@forms) {
+        my ($form, $own) = @$_;
+        $line =~ s/\Q$form\E/$own/g;
+      }
       next if $line =~ /^[ \t]*(?:$gap)[ \t]*$/ && text($1) eq "";
       my ($indent) = $line =~ /^([ \t]*)/;
       $line =~ s{$gap}{
@@ -84,6 +96,13 @@ while IFS= read -r path; do
   [ -z "$path" ] || [ ! -e "$root/shared/$path" ] || problem "$path is in shared/ and $harness/plugin/"
 done <<< "$own"
 
+forms="$root/$harness/forms"
+if [ -e "$forms" ]; then
+  for number in $(perl -ne 'print "$.\n" unless /^[^\t\n]+\t/' "$forms"); do
+    problem "$harness/forms line $number isn't a form, a tab and what replaces it"
+  done
+fi
+
 gaps="$root/$harness/gaps"
 named=" "
 while IFS= read -r path; do
@@ -110,7 +129,7 @@ plugin="$work/plugin"
 while IFS= read -r path; do
   [ -z "$path" ] || add "$root/shared" "$path"
   case "$path" in
-    *.md) fill "$root/shared/$path" "$gaps" > "$plugin/$path" || fail "cannot fill the gaps in shared/$path" ;;
+    *.md) fill "$root/shared/$path" "$root/$harness" > "$plugin/$path" || fail "cannot fill the gaps in shared/$path" ;;
   esac
 done <<< "$shared"
 while IFS= read -r path; do
