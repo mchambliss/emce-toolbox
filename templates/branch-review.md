@@ -52,8 +52,8 @@ The builders worked to the standard:
 3. **Integration.** Interfaces that disagree between tasks.
 4. **Marked risks.** Each risk the spec marks for the part built here, and
    whether the code handles it.
-5. **The standard.** Each break of it, and code in the range that repeats code
-   outside it.
+5. **The standard.** Each break of it in code the range adds or changes, and
+   code in the range that repeats code outside it.
 6. **Missing checks.**
    - `must-fix`: a requirement or a real risk that nothing checks, when the spec
      doesn't give it to an agent run or a person. Name the behavior, what
