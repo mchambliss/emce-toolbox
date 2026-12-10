@@ -60,6 +60,15 @@ Name what's missing and why.
 
 While a build runs, the build skill's rules replace the stops above.
 
+## Kinds of work
+
+Routine work is well specified: existing patterns, styling, straightforward
+wiring, renames, configuration, docs and routine test additions. Lookups are
+routine too. Everything else is judgment work, such as a marked risk, complex
+logic, concurrency or debugging, a refactor across many modules, or designing
+or building an interface or a shared unit. Judge the kind from the work, not
+from a label in a spec.
+
 ## Git
 
 Commit without asking, on the branch you're on. Ask before you merge into

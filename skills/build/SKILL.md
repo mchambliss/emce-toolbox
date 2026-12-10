@@ -79,14 +79,9 @@ yourself. Later builders that fix its findings add none.
 
 - Give each group, in order, to its own `emce-toolbox:builder` agent. You write
   no code.
-- **The model:** pass `model: sonnet` and `effort: medium` for a routine,
-  well-specified group: existing patterns, styling, straightforward wiring,
-  renames, configuration, docs and routine test additions. Pass neither for any
-  other group, such as one with a marked risk, complex logic, concurrency or
-  debugging, a refactor across many modules, or one that designs or builds an
-  interface or a shared unit. Judge whether a group is routine from its tasks,
-  not from a label in the spec. With neither, the builder runs on Opus at
-  `high`. Never pass a stronger model or effort.
+- **The kind of work:** dispatch a group whose tasks are all routine as routine
+  work, and any other as judgment work, with the model and effort the Subagents
+  rule gives each.
 - **The prompt** holds the spec's path, the group, the rulings that touch it, and
   what earlier builders said it must know. It repeats nothing the spec says.
 - **Groups run at the same time** only when their files don't overlap. Tell those
@@ -104,8 +99,8 @@ yourself. Later builders that fix its findings add none.
      by its "Group or branch" column, and check the risks as it says. For the
      fixes and any later round:
      - resume the group's builder with `SendMessage` when every fix is routine,
-       or when it ran on Opus. Otherwise give the fixes to a new builder,
-       passing neither model nor effort;
+       or when it ran as judgment work. Otherwise give the fixes to a new
+       builder, as judgment work;
      - when another round runs, resume the reviewer with `SendMessage`, naming
        the fixes' commits. If it is gone, start a fresh one with a new prompt
        from the command that made the first.
@@ -170,7 +165,7 @@ Stop only for:
 1. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md` and have the branch reviewed.
 2. When the review is over, with no round running or to come and its last fixes
    committed, run the full check once, as at Start. If anything that passed at
-   Start fails, give the fix to a builder, with the model rule from Build. Have
+   Start fails, give the fix to a builder, as the kind of work it is. Have
    the fix reviewed by one `emce-toolbox:reviewer` agent, with the prompt from
    this command. Handle its findings as in step 4 of "After each report".
    Then run the full check again.

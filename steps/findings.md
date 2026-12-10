@@ -18,8 +18,8 @@ reason. Count one that two reviewers raised once.
 
 - Fix everything in one pass, from the complete list:
   - On a spec, or outside a build: do it yourself.
-  - On a branch in a build: give the list to one builder, with `model: sonnet`
-    and `effort: medium` only when every fix is routine, and otherwise neither.
+  - On a branch in a build: give the list to one builder, as routine work only
+    when every fix is routine, and as judgment work otherwise.
 - Then run the tests for the fixes, and commit each fix by itself. Outside a
   build, run the project's full check.
 - Check each risk a group or branch review names. One that proves real is a
