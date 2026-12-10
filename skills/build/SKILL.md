@@ -88,12 +88,11 @@ Review <round>: gemini <conversation>, claude <agent id>
 Finished: <full commit>
 ```
 
-A `Group` line holds what `git rev-parse HEAD` prints just before the group's
-first commit. A group gets one line, added when you start the first builder that
-commits, or before you commit the group's files yourself. Later builders that fix
-its findings add none.
-
 ## Build
+
+A group gets one `Group` line, holding what `git rev-parse HEAD` prints, written
+when you start its first builder that commits, or before you commit its files
+yourself. Later builders that fix its findings add none.
 
 - Give each group, in order, to its own `emce-toolbox:builder` agent. You write
   no code.

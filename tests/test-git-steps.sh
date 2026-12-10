@@ -210,7 +210,7 @@ gs_start_group() {
   local line commit
   line=$(gs_ledger | grep '^Group ')
   [ -n "$line" ] || { _fail "no Group line in the ledger"; return 1; }
-  gs_run "$GS_TREE" "$(sed -n '/^## The ledger/,/^## Build/s/.*`\(git rev-parse [^`]*\)`.*/\1/p' "$GS_BUILD")"
+  gs_run "$GS_TREE" "$(sed -n '/^## Build/,/^- Give each group/s/.*`\(git rev-parse [^`]*\)`.*/\1/p' "$GS_BUILD")"
   commit=$(printf '%s' "$GS_OUT" | tr -d '\n')
   line=${line//<group>/$1}
   printf '%s\n' "${line//<commit>/$commit}" >> "$GS_LEDGER"
