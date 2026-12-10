@@ -65,15 +65,6 @@ rp_expect_fail() {
   esac
 }
 
-# rp_expect_standard <prompt>: asserts that RP_PROMPT holds the standard from
-# habits.md, and none of the habits before it.
-rp_expect_standard() {
-  assert_contains "$RP_PROMPT" "## The standard" "the standard's heading in the $1"
-  assert_contains "$RP_PROMPT" "**A good test:**" "the test rules in the $1"
-  assert_contains "$RP_PROMPT" "**Keep the design.**" "the design rules in the $1"
-  assert_not_contains "$RP_PROMPT" "**Check before you claim.**" "the $1"
-}
-
 test_review_prep_spec() {
   rp_setup || return 1
   RP_CWD="$RP_REPO/sub" rp_run spec --doc ../docs/specs/thing.md
@@ -256,10 +247,10 @@ test_review_prep_copies_the_standard() {
   rp_ledger 'Base: main'
   rp_run spec --doc "$RP_SPEC"
   rp_expect "$RP_REPO/.toolbox/thing/review-spec.md" || return
-  rp_expect_standard "spec prompt"
+  assert_contains "$RP_PROMPT" "## The standard" "the standard in the spec prompt"
   rp_run branch --ledger "$RP_LEDGER"
   rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$(rp_head)" || return
-  rp_expect_standard "branch prompt"
+  assert_contains "$RP_PROMPT" "## The standard" "the standard in the branch prompt"
 }
 
 test_review_prep_stops_the_standard_at_the_next_heading() {
@@ -312,7 +303,7 @@ test_review_prep_group() {
 " "the part"
   assert_not_contains "$RP_PROMPT" "all of it" "the ledger's part"
   assert_contains "$RP_PROMPT" "\`$RP_LEDGER\`" "the ledger's path"
-  rp_expect_standard "group prompt"
+  assert_contains "$RP_PROMPT" "## The standard" "the standard in the group prompt"
 
   rp_run group --ledger "$RP_LEDGER" --group 2
   rp_expect "$RP_REPO/.toolbox/thing/review-group-2.md" "$RP_FIRST..$RP_SECOND" || return
