@@ -38,7 +38,8 @@ claude plugin update emce-toolbox@emce-toolbox
 To try a checkout for one session:
 
 ```sh
-claude --plugin-dir /path/to/emce-toolbox
+/path/to/emce-toolbox/tools/build claude-code
+claude --plugin-dir /path/to/emce-toolbox/.build/claude-code
 ```
 
 ## Auto mode rules
@@ -88,12 +89,13 @@ loses Claude Code's built-in rules.
 
 ## What each part does
 
+The paths are those in the plugin as it's installed.
+
 | Part | Does |
 |---|---|
 | `rules.md`, `habits.md` | The rules and the testing habits. Every session starts with these, the standard, and the rules on models and shell commands |
 | `contracts/` | What each output must be: the standard for design and tests, specs, review findings and the build's ledger. `contracts/streams.md` covers parallel plans and stream outlines |
 | `harness/` | What only Claude Code needs: models, plain shell commands, and the reviewers' sandbox |
-| `shared-files.txt` | The files that name nothing of one harness |
 | `hooks/` | Gives sessions and agents the text they start with, and shows an unfinished build after a compaction |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
 | `steps/` | Later stages, read when Claude gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
@@ -101,7 +103,17 @@ loses Claude Code's built-in rules.
 | `agents/` | The builder and the reviewer, each with its own model, effort and tools |
 | `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules, and `agy-review` runs Gemini in a read-only sandbox |
 
-## Tests
+## Changing it
+
+The plugin is built from the source at https://github.com/mchambliss/emce-toolbox.
+Change it there, since an update replaces what is installed.
+
+| Folder of the source | Holds |
+|---|---|
+| `shared/` | What every harness's plugin holds |
+| `claude-code/` | What only Claude Code's plugin holds |
+| `tools/` | `build` makes a plugin in `.build/`, and `release` commits one to the branch that it's installed from |
+| `tests/` | The tests |
 
 ```sh
 bash tests/emce-toolbox.test.sh
@@ -113,5 +125,6 @@ runs the offline tests. Two more scripts use your accounts, so run them by hand:
 - `tests/scenarios.sh` checks in real Claude Code sessions that requests start the right
   skill, that the agents get their settings, and that a build survives a compaction.
 
-`AGENTS.md` has every test command, and the rules for changing the plugin's text.
+`AGENTS.md` says where each file goes and how to release. It has every test command,
+and the rules for changing the plugin's text.
 The plugin is under the MIT license, in `LICENSE`.
