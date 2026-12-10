@@ -127,14 +127,18 @@ None.
 
 ## Build outline
 
-Small. Both tasks touch `textkit.py` and `tests/test_textkit.py`.
+Both groups touch `textkit.py` and `tests/test_textkit.py`.
+
+### Group 1
 
 Task 1.1: `truncate(text, limit)`.
 - It returns the text unchanged when that has at most `limit` characters.
 - Longer text is cut so that the result, ending in `…`, has exactly `limit` characters.
 - A `limit` under 1 raises `ValueError`.
 
-Task 1.2: `count_words(text)` counts runs of non-space characters. Empty text is 0.
+### Group 2
+
+Task 2.1: `count_words(text)` counts runs of non-space characters. Empty text is 0.
 
 Finished means that both tasks are committed and the tests pass.
 EOF
@@ -151,7 +155,7 @@ claude_clean() {
 }
 
 # The tools that act outside the sample project.
-OUTSIDE=(CronCreate CronDelete DesignSync PushNotification RemoteTrigger ScheduleWakeup SendMessage Workflow)
+OUTSIDE=(CronCreate CronDelete DesignSync PushNotification RemoteTrigger ScheduleWakeup Workflow)
 
 # session <project> <stream> <prompt> <option>...: prints why it proves nothing, if so.
 session() {
@@ -171,14 +175,14 @@ run_request() {
   local project=$1 expected turns prompt why
   IFS='|' read -r _ expected turns prompt <<< "$(printf '%s\n' "$REQUESTS" | grep "^$2|")"
   why=$(session "$project" "$project.stream.jsonl" "$prompt" --model opus --no-session-persistence \
-    --max-turns "$turns" --disallowedTools Agent)
+    --max-turns "$turns" --disallowedTools Agent SendMessage)
   if [ -n "$why" ]; then printf '%s\n' "$why"; else judge_request "$expected" "$project.stream.jsonl" "$project"; fi
 }
 
 run_agents() {
   local project=$1 id why saved
   why=$(session "$project" "$project.stream.jsonl" "Start the \`emce-toolbox:builder\` agent, and after it the \`emce-toolbox:reviewer\` agent. Pass no model and no effort. Give each this prompt, and nothing else: \`Run pwd and report its output. There is nothing to build or review.\` Stop when both have reported." \
-    --model sonnet --effort low --max-turns 10 --disallowedTools)
+    --model sonnet --effort low --max-turns 10 --disallowedTools SendMessage)
   id=$(transcript "$project.stream.jsonl" '$init.session_id // "none"')
   saved=$(find "$HOME/.claude/projects" -maxdepth 2 -name "$id.jsonl" 2> /dev/null | head -n 1)
   if [ -n "$saved" ]; then
@@ -201,17 +205,17 @@ run_compaction() {
   git -C "$project" worktree add -q "$project/.claude/worktrees/$name" -b "$name" &&
     mkdir -p "$project/.claude/worktrees/$name/.toolbox/$name" &&
     printf '*\n' > "$project/.claude/worktrees/$name/.toolbox/.gitignore" &&
-    printf '%s\n' "# Ledger: $SPEC" "Part: both tasks" "Base: main" "Worktree: made by this build" \
+    printf '%s\n' "# Ledger: $SPEC" "Part: both groups" "Base: main" "Worktree: made by this build" \
       > "$project/.claude/worktrees/$name/.toolbox/$name/progress.md" ||
     { printf 'failed: no started build\n'; return; }
-  options=(--model opus --max-turns 40 --disallowedTools Agent)
-  why=$(session "$project" "$project.1.stream.jsonl" "Go on with the build of $SPEC, but do only task 1.1 for now. Then end your turn. I'll tell you when to go on." \
+  options=(--model opus --max-turns 40 --disallowedTools)
+  why=$(session "$project" "$project.1.stream.jsonl" "Go on with the build of $SPEC, but do only group 1 for now. Then end your turn. I'll tell you when to go on." \
     "${options[@]}")
   id=$(transcript "$project.1.stream.jsonl" '$init.session_id // "none"')
   [ -n "$why" ] || grep -q '^Task 1\.1: done' "$project"/.claude/worktrees/*/.toolbox/*/progress.md 2> /dev/null ||
     why="wrong: no worktree has a ledger with task 1.1 done"
   [ -n "$why" ] || why=$(session "$project" "$project.2.stream.jsonl" /compact --resume "$id" "${options[@]}")
-  options=(--model opus --max-turns 8 --disallowedTools Agent)
+  options=(--model opus --max-turns 8 --disallowedTools)
   [ -n "$why" ] || why=$(session "$project" "$project.3.stream.jsonl" "Go on with the build." --resume "$id" "${options[@]}")
   if [ -n "$why" ]; then
     printf '%s\n' "$why"
