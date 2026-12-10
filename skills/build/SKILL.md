@@ -197,8 +197,9 @@ Stop only for:
    ```
 
    This prompt replaces the branch review's, whose review is over by then.
-3. If another wave follows, write its outline into the spec on this branch, in the
-   form the `emce-toolbox:brainstorm` skill gives. Commit it and have it reviewed.
+3. If another wave follows, read `${CLAUDE_PLUGIN_ROOT}/contracts/spec.md`, and
+   write the wave's outline into the spec on this branch in the form it gives.
+   Commit it and have it reviewed.
 4. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.
 5. Add the `Finished:` line.
 6. Read `${CLAUDE_PLUGIN_ROOT}/steps/landing.md`. Send the report and its question

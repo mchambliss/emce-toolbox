@@ -121,8 +121,9 @@ the owner didn't start.
 1. When every other stream has merged, ask the one you named to run the full check
    on `main`. A fix for what it finds is a follow-up.
 2. If another wave follows, ask a stream with nothing left to do, such as the spare,
-   to write its outline into the spec, in the form the `emce-toolbox:brainstorm`
-   skill gives. It has the outline reviewed and merges it.
+   to write its outline into the spec, in the form that `../contracts/spec.md`,
+   from this file's folder, gives. Pass that file's full path. The stream has the
+   outline reviewed and merges it.
 3. Complete the checkpoint, with the result of that check.
 4. Notify the owner, wake nothing, and wait. Their answer starts the next kickoff.
 
