@@ -11,15 +11,15 @@ whether this build made the worktree.
 Only on the owner's yes. Run the commands one at a time, and go on only when each
 one worked. `<main checkout>` is the first path that `git worktree list` prints.
 
-1. In the worktree, which a later session enters with `EnterWorktree`, look for work
+1. In the worktree, {{find-worktree}}, look for work
    that a merge would leave behind:
 
    ```bash
-   git status --short --branch --ignored --untracked-files=normal
+   {{in-worktree}}git status --short --branch --ignored --untracked-files=normal
    ```
 
    - The first line names `<branch>`. If there is none, make one:
-     `git switch -c "<branch>"`.
+     `{{in-worktree}}git switch -c "<branch>"`.
    - Commit what belongs to the build. Ask the owner about the rest.
    - `!!` marks an ignored file. Removing the worktree deletes it without a
      warning. Ask about any that can't be made again, except in `.toolbox/`.
@@ -27,15 +27,14 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
 2. Take in what is new on the base branch:
 
    ```bash
-   git rebase "<base>"
+   {{in-worktree}}git rebase "<base>"
    ```
 
    - If that or step 1 changed the branch, run the full check again.
-   - On a conflict you can't resolve with certainty, run `git rebase --abort` and
+   - On a conflict you can't resolve with certainty, run `{{in-worktree}}git rebase --abort` and
      ask the owner.
 
-3. Call `ExitWorktree` with `keep`. It does nothing in a session that didn't come in
-   with `EnterWorktree`. Such a session stays in the worktree.
+3. {{leave-worktree}}
 
 4. Check that this prints the base branch. If it doesn't, ask the owner.
 
@@ -59,8 +58,7 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
 
 **When git refuses**
 
-- The merge isn't a fast-forward: the base branch moved again. If you left the
-  worktree, go back with `EnterWorktree`. Start again from step 2.
+- The merge isn't a fast-forward: the base branch moved again. {{return-to-worktree}} Start again from step 2.
 - Anything else: show the owner what would be lost, and ask. Never use
   `git worktree remove --force` or `git branch -D`. Leave changes in the main
   checkout as they are.
