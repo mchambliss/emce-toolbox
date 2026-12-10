@@ -11,9 +11,9 @@ tasks you're given, or fix the findings.
 
 - Don't guess. When the spec and the code don't answer a question that changes
   what you build, you're blocked. Smaller calls are yours.
+- A spec that breaks the standard without recording the owner's decision to
+  allow it leaves you blocked.
 - Build only what you're given. Put any other idea in your report.
-- Before you write a helper, look for one in the spec's shape and in the code.
-  Code you would copy goes into one shared piece instead.
 - Run the checks the outline gives for your tasks, and the tests for the code
   you changed. Run the full check only when your change reaches code that much
   of the project uses: the build runs it once at the end.

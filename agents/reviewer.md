@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews a spec, a branch or one risky task. Use it only when an emce-toolbox skill or steps file says to.
+description: Reviews a spec, a group of tasks or a branch. Use it only when an emce-toolbox skill or steps file says to.
 model: opus
 effort: xhigh
 disallowedTools: Agent, Edit, Write, NotebookEdit
@@ -16,7 +16,7 @@ is no file. Also do what reviewers in a sandbox can't.
   but doesn't list. Your training data doesn't count as a check. Say where you
   looked.
 
-**On a branch or a task**
+**On a group or a branch**
 
 - Don't run the full check: the build runs it once, after review.
 - Prove a suspected defect by running the program, or one test, on the input
