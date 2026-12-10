@@ -14,8 +14,8 @@ wave.
    - call `EnterWorktree` with its working tree, unless you're already there;
    - trust the ledger and `git log` over your memory;
    - if a builder is still running, wait for its report;
-   - a group with a `Group` line and no `done` lines is open. Once its builder
-     has reported, review it, as in Build;
+   - a group with a `Group` line and no `done` or `set aside` lines is open. Once
+     its builder has reported, review it, as in Build;
    - uncommitted changes are unfinished work. Look at them and carry on from them;
    - go on at the first task with no `done` or `set aside` line. With none left, go
      on at Finish.
@@ -134,7 +134,8 @@ yourself. Later builders that fix its findings add none.
 
 - **A question:** decide it by the standard, the sound way, even when that costs
   more, and add a `Ruling:` line. When the sound way needs files outside the
-  group, the ruling widens the group.
+  group, the ruling widens the group. A tangle in code the work doesn't change is
+  an `Idea:` line.
 - **A spec that asks for a shortcut** it doesn't record as the owner's decision:
   rule for the sound way.
 - **Extra work or a better approach:** add it only if what the spec builds would be
