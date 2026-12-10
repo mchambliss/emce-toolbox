@@ -29,6 +29,21 @@ absolute() {
   printf '%s/%s\n' "$dir" "$(basename -- "$1")"
 }
 
+# name_spec <spec>: sets path, builds_on and FILL_SPEC. An outline names the spec
+# it builds on, from the top of the working tree, on a "Spec: " line before its
+# first "## " heading.
+name_spec() {
+  local named
+  path=$(absolute "$1") || fail "cannot read $1"
+  FILL_SPEC="\`$path\`"
+  named=$(awk '/^## / { exit } index($0, "Spec: ") == 1 { print substr($0, 7); exit }' "$path")
+  builds_on=""
+  [ -n "$named" ] || return 0
+  case "$named" in /*) ;; *) named="$top/$named" ;; esac
+  builds_on=$(absolute "$named") || fail "cannot read $named"
+  FILL_SPEC="$FILL_SPEC, an outline, and \`$builds_on\`, the spec it builds on"
+}
+
 # commit <ref>: its full hash, when it names a commit.
 commit() {
   git rev-parse -q --verify "$1^{commit}" 2> /dev/null
@@ -58,8 +73,12 @@ fill() {
 # Each line: a fill's name, and the plugin file that fills it in whole.
 FILE_FILLS='STANDARD contracts/standard.md
 SPECFORM contracts/spec.md
+STREAMS contracts/streams.md
 GRADES contracts/findings.md
 SANDBOX harness/sandbox.md'
+
+# The fills set empty in place of their files.
+empty_fills=""
 
 # fill_from_files <template>: exports FILL_<name> for each line of FILE_FILLS
 # whose @<name>@ the template holds.
@@ -67,6 +86,7 @@ fill_from_files() {
   local name file text
   while read -r name file; do
     grep -qF -- "@$name@" "$1" 2> /dev/null || continue
+    case " $empty_fills " in *" $name "*) export "FILL_$name="; continue ;; esac
     text=$(cat -- "$root/$file" 2> /dev/null) || fail "cannot read $root/$file"
     export "FILL_$name=$text"
   done <<< "$FILE_FILLS"
@@ -124,10 +144,19 @@ top=$(git rev-parse --show-toplevel 2> /dev/null) || fail "not in a git reposito
 export FILL_TREE=$top
 
 if [ "$kind" = spec ]; then
-  path=$(absolute "$doc") || fail "cannot read $doc"
+  name_spec "$doc"
   name=$(basename -- "$path" .md)
-  export FILL_SPEC="\`$path\`" FILL_SCOPE="${wave:+the outline of wave $wave}"
-  FILL_SCOPE=${FILL_SCOPE:-the whole spec}
+  if [ -n "$builds_on" ]; then
+    FILL_SCOPE='this outline, against the spec it builds on and the outlines approved beside it'
+  elif grep -q '^## Parallel streams[[:space:]]*$' "$path"; then
+    FILL_SCOPE='the whole spec, and the seam outlines its cut points at'
+    [ -z "$wave" ] || FILL_SCOPE="wave $wave's cut and its seam outlines, against the rest of the spec"
+  else
+    empty_fills=STREAMS
+    FILL_SCOPE='the whole spec'
+    [ -z "$wave" ] || FILL_SCOPE="the outline of wave $wave, against the rest of the spec"
+  fi
+  export FILL_SPEC FILL_SCOPE
   write_prompt "$top/.toolbox/$name${wave:+-wave-$wave}/review-spec.md" spec
   exit 0
 fi
@@ -146,10 +175,7 @@ else
   folder="$top/.toolbox/${branch//\//-}"
 fi
 FILL_SPEC='none. Judge the change by its commit messages'
-if [ -n "$spec" ]; then
-  path=$(absolute "$spec") || fail "cannot read $spec"
-  FILL_SPEC="\`$path\`"
-fi
+[ -z "$spec" ] || name_spec "$spec"
 
 if [ "$kind" = group ]; then
   base=$(from_ledger "Group $group: from ")

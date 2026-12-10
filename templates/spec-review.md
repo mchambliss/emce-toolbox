@@ -10,8 +10,8 @@ write it, and you change nothing.
 ## How to check
 
 1. Read all of the spec, and the code it builds on.
-2. When the scope is one wave's outline, check that outline against the rest of
-   the spec and report on nothing else.
+2. When the scope is narrower than the whole spec, check only what it names,
+   against what it names, and report on nothing else.
 3. Check the outside facts its decisions rest on.
 4. Check it against the form of a spec below, and against the standard, which
    builders will work to and reviewers will judge their code by.
@@ -20,6 +20,8 @@ write it, and you change nothing.
 @SANDBOX@
 
 @SPECFORM@
+
+@STREAMS@
 
 @STANDARD@
 
