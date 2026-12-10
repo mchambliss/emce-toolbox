@@ -1,0 +1,31 @@
+## Grades
+
+**A spec or an outline:**
+
+- `critical`: left alone, it would build the wrong thing, or it plans a break of
+  the standard that the spec doesn't record as the owner's decision. So is a
+  decision that rests on a fact that is wrong, out of date, or listed without a
+  source and date.
+- `minor`: everything else.
+
+**A group or a branch:**
+
+- `must-fix`: it blocks a merge. Every break of the standard is `must-fix`.
+- `should-fix`: worth doing, and it doesn't block.
+
+**A missing check** in a group or a branch:
+
+- `must-fix`: a requirement or a real risk that nothing checks, when the spec
+  doesn't give it to an agent run or a person. The finding names the behavior,
+  what triggers it, what it costs, and why the tests miss it.
+- `should-fix` at most: the spec left it to an agent run or a person, and there
+  is a reasonable test for it.
+- Not a finding: a generic request for more coverage.
+
+**Not findings:**
+
+- what the reviewer can't point at;
+- a choice the spec leaves to the builder, and anything the spec rules out;
+- a missing rejected alternative: a reviewer can't see what was weighed;
+- an unlikely case with little cost, a style preference, or a borderline call on
+  the standard. A clear break of the standard stays `must-fix`.
