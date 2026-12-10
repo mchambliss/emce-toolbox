@@ -1,5 +1,5 @@
-# Tests that the harness-neutral files name nothing of one harness. Sourced by
-# tests/emce-toolbox.test.sh.
+# Tests that shared/ names nothing of one harness, and that the plugin's files
+# reach who reads them. Sourced by tests/emce-toolbox.test.sh.
 
 # Whole words, case-sensitive. A new term of one harness joins its list.
 LAYERS_CLAUDE_CODE=(Claude claude Opus opus Sonnet sonnet Haiku Fable
@@ -13,21 +13,9 @@ LAYERS_ANTIGRAVITY=(Antigravity antigravity agy Gemini gemini flash flash_lite
   SUBAGENT-STOP always_on inheritCustomizations PreInvocation PLUGIN_ROOT
   conversationId rootConversationId "<plugin-root>")
 
-# layers_files <root>: each path shared-files.txt lists there, with a path that
-# ends in / standing for every file under it but dotfiles, such as .DS_Store.
-layers_files() {
-  local path
-  while IFS= read -r path || [ -n "$path" ]; do
-    case "$path" in
-      '') ;;
-      */) if [ -d "$1/$path" ]; then
-            (cd "$1" && find "${path%/}" -type f ! -name '.*') | LC_ALL=C sort
-          else
-            printf '%s\n' "$path"
-          fi ;;
-      *) printf '%s\n' "$path" ;;
-    esac
-  done < "$1/shared-files.txt"
+# layers_shared <shared folder>: each file that a build takes from it.
+layers_shared() {
+  (cd "$1" && find . ! -type d ! -name .DS_Store) | sed 's|^\./||' | LC_ALL=C sort
 }
 
 # layers_pattern <word>: a regex for the word whole. The boundary applies only
@@ -71,31 +59,23 @@ layers_resolves() {
   return 1
 }
 
-# layers_findings <root>: a line for each listed path that is missing, each
-# harness word in a listed file, even across a line break, frontmatter in rules,
-# habits or a contract, and each plugin form where it doesn't resolve. Files in
-# contracts/ and harness/ name no plugin file at all.
+# layers_findings <shared folder> <plugin>: a line for each harness word in a
+# shared file, even across a line break, and in the plugin, for frontmatter in
+# rules, habits or a contract, and each plugin form where it doesn't resolve.
+# Files in contracts/ and harness/ name no plugin file at all.
 layers_findings() {
-  local root=$1 file text word
-  if [ ! -f "$root/shared-files.txt" ]; then
-    printf 'shared-files.txt is missing\n'
-    return
-  fi
+  local shared=$1 plugin=$2 file text word
   while IFS= read -r file; do
-    if [ ! -f "$root/$file" ]; then
-      printf '%s is listed, and missing\n' "$file"
-      continue
-    fi
-    text=$(tr -s '\n ' ' ' < "$root/$file")
+    text=$(tr -s '\n ' ' ' < "$shared/$file")
     layers_names "$file" "$text" "Claude Code" "${LAYERS_CLAUDE_CODE[@]}"
     layers_names "$file" "$text" "Antigravity" "${LAYERS_ANTIGRAVITY[@]}"
-  done < <(layers_files "$root")
+  done < <(layers_shared "$shared")
   while IFS= read -r file; do
     case "$file" in
       rules.md | habits.md | contracts/*)
-        [ "$(head -n 1 "$root/$file")" != --- ] || printf '%s has frontmatter\n' "$file" ;;
+        [ "$(head -n 1 "$plugin/$file")" != --- ] || printf '%s has frontmatter\n' "$file" ;;
     esac
-    text=$(tr -s '\n ' ' ' < "$root/$file")
+    text=$(tr -s '\n ' ' ' < "$plugin/$file")
     for word in '@ROOT@' 'CLAUDE_PLUGIN_ROOT' "this file's folder" 'emce-toolbox:'; do
       case "$text" in *"$word"*) ;; *) continue ;; esac
       case "$file" in
@@ -103,16 +83,15 @@ layers_findings() {
         *) layers_resolves "$file" "$word" || printf "%s holds %s, which doesn't resolve there\n" "$file" "$word" ;;
       esac
     done
-  done < <(layers_text "$root")
+  done < <(layers_text "$plugin")
 }
 
-test_neutral_files_name_nothing_of_one_harness() {
-  local finding root="$TEST_TMP/plugin"
-  cp -R "$PLUGIN" "$root" && cp "$REPO_ROOT/shared-files.txt" "$root/" || return 1
-  assert_contains "$(layers_files "$root")" "contracts/standard.md" "the neutral files"
+test_shared_files_name_nothing_of_one_harness() {
+  local finding
+  assert_contains "$(layers_shared "$REPO_ROOT/shared")" "contracts/standard.md" "the shared files"
   while IFS= read -r finding; do
     [ -n "$finding" ] && _fail "$finding"
-  done < <(layers_findings "$root")
+  done < <(layers_findings "$REPO_ROOT/shared" "$PLUGIN")
 }
 
 test_each_contract_and_harness_file_reaches_a_reader() {
@@ -126,31 +105,32 @@ test_each_contract_and_harness_file_reaches_a_reader() {
 }
 
 test_layers_check_finds_each_fault() {
-  local root="$TEST_TMP/plugin"
+  local shared="$TEST_TMP/shared" plugin="$TEST_TMP/plugin"
   LAYERS_CLAUDE_CODE+=('$ARGUMENTS' 'Task(')
-  mkdir -p "$root/contracts/deep" "$root/harness" "$root/steps" "$root/skills/s" "$root/agents" \
-    "$root/templates" || return 1
-  printf 'rules.md\ncontracts/\nsteps/gone.md' > "$root/shared-files.txt"
-  printf 'Run it with the Bash\n  tool, as Task(x) with $ARGUMENTS. Read `@ROOT@/x`.\n' > "$root/rules.md"
-  printf 'Ask agy.\n' > "$root/contracts/deep/form.md"
-  printf -- '---\nname: x\n---\n\nText.\n' > "$root/contracts/front.md"
+  mkdir -p "$shared/contracts/deep" "$shared/bin" || return 1
+  printf '#!/bin/bash\necho gemini\n' > "$shared/bin/run"
+  printf 'Run it with the Bash\n  tool, as Task(x) with $ARGUMENTS. Read `@ROOT@/x`.\n' > "$shared/rules.md"
+  printf 'Ask agy.\n' > "$shared/contracts/deep/form.md"
+  printf -- '---\nname: x\n---\n\nText.\n' > "$shared/contracts/front.md"
   printf 'Read `${CLAUDE_PLUGIN_ROOT}/x` from <plugin-root>, not agyx or the pros.\n' \
-    > "$root/contracts/paths.md"
+    > "$shared/contracts/paths.md"
+  printf 'Ask agy for `@ROOT@/x`.\n' > "$shared/contracts/.DS_Store"
+  cp -R "$shared" "$plugin" && mkdir "$plugin/harness" "$plugin/steps" "$plugin/agents" "$plugin/templates" &&
+    mkdir -p "$plugin/skills/s" || return 1
   printf "Claude reads \`@ROOT@/x\`, then \`y.md\` in this\n  file's folder, with \`emce-toolbox:build\`.\n" \
-    > "$root/harness/shell.md"
+    > "$plugin/harness/shell.md"
   printf "Gemini reads \`@ROOT@/x\` and \`\${CLAUDE_PLUGIN_ROOT}/y\`, from this\n  file's folder.\n" \
-    > "$root/steps/other.md"
+    > "$plugin/steps/other.md"
   printf -- '---\nname: s\n---\n\nRead `${CLAUDE_PLUGIN_ROOT}/x`, `@ROOT@/y` and `emce-toolbox:build`.\n' \
-    > "$root/skills/s/SKILL.md"
-  printf "Read \`\${CLAUDE_PLUGIN_ROOT}/x\` and \`y.md\` in this file's folder.\n" > "$root/agents/a.md"
-  printf "Fill @SPEC@ from \`y.md\` in this file's folder.\n" > "$root/templates/t.md"
-  printf 'Ask agy for `@ROOT@/x`.\n' | tee "$root/contracts/.DS_Store" > "$root/harness/.DS_Store"
-  assert_eq "rules.md names Bash tool, of Claude Code
-rules.md names \$ARGUMENTS, of Claude Code
-rules.md names Task(, of Claude Code
+    > "$plugin/skills/s/SKILL.md"
+  printf "Read \`\${CLAUDE_PLUGIN_ROOT}/x\` and \`y.md\` in this file's folder.\n" > "$plugin/agents/a.md"
+  printf "Fill @SPEC@ from \`y.md\` in this file's folder.\n" > "$plugin/templates/t.md"
+  assert_eq "bin/run names gemini, of Antigravity
 contracts/deep/form.md names agy, of Antigravity
 contracts/paths.md names <plugin-root>, of Antigravity
-steps/gone.md is listed, and missing
+rules.md names Bash tool, of Claude Code
+rules.md names \$ARGUMENTS, of Claude Code
+rules.md names Task(, of Claude Code
 agents/a.md holds this file's folder, which doesn't resolve there
 contracts/front.md has frontmatter
 contracts/paths.md holds CLAUDE_PLUGIN_ROOT, and files there name no plugin file
@@ -160,5 +140,5 @@ harness/shell.md holds emce-toolbox:, and files there name no plugin file
 skills/s/SKILL.md holds @ROOT@, which doesn't resolve there
 steps/other.md holds @ROOT@, which doesn't resolve there
 steps/other.md holds CLAUDE_PLUGIN_ROOT, which doesn't resolve there
-templates/t.md holds this file's folder, which doesn't resolve there" "$(layers_findings "$root")" "the findings"
+templates/t.md holds this file's folder, which doesn't resolve there" "$(layers_findings "$shared" "$plugin")" "the findings"
 }
