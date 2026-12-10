@@ -141,36 +141,46 @@ sc_agent() {
       {type: "assistant", effort: $effort, message: {model: "claude-opus-5-5", content: []}}' > "agents/agent-$1.jsonl"
 }
 
-test_judge_agents_checks_model_effort_tools_and_habits() {
-  local habits
+test_judge_agents_checks_model_effort_tools_and_what_each_agent_gets() {
+  local habits standard shell
   habits=$(cat "$REPO_ROOT/habits.md")
+  standard=$(cat "$REPO_ROOT/contracts/standard.md")
+  shell=$(cat "$REPO_ROOT/harness/shell.md")
   sc_judge_agents() { judge_agents stream.jsonl saved.jsonl agents; }
   { sc_start '.model = "claude-sonnet-5-5"'; sc_call Agent '{"subagent_type": "emce-toolbox:builder"}' done; } > stream.jsonl
   printf '{"type":"assistant","effort":"low","message":{"model":"claude-sonnet-5-5","content":[]}}\n' > saved.jsonl
-  sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits"
+  sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits $standard $shell"
   assert_contains "$(sc_judge_agents)" "the reviewer did not run"
-  sc_agent reviewer xhigh WebSearch,Bash,Read
+  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell"
   assert_eq right "$(sc_judge_agents)"
 
-  sc_agent reviewer high WebSearch,Bash,Read
+  sc_agent reviewer high WebSearch,Bash,Read "$shell"
   assert_contains "$(sc_judge_agents)" "the reviewer ran at effort"
-  sc_agent reviewer xhigh NotebookEdit,Bash,Read
+  sc_agent reviewer xhigh NotebookEdit,Bash,Read "$shell"
   assert_contains "$(sc_judge_agents)" "the reviewer has a tool" "a deferred tool"
-  sc_agent reviewer xhigh WebSearch
+  sc_agent reviewer xhigh WebSearch "$shell"
   assert_contains "$(sc_judge_agents)" "the reviewer lacks" "a transcript that doesn't list the tools"
-  sc_agent reviewer xhigh WebSearch,Bash,Read "$habits"
-  assert_contains "$(sc_judge_agents)" "the reviewer got habits.md"
+  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell $habits"
+  assert_eq "wrong: the reviewer got habits.md" "$(sc_judge_agents)"
+  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell $standard"
+  assert_eq "wrong: the reviewer got contracts/standard.md" "$(sc_judge_agents)"
   sc_agent reviewer xhigh WebSearch,Bash,Read
+  assert_eq "wrong: the reviewer did not get harness/shell.md" "$(sc_judge_agents)"
+  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell"
 
-  sc_agent builder high NotebookEdit,Bash,Edit,Write
-  assert_contains "$(sc_judge_agents)" "the builder did not get habits.md"
-  sc_agent builder high Agent,Bash,Edit,Write "$habits"
+  sc_agent builder high NotebookEdit,Bash,Edit,Write "$standard $shell"
+  assert_eq "wrong: the builder did not get habits.md" "$(sc_judge_agents)"
+  sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits $shell"
+  assert_eq "wrong: the builder did not get contracts/standard.md" "$(sc_judge_agents)"
+  sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits $standard"
+  assert_eq "wrong: the builder did not get harness/shell.md" "$(sc_judge_agents)"
+  sc_agent builder high Agent,Bash,Edit,Write "$habits $standard $shell"
   assert_contains "$(sc_judge_agents)" "the builder has a tool"
-  sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits"
+  sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits $standard $shell"
   sed 's/claude-opus-5-5/claude-sonnet-5-5/' agents/agent-builder.jsonl > changed
   mv changed agents/agent-builder.jsonl
   assert_contains "$(sc_judge_agents)" "the builder ran on"
-  sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits"
+  sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits $standard $shell"
 
   printf '{"type":"assistant","effort":"high","message":{"content":[]}}\n' > saved.jsonl
   assert_contains "$(sc_judge_agents)" "the session itself runs at effort"

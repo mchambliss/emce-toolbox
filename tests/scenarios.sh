@@ -11,7 +11,8 @@
 # - A request must start the skill or steps file in the table. One wrong run in 11
 #   is allowed, and loading an optional part unasked never is.
 # - agents: from a session on another model and effort, the builder and the reviewer
-#   get their own model, effort and tools, and only the builder gets habits.md.
+#   get their own model, effort and tools. The builder gets habits.md,
+#   contracts/standard.md and harness/shell.md, and the reviewer only the last.
 # - compaction: after /compact in the middle of a build, the session has its ledger,
 #   and loads the build skill and reads the spec before its next edit.
 #

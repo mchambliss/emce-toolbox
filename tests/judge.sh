@@ -152,24 +152,30 @@ judge_agents() {
 
 # judge_agent builder|reviewer <its jsonl>: prints what is wrong, or nothing.
 judge_agent() {
-  local effort habits has lacks
+  local effort gets has lacks file marks
   case "$1" in
-    builder) effort=high habits=true has="Bash Edit Write" lacks="Agent Task" ;;
-    reviewer) effort=xhigh habits=false has="Bash Read" lacks="Agent Task Edit Write NotebookEdit" ;;
+    builder) effort=high gets="habits.md contracts/standard.md harness/shell.md" has="Bash Edit Write" lacks="Agent Task" ;;
+    reviewer) effort=xhigh gets="harness/shell.md" has="Bash Read" lacks="Agent Task Edit Write NotebookEdit" ;;
   esac
+  marks=$(for file in habits.md contracts/standard.md harness/shell.md; do
+    jq -n --arg file "$file" --arg mark "$(mark "$JUDGE_ROOT/$file")" '{($file): $mark}'
+  done | jq -s add)
   transcript "$2" '
     [$ev[] | select(.type == "assistant" and .message.model != "<synthetic>")] as $turns
     | ([$turns[].message.model] | unique) as $models
     | ([$turns[].effort] | unique) as $efforts
     | [$ev[] | (select(.type == "api-request-shape") | .shape.tools[].name),
                (select(.type == "attachment") | .attachment.addedNames[]?)] as $tools
+    | ($gets | split(" ")) as $gets
+    | ($ev | texts) as $text
+    | [$marks | to_entries[] | .value as $mark | select((.key | IN($gets[])) != ($text | shows($mark))) | .key] as $wrong
     | if $models | length != 1 or (.[0] | startswith("claude-opus-") | not) then "the \($name) ran on \($models)"
       elif $efforts != [$effort] then "the \($name) ran at effort \($efforts)"
       elif ($has | split(" ")) - $tools != [] then "the \($name) lacks \(($has | split(" ")) - $tools)"
       elif ($lacks | split(" ")) - $tools != ($lacks | split(" ")) then "the \($name) has a tool it must not have: \($tools)"
-      elif ($ev | texts | shows($mark)) != $habits then "the \($name) \(if $habits then "did not get" else "got" end) habits.md"
-      else empty end' --arg name "$1" --arg effort "$effort" --argjson habits "$habits" \
-    --arg has "$has" --arg lacks "$lacks" --arg mark "$(mark "$JUDGE_ROOT/habits.md")"
+      elif $wrong != [] then "the \($name) \(if $wrong[0] | IN($gets[]) then "did not get" else "got" end) \($wrong[0])"
+      else empty end' --arg name "$1" --arg effort "$effort" --arg gets "$gets" \
+    --arg has "$has" --arg lacks "$lacks" --argjson marks "$marks"
 }
 
 # judge_compaction <the /compact jsonl> <the next step's jsonl> <spec>
