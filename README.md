@@ -70,7 +70,7 @@ loses Claude Code's built-in rules.
 | The same, ending "just dive in" | No questions and no approval: a short spec, then the build |
 | A small change | Claude makes it, runs the checks and commits |
 | Help with a bug or a failing test | Claude finds the cause before it fixes anything |
-| An approved spec to be built, or a build to go on | A build in its own worktree, reviewed at the end. Then you get a report, and one question: merge, or keep the branch? |
+| An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? |
 | Tests or CI | Claude surveys the project and proposes what it needs |
 | A review by Gemini or Claude | The review, with each finding checked |
 | Parallel sessions | The session coordinates others that build a spec at the same time. This needs the Claude desktop app |
@@ -88,8 +88,8 @@ loses Claude Code's built-in rules.
 
 | Part | Does |
 |---|---|
-| `rules.md`, `habits.md` | The rules and testing habits that every session starts with |
-| `hooks/` | Loads those two, gives builders the habits, and shows an unfinished build after a compaction |
+| `rules.md`, `habits.md` | The rules, the testing habits and the standard for design and tests that every session starts with |
+| `hooks/` | Loads those two, gives builders the habits and the standard, and shows an unfinished build after a compaction |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
 | `steps/` | Later stages, read when Claude gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
 | `templates/` | The review prompts, and the documents for parallel sessions |
