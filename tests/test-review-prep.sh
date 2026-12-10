@@ -286,3 +286,80 @@ test_review_prep_without_the_standard() {
   rp_expect_fail "cannot find the standard in $TEST_TMP/plugin/habits.md"
   assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
 }
+
+# rp_groups: two groups committed one after the other, on a ledger with a part
+# of its own, where group 1 was started twice; sets RP_BASE, RP_FIRST and
+# RP_SECOND.
+rp_groups() {
+  rp_setup || return 1
+  RP_BASE=$(rp_head)
+  printf 'two\n' > "$RP_REPO/two.txt"
+  rp_commit "group 1" || return 1
+  RP_FIRST=$(rp_head)
+  printf 'three\n' > "$RP_REPO/three.txt"
+  rp_commit "group 2" || return 1
+  RP_SECOND=$(rp_head)
+  rp_ledger 'Part: all of it' 'Base: main' "Group 1: from $RP_MAIN" "Group 1: from $RP_BASE" \
+    "Group 2: from $RP_FIRST" "Group 11: from $RP_MAIN"
+}
+
+test_review_prep_group() {
+  rp_groups || return 1
+  RP_CWD="$RP_REPO/sub" rp_run group --ledger ../.toolbox/thing/progress.md --group 1 --tip HEAD~1
+  rp_expect "$RP_REPO/.toolbox/thing/review-group-1.md" "$RP_BASE..$RP_FIRST" || return
+  assert_contains "$RP_PROMPT" "\`$RP_BASE..$RP_FIRST\`" "the commits"
+  assert_contains "$RP_PROMPT" "\`$RP_REPO/docs/specs/thing.md\`" "the spec's path"
+  assert_contains "$RP_PROMPT" ": group 1
+" "the part"
+  assert_not_contains "$RP_PROMPT" "all of it" "the ledger's part"
+  assert_contains "$RP_PROMPT" "\`$RP_LEDGER\`" "the ledger's path"
+  rp_expect_standard "group prompt"
+
+  rp_run group --ledger "$RP_LEDGER" --group 2
+  rp_expect "$RP_REPO/.toolbox/thing/review-group-2.md" "$RP_FIRST..$RP_SECOND" || return
+  assert_contains "$RP_PROMPT" ": group 2
+" "the part"
+}
+
+test_review_prep_group_failures_change_nothing() {
+  local args other
+  rp_groups || return 1
+  for args in "group" "group --group 1" "group --ledger $RP_LEDGER" "group --ledger $RP_LEDGER --group 2/x" \
+    "group --ledger $RP_LEDGER --group -1" "group --ledger $RP_LEDGER --group 1 --base $RP_BASE" \
+    "group --ledger $RP_LEDGER --group 1 --part x" "branch --base main --group 1" "branch --base main --tip HEAD"; do
+    # shellcheck disable=SC2086 # each case is split into its arguments
+    rp_run $args
+    rp_expect_fail "usage: review-prep "
+    assert_contains "$RP_OUT" "group --ledger <ledger> --group <n> [--tip <commit>]" "the usage line"
+  done
+  rp_run group --ledger "$RP_LEDGER" --group ""
+  rp_expect_fail "usage: review-prep "
+
+  git -C "$RP_REPO" checkout -q -b other main
+  printf 'other\n' > "$RP_REPO/other.txt"
+  rp_commit "add other"
+  other=$(rp_head)
+  git -C "$RP_REPO" checkout -q feat/x
+  printf '%s\n' "Group 3: from no-such-ref" "Group 4: from $RP_BASE^{tree}" "Group 5: from $RP_SECOND" \
+    "Group 6: from $other" >> "$RP_LEDGER"
+
+  rp_run group --ledger "$RP_LEDGER" --group 7
+  rp_expect_fail "no Group 7 line in $RP_LEDGER"
+  rp_run group --ledger "$RP_LEDGER" --group 3
+  rp_expect_fail "no-such-ref"
+  rp_run group --ledger "$RP_LEDGER" --group 1 --tip no-such-ref
+  rp_expect_fail "no-such-ref"
+  rp_run group --ledger "$RP_LEDGER" --group 4
+  rp_expect_fail "$RP_BASE^{tree}"
+  rp_run group --ledger "$RP_LEDGER" --group 5
+  rp_expect_fail "$RP_SECOND"
+  rp_run group --ledger "$RP_LEDGER" --group 2 --tip "$RP_BASE"
+  rp_expect_fail "$RP_FIRST"
+  rp_run group --ledger "$RP_LEDGER" --group 6
+  rp_expect_fail "$other"
+
+  printf 'four\n' > "$RP_REPO/four.txt"
+  rp_run group --ledger "$RP_LEDGER" --group 1
+  rp_expect_fail "uncommitted"
+  assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
+}

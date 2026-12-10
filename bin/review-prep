@@ -2,8 +2,11 @@
 # review-prep: fills in the prompt for a review.
 #   review-prep spec --doc <spec> [--wave <n>]
 #   review-prep branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>]
-# For a branch, the ledger gives what isn't passed. Prints prompt=<path>, and
-# for a branch range=<base>..<tip>. With a ledger, uncommitted work is a failure.
+#   review-prep group --ledger <ledger> --group <n> [--tip <commit>]
+# For a branch, the ledger gives what isn't passed. For a group, the base is the
+# commit on the ledger's last "Group <n>: from <commit>" line. Prints
+# prompt=<path>, and for a branch or a group range=<base>..<tip>. With a ledger,
+# uncommitted work is a failure.
 # On failure it prints one "fail <reason>" line, exits 1 and changes nothing.
 
 set -u
@@ -14,7 +17,7 @@ fail() {
 }
 
 usage() {
-  fail 'usage: review-prep spec --doc <spec> [--wave <n>] | branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>]'
+  fail 'usage: review-prep spec --doc <spec> [--wave <n>] | branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>] | group --ledger <ledger> --group <n> [--tip <commit>]'
 }
 
 # absolute <file>: its full path, because reviewers start at the top of the
@@ -26,9 +29,19 @@ absolute() {
   printf '%s/%s\n' "$dir" "$(basename -- "$1")"
 }
 
-# from_ledger <label>: the text of the ledger's first line that starts with it.
+# commit <ref>: its full hash, when it names a commit.
+commit() {
+  git rev-parse -q --verify "$1^{commit}" 2> /dev/null
+}
+
+# from_ledger <label> [last]: the text of the ledger's first line that starts
+# with it, or of its last.
 from_ledger() {
-  [ -z "$ledger" ] || awk -v label="$1" 'index($0, label) == 1 { print substr($0, length(label) + 1); exit }' "$ledger"
+  [ -z "$ledger" ] || awk -v label="$1" -v last="${2:-}" 'index($0, label) == 1 {
+      text = substr($0, length(label) + 1)
+      if (last == "") { print text; exit }
+    }
+    END { if (last != "") print text }' "$ledger"
 }
 
 # fill <template>: replaces each @NAME@ with $FILL_NAME, in one pass and
@@ -56,15 +69,16 @@ standard() {
     END { exit !found }' "$root/habits.md" 2> /dev/null
 }
 
-# write_prompt <folder>: writes the prompt and prints its path.
+# write_prompt <prompt> <template name>: writes the prompt and prints its path.
 write_prompt() {
-  local template text prompt="$1/review-$kind.md"
-  template="$root/templates/$kind-review.md"
+  local prompt="$1" folder template text
+  folder=$(dirname -- "$prompt")
+  template="$root/templates/$2-review.md"
   FILL_STANDARD=$(standard) || fail "cannot find the standard in $root/habits.md"
   export FILL_STANDARD
   text=$(fill "$template") || fail "cannot fill in $template"
-  mkdir -p "$1" 2> /dev/null || fail "cannot write $prompt"
-  case "$1" in
+  mkdir -p "$folder" 2> /dev/null || fail "cannot write $prompt"
+  case "$folder" in
     "$top"/.toolbox/*)
       [ -e "$top/.toolbox/.gitignore" ] || { printf '*\n' > "$top/.toolbox/.gitignore"; } 2> /dev/null \
         || fail "cannot write $top/.toolbox/.gitignore"
@@ -76,16 +90,18 @@ write_prompt() {
 
 kind=${1:-}
 [ "$#" -eq 0 ] || shift
-doc="" wave="" spec="" ledger="" base="" part=""
+doc="" wave="" spec="" ledger="" base="" part="" group="" tip=""
 while [ "$#" -gt 0 ]; do
   [ -n "${2:-}" ] || usage
   case "$kind $1" in
     'spec --doc') doc=$2 ;;
     'spec --wave') wave=$2 ;;
     'branch --spec') spec=$2 ;;
-    'branch --ledger') ledger=$2 ;;
+    'branch --ledger' | 'group --ledger') ledger=$2 ;;
     'branch --base') base=$2 ;;
     'branch --part') part=$2 ;;
+    'group --group') group=$2 ;;
+    'group --tip') tip=$2 ;;
     *) usage ;;
   esac
   shift 2
@@ -93,6 +109,10 @@ done
 case "$kind" in
   spec) [ -n "$doc" ] || usage ;;
   branch) ;;
+  group)
+    [ -n "$ledger" ] || usage
+    case "$group" in '' | *[!0-9]*) usage ;; esac
+    ;;
   *) usage ;;
 esac
 case "$wave" in *[!0-9]*) usage ;; esac
@@ -106,7 +126,7 @@ if [ "$kind" = spec ]; then
   name=$(basename -- "$path" .md)
   export FILL_SPEC="\`$path\`" FILL_SCOPE="${wave:+the outline of wave $wave}"
   FILL_SCOPE=${FILL_SCOPE:-the whole spec}
-  write_prompt "$top/.toolbox/$name${wave:+-wave-$wave}"
+  write_prompt "$top/.toolbox/$name${wave:+-wave-$wave}/review-spec.md" spec
   exit 0
 fi
 
@@ -129,18 +149,31 @@ if [ -n "$spec" ]; then
   FILL_SPEC="\`$path\`"
 fi
 
-base=${base:-$(from_ledger 'Base: ')}
-[ -n "$base" ] || fail "no base branch: pass --base"
-start=$(git merge-base "$base" HEAD 2> /dev/null) || fail "no common commit of $base and HEAD"
-tip=$(git rev-parse HEAD)
-[ "$start" != "$tip" ] || fail "no commits on this branch since $base"
+if [ "$kind" = group ]; then
+  base=$(from_ledger "Group $group: from " last)
+  [ -n "$base" ] || fail "no Group $group line in $ledger"
+  tip=${tip:-HEAD}
+  start=$(commit "$base") || fail "not a commit: $base"
+  end=$(commit "$tip") || fail "not a commit: $tip"
+  [ "$start" != "$end" ] || fail "no commits from $base to $tip"
+  git merge-base --is-ancestor "$start" "$end" 2> /dev/null || fail "$base is not an ancestor of $tip"
+  part="group $group"
+  prompt="$folder/review-group-$group.md"
+else
+  base=${base:-$(from_ledger 'Base: ')}
+  [ -n "$base" ] || fail "no base branch: pass --base"
+  start=$(git merge-base "$base" HEAD 2> /dev/null) || fail "no common commit of $base and HEAD"
+  end=$(git rev-parse HEAD)
+  [ "$start" != "$end" ] || fail "no commits on this branch since $base"
+  prompt="$folder/review-branch.md"
+fi
 if [ -n "$ledger" ]; then
   changes=$(git status --porcelain --untracked-files=normal 2> /dev/null) || fail "git status failed"
   [ -z "$changes" ] || fail "uncommitted work, which the review would miss: see git status"
 fi
 
 part=${part:-$(from_ledger 'Part: ')}
-export FILL_SPEC FILL_RANGE="$start..$tip" FILL_PART="${part:-all of it}" FILL_LEDGER="${ledger:+\`$ledger\`}"
+export FILL_SPEC FILL_RANGE="$start..$end" FILL_PART="${part:-all of it}" FILL_LEDGER="${ledger:+\`$ledger\`}"
 FILL_LEDGER=${FILL_LEDGER:-none}
-write_prompt "$folder"
+write_prompt "$prompt" branch
 printf 'range=%s\n' "$FILL_RANGE"
