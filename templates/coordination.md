@@ -145,8 +145,7 @@ review-prep branch --ledger "<ledger>" --part "<groups>"
 no branch review and no report. For the outline, you may edit the spec, and you have
 it reviewed as a spec. Give a follow-up to a builder, and have it reviewed by one
 `emce-toolbox:reviewer` agent, with the prompt from this command. Handle its findings
-as for a group. A reviewer who is gone is replaced with a new prompt from this
-command, as a follow-up has no `Group` line for `review-prep group`.
+as for a group.
 
 ```bash
 review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"

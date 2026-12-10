@@ -124,7 +124,7 @@ its findings add none.
        passing neither model nor effort;
      - when another round runs, resume the reviewer with `SendMessage`, naming
        the fixes' commits. If it is gone, start a fresh one with a new prompt
-       from `review-prep group`.
+       from the command that made the first.
   5. Then add the `done` lines.
 
   A build with one group skips steps 2 to 4: the branch review covers the same
@@ -189,8 +189,7 @@ Stop only for:
    committed, run the full check once, as at Start. If anything that passed at
    Start fails, give the fix to a builder, with the model rule from Build. Have
    the fix reviewed by one `emce-toolbox:reviewer` agent, with the prompt from
-   this command. Handle its findings as in step 4 of "After each report", except
-   that a reviewer who is gone is replaced with a new prompt from this command.
+   this command. Handle its findings as in step 4 of "After each report".
    Then run the full check again.
 
    ```bash
