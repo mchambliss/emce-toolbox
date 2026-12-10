@@ -88,6 +88,16 @@ test_neutral_files_name_nothing_of_one_harness() {
   done < <(layers_findings "$REPO_ROOT")
 }
 
+test_each_contract_and_harness_file_reaches_a_reader() {
+  local file
+  while IFS= read -r file; do
+    grep -qF -- "\`$file\`" "$REPO_ROOT/AGENTS.md" || _fail "AGENTS.md doesn't say who gets $file"
+    cat "$REPO_ROOT"/hooks/session-start "$REPO_ROOT"/hooks/hooks.json "$REPO_ROOT"/bin/review-prep \
+      "$REPO_ROOT"/skills/*/SKILL.md "$REPO_ROOT"/{agents,steps,templates}/*.md | grep -qF -- "$file" ||
+      _fail "nothing gives $file to a reader"
+  done < <(cd "$REPO_ROOT" && find contracts harness -type f ! -name '.*' | LC_ALL=C sort)
+}
+
 test_layers_check_finds_each_fault() {
   local root="$TEST_TMP/plugin"
   LAYERS_CLAUDE_CODE+=('$ARGUMENTS' 'Task(')

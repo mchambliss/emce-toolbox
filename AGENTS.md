@@ -33,17 +33,30 @@ layers from one repository.
   Harness rules map them to tools and settings.
 - **One source.** A rule that more than one role shares lives in its layer, and
   reaches roles by a hook, a fill or a read, never a copy.
-- Who gets each contract holds for every harness. How it gets there belongs to
-  the harness.
 - A reviewer judges only against a contract or the spec being built, and
   whoever writes that output receives the contract. A review template says only
   how to check. A rule only in a role's own file is never graded. A role that
   relies on part of an output names it as the contract does.
-- Delivery lives in `hooks/session-start`, `hooks/hooks.json`, the fills in
-  `bin/review-prep`, and the reads in procedures.
 - For a new or changed rule, put it in its layer first. For a contract, check
-  that every role that writes, checks or relies on it still gets it. A new term
-  of one harness joins the lists in `tests/test-layers.sh`.
+  that every role that writes, checks or relies on it still gets it, and keep
+  "Who gets what" current. A new term of one harness joins the lists in
+  `tests/test-layers.sh`.
+
+### Who gets what
+
+Who gets each text holds for every harness. How it gets there belongs to the
+harness: here, `hooks/session-start`, `hooks/hooks.json`, the fills in
+`bin/review-prep`, and the reads in procedures.
+
+| Text | Reaches |
+|---|---|
+| `rules.md`, `harness/rules.md`, `harness/shell.md`, `habits.md`, `contracts/standard.md` | Every session |
+| `habits.md`, `contracts/standard.md`, `harness/shell.md` | The builder |
+| `harness/shell.md` | The reviewer agent |
+| `contracts/standard.md`, `contracts/findings.md`, `harness/sandbox.md` | Every review prompt |
+| `contracts/spec.md` | Spec and outline review prompts, and whoever writes a spec or an outline |
+| `contracts/findings.md` | Whoever handles findings |
+| `contracts/ledger.md` | The build session |
 
 ## Writing the plugin's text
 
