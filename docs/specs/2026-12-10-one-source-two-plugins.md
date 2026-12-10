@@ -130,22 +130,27 @@ Only these may shape its folder.
 | Antigravity | So its plugin |
 |---|---|
 | Has its own formats for the manifest, hooks and agents' settings | Has its own of each |
-| Can't move a session into a worktree | Fills name the worktree in each command and path |
-| Has no tool that starts a session | Runs parallel streams as subagents |
+| Can't move a session into a worktree | Starts a build's commands with `cd "<worktree>" && `, and names files by their full paths |
+| Has no tool that starts a session | Runs each parallel stream as a subagent with a worktree of its own. The stream first makes itself a branch, since Antigravity deletes the one it gave when the subagent is killed |
 | Gives a subagent a model tier and no effort, and gets its report as a message | Has its own models rule and reporting fills |
 | Loads startup text from rules files, which reach subagents too | Includes the same startup files as Claude Code's hook prints, and says which part a subagent ignores |
 | Has no event for a compaction | Works it out from the conversation's log |
 | Fills in no plugin path, and names skills without a prefix | Has the build write each plugin path from the file's own folder, which Antigravity gives its agents, and drop `emce-toolbox:` |
-| May run commands in a sandbox with no network | Runs the Claude review outside it |
+| Has a sandbox for commands that blocks the network and writes to `.git` | Runs the Claude review, and git commands that write, outside it. The review keeps Claude Code's own read-only sandbox |
+| Gives git an editor that always fails | Turns the editor off where git would open one |
 
 Its outside reviewer is Claude, and its own reviewer is Gemini. Everyone that
 `AGENTS.md` lists for a text still gets it. Antigravity's agents see the rest of
 the startup text too: the setting that stops it also hides the project's own
 instructions from them.
 
-Two pieces of `emce-toolbox-agy` may come over: the script that runs Claude
-reviews, cut down, and the way it finds a compaction. Each is checked against
-Antigravity first.
+Two pieces of `emce-toolbox-agy` come over, each cut down: the script that runs
+Claude reviews, and the way it finds a compaction. Antigravity has no simpler way
+to do either.
+
+The outlines of waves 2 and 3 start from the Antigravity spikes in
+`docs/specs/2026-12-10-one-source-two-plugins-review.md`. Where it differs from
+this spec, the spec governs.
 
 ### Staying in step
 
@@ -223,10 +228,13 @@ fetched them from a local repository.
 | Antigravity runs the scripts in an installed plugin's `bin/` by name, but not those of a plugin in a workspace | `agy changelog`, and a live session |
 | Antigravity's rules files take 24,000 bytes each, and can include other files with `@[label](path)` | https://antigravity.google/docs/rules.md, and the include in a live session |
 | Antigravity's rules reach subagents by default. An agent with `inheritCustomizations: false` gets neither them nor the project's `AGENTS.md` | https://antigravity.google/docs/build-plugins.md, "Subagents", and a live session |
-| No Antigravity tool moves a session into a worktree or starts one. `invoke_subagent` can give a subagent a worktree of its own, which is removed when the subagent is killed. It takes `inherit`, `flash_lite`, `flash` or `pro`, and no effort | A live session's tool definitions, and https://antigravity.google/docs/subagents.md |
-| Antigravity's hook events are `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` and `Stop` | https://antigravity.google/docs/build-plugins.md, "Lifecycle hooks" |
-| Antigravity's sandbox has no network by default | https://antigravity.google/docs/sandbox.md |
-| Antigravity can run parallel streams as subagents | https://antigravity.google/docs/subagents.md, and `emce-toolbox-agy` does, says the owner |
+| No Antigravity tool moves a session into a worktree or starts one | A live session's tool definitions |
+| `invoke_subagent` takes `inherit`, `flash_lite`, `flash` or `pro`, and no effort. With the workspace `share`, it gives a subagent a worktree and a branch, and removes both when the subagent is killed. A branch the subagent made stays, and the subagent can merge it into `main` | https://antigravity.google/docs/subagents.md, and a live session |
+| Antigravity runs `cd "<folder>" && <command>` without asking, wherever it would run the command | The Antigravity spikes |
+| Antigravity's hook events are `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` and `Stop`. None tells of a compaction, but the conversation's log gains a `CHECKPOINT` line | https://antigravity.google/docs/hooks.md, and the Antigravity spikes |
+| Antigravity's sandbox has no network by default, and blocks writes to `.git`. Claude Code's own sandbox can't start inside it | https://antigravity.google/docs/sandbox.md, a live session, and the Antigravity spikes |
+| Antigravity's commands get `GIT_EDITOR=false` | A live session |
+| Antigravity's desktop app loads a plugin as the command line does. It keeps its own permission rules, and its agents have no option to leave the sandbox | The Antigravity spikes |
 | `git push --atomic` pushes every branch or none, and fails where the server can't | https://git-scm.com/docs/git-push |
 | Claude Code treats a project's `.claude/` as its own settings, and guards edits there | https://code.claude.com/docs/en/permission-modes.md, "Protected paths" |
 | Git can't hold the branches `claude` and `claude/x` together, and the desktop app's prefix here is `claude` | Tried, and the app's settings |
