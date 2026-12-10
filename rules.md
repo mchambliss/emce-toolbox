@@ -16,9 +16,10 @@ that you didn't.
 | Build an approved spec, or resume a build | the `emce-toolbox:build` skill |
 | Set up or improve tests, a test runner or CI | the `emce-toolbox:foundations` skill |
 
-**Outside reviews are part of the work.** The brainstorm skill runs them
-on a spec, and the build skill on every branch. When I ask for one at
-another time, read `@ROOT@/steps/review.md`.
+**Outside reviews are part of the work.** The `emce-toolbox:brainstorm`
+skill runs them on a spec, and the `emce-toolbox:build` skill on every
+branch. When I ask for one at another time, read
+`@ROOT@/steps/review.md`.
 
 Only when I ask, and never offered:
 
@@ -28,7 +29,7 @@ Only when I ask, and never offered:
 | Codex reviews | `@ROOT@/steps/codex.md` |
 
 **"Just dive in"** ends the questions and skips my approval. Load the
-brainstorm skill for the form of a short spec, write it, then build it.
+`emce-toolbox:brainstorm` skill to write a short spec, then build it.
 
 ## The fast lane
 
@@ -58,7 +59,8 @@ commit to one. Smaller calls are yours; don't explain each one.
 Never present partial work, a stub, or quietly narrowed scope as done.
 Name what's missing and why.
 
-While a build runs, the build skill's rules replace the stops above.
+While a build runs, the `emce-toolbox:build` skill's rules replace the
+stops above.
 
 ## Kinds of work
 
