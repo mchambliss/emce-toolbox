@@ -32,16 +32,14 @@ The builders worked to the standard:
 
 @STANDARD@
 
-## Grades
-
-- `must-fix` blocks a merge. Every break of the standard is `must-fix`.
-- `should-fix` is worth doing and doesn't block.
+@GRADES@
 
 ## What to check, in this order
 
-1. **Correctness.** Behavior that is wrong or fragile, and an error swallowed
-   where nothing handles it. Where the spec is silent about an input, judge by
-   what a reasonable user would expect.
+Grade each finding as the grades for a group or a branch say.
+
+1. **Correctness.** Behavior that is wrong by the spec, or by the standard's
+   rules on correctness.
 2. **The spec.** Requirements that aren't built, stubs, quietly narrowed scope,
    and behavior nobody asked for.
 3. **Integration.** Interfaces that disagree between tasks.
@@ -50,17 +48,7 @@ The builders worked to the standard:
 5. **The standard.** Each break of it in code the range adds or changes, code
    in the range that repeats code outside it, and any part of a copy the spec
    removes that is still there.
-6. **Missing checks.**
-   - `must-fix`: a requirement or a real risk that nothing checks, when the spec
-     doesn't give it to an agent run or a person. Name the behavior, what
-     triggers it, what it costs, and why the tests miss it.
-   - `should-fix` at most: the spec left it to an agent run or a person, and you
-     see a reasonable test.
-   - Not a finding: a generic request for more coverage.
-
-Report only what you can point at. These aren't findings: an unlikely case with
-little cost, a style preference, a borderline call on the standard, and anything
-the spec rules out. A clear break of the standard stays `must-fix`.
+6. **Missing checks.** Requirements and real risks that nothing checks.
 
 ## Your report
 

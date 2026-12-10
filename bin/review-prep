@@ -57,6 +57,8 @@ fill() {
 
 # Each line: a fill's name, and the plugin file that fills it in whole.
 FILE_FILLS='STANDARD contracts/standard.md
+SPECFORM contracts/spec.md
+GRADES contracts/findings.md
 SANDBOX harness/sandbox.md'
 
 # fill_from_files <template>: exports FILL_<name> for each line of FILE_FILLS

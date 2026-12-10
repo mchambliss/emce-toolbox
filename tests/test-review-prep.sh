@@ -31,8 +31,8 @@ rp_ledger() {
 
 # The plugin files that review-prep fills in whole: all of them in a spec
 # prompt, and all but the form of a spec in a branch prompt.
-RP_FILLS='contracts/standard.md harness/sandbox.md'
-RP_BRANCH_FILLS='contracts/standard.md harness/sandbox.md'
+RP_FILLS='contracts/standard.md contracts/spec.md contracts/findings.md harness/sandbox.md'
+RP_BRANCH_FILLS='contracts/standard.md contracts/findings.md harness/sandbox.md'
 
 # rp_plugin: RP_PLUGIN, a copy of review-prep and the templates, beside fill
 # files of two sections that hold @SPEC@, & and backslashes, and a habits.md
@@ -329,6 +329,16 @@ test_review_prep_without_a_fill_file() {
   assert_exit 1 "$RP_RC"
   assert_no_file "$RP_REPO/.toolbox/thing-wave-2"
   assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
+}
+
+test_review_prep_branch_without_the_form_of_a_spec() {
+  rp_groups || return 1
+  rp_plugin || return 1
+  rm "$RP_PLUGIN/contracts/spec.md"
+  rp_run branch --ledger "$RP_LEDGER"
+  rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$RP_SECOND"
+  rp_run group --ledger "$RP_LEDGER" --group 1
+  rp_expect "$RP_REPO/.toolbox/thing/review-group-1.md" "$RP_BASE..$RP_SECOND"
 }
 
 # rp_groups: two groups committed one after the other, on a ledger with a part
