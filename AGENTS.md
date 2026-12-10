@@ -19,8 +19,9 @@ layers from one repository.
   actions and kinds of work, never a tool, model, setting or product of one
   harness. It names the plugin's files only as `${CLAUDE_PLUGIN_ROOT}/<path>`,
   `@ROOT@/<path>` or a path from its own folder, and its skills and agents as
-  `emce-toolbox:<name>`. Nothing fills in a placeholder in `contracts/` or
-  `harness/`, so files there use only a path from their own folder.
+  `emce-toolbox:<name>`. Files in `contracts/` and `harness/` name no plugin
+  file: most reach readers as pasted text, where no path from their folder
+  resolves, and agents and review prompts get them with placeholders unfilled.
 - Neutral rules, habits and contracts stay plain Markdown, with no frontmatter
   or harness markers.
 - **Native forms stay native.** Shared text uses only the forms above, which a
