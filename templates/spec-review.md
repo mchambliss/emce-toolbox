@@ -24,7 +24,8 @@ Builders will work to this standard, and reviewers will judge their code by it:
 
 ## Grades
 
-- `critical`: left alone, it would build the wrong thing.
+- `critical`: left alone, it would build the wrong thing, or it plans a break of
+  the standard that the spec doesn't record as the owner's decision.
 - `minor`: everything else.
 
 ## What to check
@@ -66,8 +67,6 @@ Builders will work to this standard, and reviewers will judge their code by it:
   each unwieldy file a task changes has a split.
 - It extracts code the work touches that is copied or tangled, where the work
   warrants it, and adds nothing for a need the work doesn't have.
-- A plan that breaks the standard is `critical` unless the spec records it as
-  the owner's decision.
 - Behavior that depends on time, input or outside services has a way for tests to
   control it.
 - It holds no text the build doesn't need, such as a function's body, the
