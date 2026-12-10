@@ -157,9 +157,10 @@ only. It:
 `contracts/spec.md` keeps one rule on size. Under Waves, "A wave is at most
 Medium, or at most Medium per session when the owner has asked for parallel ones.
 Only the next wave has a full outline." becomes: "A wave that one session builds
-is at most Medium. Only the next wave has a full outline, or in a parallel plan,
-a full cut into streams." A parallel wave may hold several streams of Medium
-size, and `contracts/streams.md` holds the limit for each.
+is at most Medium. Only the next wave has a full outline, or, in a parallel plan
+the owner asked for, a full cut into streams." The owner's ask stays explicit, so
+a serial brainstorm never offers a parallel plan. A parallel wave may hold several
+streams of Medium size, and `contracts/streams.md` holds the limit for each.
 
 ### What each reader gets
 
@@ -324,6 +325,9 @@ The coordination and stream-start templates change to fit:
 - 2026-12-10: the coordinator approves outlines that pass review and stay in
   scope, and brings significant scope changes to the owner. What only the owner
   can decide still goes to the owner.
+- 2026-12-10: the coordinator decides, by the standard, a `critical` finding still
+  open on an outline after its last review round, so that a stream doesn't stall
+  while the owner is away.
 - 2026-12-10: the coordinator keeps the spec current while the run is in flight,
   and that includes cutting the next wave at each pause.
 - 2026-12-10: the spare is for ad-hoc fixes, research, or anything else the
@@ -478,6 +482,7 @@ None.
 | `reviewed again` | `templates/coordination.md` only |
 | `## Streams` | Only the stream table's heading, in `templates/coordination.md` |
 | `extra scope, a shortcut` | `steps/parallel.md` only |
+| `parallel plan the owner asked for` | `contracts/spec.md` only |
 | `Cut the wave into streams` | Nothing |
 | `the next wave's outline` | Only "Writes the next wave's outline \| Skip that", in `templates/coordination.md` |
 | `Parallel sessions` in `rules.md` | Nothing: the row names running a spec in parallel sessions |
