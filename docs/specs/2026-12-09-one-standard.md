@@ -1,6 +1,6 @@
 # One standard for every agent in a build
 
-Status: draft
+Status: approved 2026-12-09
 
 ## Intent and why
 
