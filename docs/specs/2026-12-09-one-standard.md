@@ -285,7 +285,8 @@ The outline still gives no function's body, and no steps to write one.
 ### The build skill
 
 **The ledger** gains one line, `Group <group>: from <commit>`, with the full
-hash of `HEAD` just before the group's first commit. Add it when you start a
+hash of `HEAD` just before the group's first commit. The ledger section gives
+its form. Build says when to write it: one line per group, when you start a
 builder that commits, or before you commit a group's files yourself.
 
 **Start,** resuming: a group with a `Group` line and no `done` lines is open.
@@ -320,8 +321,8 @@ Once its builder has reported, review it.
        when it ran on Opus. Otherwise give them to a new builder, passing
        neither model nor effort;
      - when another round runs, resume the reviewer with the fixes' commits. If
-       it is gone, start a fresh one with a new prompt from
-       `review-prep group`.
+       it is gone, start a fresh one with a new prompt from the command that
+       made the first one.
   5. Then add the `done` lines.
 
   A build with one group skips steps 2 to 4: the branch review covers the same
@@ -341,9 +342,7 @@ Once its builder has reported, review it.
 
 **Finish,** step 2: give a fix to a builder, with the model rule from Build.
 Have the fix reviewed by one `emce-toolbox:reviewer`, with the prompt from the
-command below. Handle its findings as in step 4, except that a reviewer who is
-gone is replaced with a new prompt from this command. Then run the full check
-again.
+command below. Handle its findings as in step 4. Then run the full check again.
 
 ```text
 review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
@@ -405,9 +404,8 @@ it. These change in `templates/coordination.md`, for streams:
   prompt carries the stream's copies and locks.
 - **A follow-up** is no longer a fast lane change. Give it to a builder, and
   have it reviewed by one `emce-toolbox:reviewer`, with the prompt from the
-  command below. Handle its findings as for a group, except that a reviewer who
-  is gone is replaced with a new prompt from this command. The next wave's
-  outline is as now.
+  command below. Handle its findings as for a group. The next wave's outline is
+  as now.
 
   ```text
   review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
