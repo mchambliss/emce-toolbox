@@ -24,8 +24,8 @@ and a script builds a complete, native plugin for each harness from it.
    `v0.4.0` holds, but for the version and any change an approved outline lists.
 4. **Parity.** Antigravity gets all that Claude Code has, parallel sessions and
    Codex reviews included.
-5. **No drift.** The build or a test stops each kind of drift under Staying in
-   step.
+5. **No drift.** Something stops each kind of drift under Staying in step: the
+   build or a test where it can, and a review where it can't.
 6. **Simple installs.** Claude Code's install command stays the same.
    Antigravity's is
    `agy plugin install https://github.com/mchambliss/emce-toolbox/tree/antigravity`.
@@ -368,6 +368,8 @@ is 0.5.0.
 - Run `tools/release claude-code`, and push. Then update the plugin with the
   README's two commands. `claude plugin list` shows 0.5.0, and a new session
   starts with "How we work".
+- Run the README's install command with `CLAUDE_CONFIG_DIR` set to an empty
+  folder, for a first install. It says that it installed the plugin.
 - Run `tests/live-smoke.sh`, and the rest of `tests/scenarios.sh`.
 
 ### Inputs most likely to break it
