@@ -33,8 +33,8 @@ Builders will work to this standard, and reviewers will judge their code by it:
 
 - It says what is built and why, its decisions, the outside facts it rests on,
   and how it is built. For more than 5 tasks it also has goals, non-goals,
-  anti-goals, constraints, and the approaches considered, with the one picked
-  and why. Its design says how the relevant code is divided today and how the
+  anti-goals, constraints, the approaches considered, with the one picked and
+  why, and a design that says how the relevant code is divided today and how the
   work changes it, building on the code's own units. For a new project, it lays
   out the initial architecture.
 - Independent subsystems get specs of their own.
