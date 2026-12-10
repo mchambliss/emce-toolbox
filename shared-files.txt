@@ -1,0 +1,10 @@
+rules.md
+habits.md
+contracts/
+skills/brainstorm/SKILL.md
+skills/diagnose/SKILL.md
+skills/foundations/SKILL.md
+steps/closing-report.md
+steps/findings.md
+templates/branch-review.md
+templates/spec-review.md
