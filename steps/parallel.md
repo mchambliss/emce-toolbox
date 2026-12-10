@@ -150,7 +150,8 @@ the owner didn't start.
    review-prep spec --doc "<spec>" --wave <n>
    ```
 
-3. Complete the checkpoint, with the result of that check.
+3. Complete the checkpoint, with the result of that check. From the cut's review,
+   add each finding you declined or left open, with why, and which reviewers ran.
 4. Notify the owner, wake nothing, and wait. Their answer starts the next kickoff.
 
 ## After a compaction, or as a new coordinator
