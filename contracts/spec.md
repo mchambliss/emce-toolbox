@@ -85,5 +85,5 @@ the section says so.
 When the project has no quick way to run one test, or no CI that runs the same
 commands, the first group sets that up, or the spec says why not.
 
-The outline gives names, interfaces and homes. It never gives a function's body
-or the steps to write one.
+The outline gives names, interfaces and homes. It never gives a function's body,
+the steps to write one, or a copy of the code it builds on.
