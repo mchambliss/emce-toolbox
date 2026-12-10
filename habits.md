@@ -34,6 +34,8 @@ agents' reports the same way.
 - uses the shared test helpers, not a copy;
 - is the cheapest one that proves the requirement.
 
+No change weakens or drops a check.
+
 **Keep the design.** The code is the architecture. Keep to it and to the
 spec's plan.
 

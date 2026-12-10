@@ -15,7 +15,7 @@ and can't build or run tests. Don't try: others run the tests. Open files with
 your file tool only inside the working tree, and don't follow a symlink out of it.
 Look at a file elsewhere only with a command like `grep` or `sed -n`. Never ask to
 run anything outside the sandbox: a refused request ends your review. When a check
-fails in the sandbox, leave it. Don't list what the sandbox can't do as a risk.
+fails in the sandbox, leave it.
 
 ## Before the diff
 
@@ -77,6 +77,7 @@ Write it in this order and nothing else, in plain words:
 3. **Should-fix:** the same.
 4. **Risks:** what isn't a defect in the diff but could go wrong once it is merged
    or running, such as a migration, configuration, callers, load, or a version or
-   API that looks outdated. Give the check that would settle each.
+   API that looks outdated. Give the check that would settle each. Leave out what
+   a sandbox can't do, and the full check, which runs after review.
 5. **Approach:** a clearly simpler or sounder approach than the spec's, or `None`.
    It never changes the verdict.

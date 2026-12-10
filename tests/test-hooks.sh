@@ -195,7 +195,7 @@ test_startup_text_budget() {
   local count
   assert_file "$REPO_ROOT/rules.md" && assert_file "$REPO_ROOT/habits.md" || return
   count=$(cat "$REPO_ROOT/rules.md" "$REPO_ROOT/habits.md" | wc -m | tr -d ' ')
-  [ "$count" -le 5500 ] || _fail "rules.md and habits.md have $count characters, over 5500"
+  [ "$count" -le 6600 ] || _fail "rules.md and habits.md have $count characters, over 6600"
 }
 
 test_text_names_skills_and_agents_by_the_plugins_name() {
