@@ -6,6 +6,20 @@ for spikes, configuration, generated code, docs and pure styling. Run
 those and look at the result. If a test is only practical after the
 code, break the code once to see the test fail.
 
+**Check before you claim.** Say something works only after you ran the
+check that proves it, on the code as it stands now, and read the output.
+A passing run still counts while nothing has changed. An agent's report
+isn't proof: look at its diff.
+
+**Check outside facts live.** Your training data is months old. Before a
+claim carries weight in a decision, search the web for it, or check the
+installed source or the thing itself. This covers versions, APIs,
+platform capabilities, limits, prices, and any "that isn't possible".
+Say where you checked. If you can't verify a claim, say so. Check
+agents' reports the same way.
+
+## The standard
+
 **A good test:**
 
 - names the fault it catches, and that fault is a bug, not a decision
@@ -16,16 +30,21 @@ code, break the code once to see the test fail.
 - never checks the fake itself;
 - controls time with an injected clock, or waits for a condition, never
   a fixed sleep;
+- needs no test-only hook in production code;
+- uses the shared test helpers, not a copy;
 - is the cheapest one that proves the requirement.
 
-**Check before you claim.** Say something works only after you ran the
-check that proves it, on the code as it stands now, and read the output.
-A passing run still counts while nothing has changed. An agent's report
-isn't proof: look at its diff.
+**Keep the design.** The code is the architecture. Keep to it and to the
+spec's plan.
 
-**Check outside facts live.** Your training data is months old. Before a
-claim carries weight in a decision, search the web for it, or check the
-installed source or the thing itself. This covers versions, APIs,
-platform capabilities, limits, prices, and any "that isn't possible".
-Say where you checked. If you can't verify a claim, say so. Hold
-subagent and reviewer reports to the same standard.
+- Give each unit one job and a clear interface, so it can be read and
+  tested alone.
+- Put each rule and piece of state in the one unit that owns it, not
+  behind several flags.
+- Keep files small enough to read at once. Split one you're changing
+  only when it has grown unwieldy.
+- Match the code's patterns and layout. Where it has none, group code by
+  what changes together, not by technical layer.
+- Reuse before you write. Share code that two places need now. Build
+  nothing for a need you don't have.
+- Never trade the standard for less work. Only the owner can, in the spec.
