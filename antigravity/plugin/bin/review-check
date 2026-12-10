@@ -1,0 +1,12 @@
+#!/bin/bash
+# review-check: checks that the outside reviewer can run.
+#   review-check claude
+# Prints one line, "ok" (exit 0) or "fail <reason>" (exit 1).
+
+set -u
+
+if [ "$#" -ne 1 ] || [ "$1" != claude ]; then
+  printf 'fail usage: review-check claude\n'
+  exit 1
+fi
+exec bash "$(dirname -- "${BASH_SOURCE[0]}")/claude-review" --check

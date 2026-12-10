@@ -102,3 +102,12 @@ path_without() {
   done
   printf '%s\n' "$out"
 }
+
+# fake_command <command> <script>: puts a fake <command> first on PATH.
+fake_command() {
+  mkdir -p "$TEST_TMP/fakebin"
+  printf '#!/bin/sh\n%s\n' "$2" > "$TEST_TMP/fakebin/$1"
+  chmod +x "$TEST_TMP/fakebin/$1"
+  PATH="$TEST_TMP/fakebin:$PATH"
+  hash -r
+}

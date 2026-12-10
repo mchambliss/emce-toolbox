@@ -41,15 +41,6 @@ ar_on() {
   exit 0
 }
 
-# ar_fake <command> <script>: puts a fake <command> first on PATH.
-ar_fake() {
-  mkdir -p "$TEST_TMP/fakebin"
-  printf '#!/bin/sh\n%s\n' "$2" > "$TEST_TMP/fakebin/$1"
-  chmod +x "$TEST_TMP/fakebin/$1"
-  PATH="$TEST_TMP/fakebin:$PATH"
-  hash -r
-}
-
 # ar_private_tmp <review folder>: the temp folder of its reviews on Linux.
 ar_private_tmp() {
   printf '%s/agy-review-%s\n' "$TEST_TMP/tmp" "$(printf '%s' "$1" | cksum | cut -d ' ' -f 1)"
@@ -181,7 +172,7 @@ test_agy_review_settings() {
 
 test_agy_review_settings_unit() {
   ar_setup || return 0
-  ar_fake uname 'echo Darwin'
+  fake_command uname 'echo Darwin'
   local got
   got=$(. "$PLUGIN/bin/agy-review" && agy_settings "")
   assert_eq "$(printf '%s' "$AR_SPEC" | jq -c --arg s "$AR_SYS_TMP" --arg t "$TEST_TMP/tmp" \
@@ -201,7 +192,7 @@ ar_allows() {
 
 test_agy_review_temp_allows() {
   ar_setup || return 0
-  ar_fake uname 'echo Darwin'
+  fake_command uname 'echo Darwin'
   local got t
   mkdir -p "$TEST_TMP/real t" && ln -s "$TEST_TMP/real t" "$TEST_TMP/link" || return 1
   got=$(export TMPDIR="$TEST_TMP/link/" && ar_allows /x)
@@ -218,7 +209,7 @@ read_file($TEST_TMP/real t)" "$got" "TMPDIR through a symlink, with a trailing s
 
 test_agy_review_temp_allows_linux() {
   ar_setup || return 0
-  ar_fake uname 'echo Linux'
+  fake_command uname 'echo Linux'
   assert_eq "read_file(/x)
 read_file($TEST_TMP/tmp)" "$(ar_allows /x)" "TMPDIR set"
   assert_eq "read_file(/x)" "$(unset TMPDIR && ar_allows /x)" "TMPDIR unset"
@@ -451,7 +442,7 @@ test_agy_review_agy_missing() {
 
 test_agy_review_other_system() {
   ar_setup || return 0
-  ar_fake uname 'echo FreeBSD'
+  fake_command uname 'echo FreeBSD'
   ar_run --check
   ar_expect_fail "fail sandbox unavailable: not macOS or Linux"
 }
@@ -467,8 +458,8 @@ test_agy_review_probe_refused() {
 
 test_agy_review_probe_refused_linux() {
   ar_setup || return 0
-  ar_fake uname 'echo Linux'
-  ar_fake unshare 'echo "unshare: unshare failed: Operation not permitted" >&2; exit 1'
+  fake_command uname 'echo Linux'
+  fake_command unshare 'echo "unshare: unshare failed: Operation not permitted" >&2; exit 1'
   ar_run --check
   ar_expect_fail "fail sandbox unavailable: unshare: unshare failed: Operation not permitted"
   assert_eq 0 "$(ar_count)" "stub calls"

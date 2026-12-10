@@ -1,0 +1,60 @@
+#!/bin/bash
+# Fake `claude` for the offline claude-review tests, driven by STUB_CLAUDE_*
+# variables. Every call n records, in $STUB_CLAUDE_DIR: count (n), n.args (one
+# argument per line, with the --settings value as <settings>), n.settings (that
+# value), n.cwd (pwd -P), and n.key ($ANTHROPIC_API_KEY, or "unset").
+#
+#   auth status
+#       prints ${STUB_CLAUDE_AUTH-a claude.ai sign-in}, exits
+#       ${STUB_CLAUDE_AUTH_EXIT:-0}.
+#   anything else (a review)
+#       saves stdin in n.prompt, and makes .claude/.cc-writes in each folder on a
+#       line of $STUB_CLAUDE_LEAVES. With $STUB_CLAUDE_HANG set, saves its
+#       process id there and hangs. Otherwise prints $STUB_CLAUDE_STDERR to
+#       stderr, then $STUB_CLAUDE_JSON if set, else a result with session_id
+#       (the --resume value, or conv-1). Exits ${STUB_CLAUDE_EXIT:-0}.
+
+dir=${STUB_CLAUDE_DIR:?}
+mkdir -p "$dir"
+n=$(($(cat "$dir/count" 2> /dev/null || echo 0) + 1))
+printf '%s\n' "$n" > "$dir/count"
+pwd -P > "$dir/$n.cwd"
+printf '%s\n' "${ANTHROPIC_API_KEY-unset}" > "$dir/$n.key"
+
+conversation=conv-1 prev=""
+: > "$dir/$n.args"
+for arg in "$@"; do
+  shown=$arg
+  case "$prev" in
+    --settings)
+      printf '%s' "$arg" > "$dir/$n.settings"
+      shown='<settings>'
+      ;;
+    --resume) conversation=$arg ;;
+  esac
+  case "$arg" in --resume=*) conversation=${arg#--resume=} ;; esac
+  printf '%s\n' "$shown" >> "$dir/$n.args"
+  prev=$arg
+done
+
+if [ "$*" = 'auth status' ]; then
+  signed_in='{"loggedIn": true, "authMethod": "claude.ai"}'
+  printf '%s\n' "${STUB_CLAUDE_AUTH-$signed_in}"
+  exit "${STUB_CLAUDE_AUTH_EXIT:-0}"
+fi
+
+cat > "$dir/$n.prompt"
+while IFS= read -r folder; do
+  [ -z "$folder" ] || mkdir -p "$folder/.claude/.cc-writes"
+done <<< "${STUB_CLAUDE_LEAVES:-}"
+if [ -n "${STUB_CLAUDE_HANG:-}" ]; then
+  printf '%s\n' "$$" > "$STUB_CLAUDE_HANG"
+  exec sleep 600
+fi
+[ -z "${STUB_CLAUDE_STDERR:-}" ] || printf '%s\n' "$STUB_CLAUDE_STDERR" >&2
+if [ -n "${STUB_CLAUDE_JSON+set}" ]; then
+  printf '%s\n' "$STUB_CLAUDE_JSON"
+else
+  printf '{"type":"result","subtype":"success","is_error":false,"session_id":"%s","permission_denials":[],"result":"Verdict: approved"}\n' "$conversation"
+fi
+exit "${STUB_CLAUDE_EXIT:-0}"
