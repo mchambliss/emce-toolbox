@@ -27,15 +27,16 @@ owner of everything streams share, so drift stays bounded.
 
 ## Goals
 
-1. When the owner asks for one, a plan for parallel streams is written for them
-   from the start. Its spec cuts the first wave in full and sketches the later
-   ones, with seam work first. The design session writes each seam stream's
-   outline with it. The cut and the seam outlines are reviewed with the spec.
+1. When the owner asks for one, a parallel plan is written from the start: a spec
+   that cuts the first wave into streams in full and sketches the later ones,
+   with seam work first. The design session writes each seam stream's outline
+   with it. The cut and the seam outlines are reviewed with the spec.
 2. The coordinator is a project manager. It checks the spec, kicks off, holds
    streams, and keeps the spec current: it records interface changes, gives shared
    work an owner, and cuts the next wave at each pause. It approves outlines that
    pass review and stay in scope. It brings the owner each significant scope
-   change, and each decision only the owner can make. It doesn't write the design.
+   change, and each decision only the owner can make. It writes no design beyond
+   keeping the spec current.
 3. Every other stream writes its own outline first, in its own file, and has it
    reviewed against the spec and the outlines already approved. It builds only
    once its outline is approved and what it waits for has merged.
@@ -47,9 +48,10 @@ owner of everything streams share, so drift stays bounded.
 5. Every reader gets the contracts it works to: a stream gets both the spec's form
    and the streams contract, and a stream's builders get the spec its outline
    builds on.
-6. Serial specs and builds pay nothing. The streams contract loads only when the
-   owner asks for a parallel plan, or when a review is of one. Asking for a
-   parallel plan starts the brainstorm skill, never the coordinator's steps.
+6. Serial specs and builds pay only the lines that route a parallel request. The
+   streams contract loads only for a parallel plan: in the session that writes
+   it, the sessions that run it, and its reviews. Asking for a parallel plan
+   starts the brainstorm skill, never the coordinator's steps.
 7. Version 0.4.0.
 
 ## Non-goals
@@ -64,10 +66,11 @@ owner of everything streams share, so drift stays bounded.
 
 ## Anti-goals
 
-- A coordinator that writes the design.
+- A coordinator that writes the design, beyond keeping the spec current.
 - A stream outline that plans a shared unit, interface or file the spec doesn't
   hold.
-- Parallel text that loads in a serial session or a serial spec's review.
+- Parallel rules that load in a serial session or a serial spec's review, beyond
+  the lines that route a parallel request.
 - Owner interruptions for anything short of a significant scope change or a
   decision only the owner can make.
 - Build commits on `main` before their branch review.
@@ -105,15 +108,15 @@ coordinator's steps.
 | 1 | The owner | Writes the requirements | None |
 | 2 | A design session | Writes a spec cut for streams and its seam streams' outlines, has them reviewed, sets the status at approval, and ends | The brainstorm skill, with the streams contract |
 | 3 | The coordinator | Checks the spec, kicks off, holds, keeps the spec current, cuts each later wave, approves outlines | `steps/parallel.md`, through the reworded `rules.md` row |
-| 4 | Each stream | A seam stream builds at once. Any other writes its outline, has it reviewed, gets approval, merges it, then builds | The coordination rules and the stream-start message |
+| 4 | Each stream | A seam stream builds once woken. Any other writes its outline, has it reviewed, gets approval, merges it, then builds | The coordination rules and the stream-start message |
 
 ### The streams contract
 
 A new contract, `contracts/streams.md`, describes two outputs, in the form the
 other contracts use.
 
-**A plan for parallel streams** is written for them from the start, when the owner
-asks for one. Its spec holds everything streams share, and a
+**A parallel plan** is a spec written for parallel streams from the start, when
+the owner asks for one. It holds everything streams share, and a
 `## Parallel streams` section in place of full outlines:
 
 - the design, as any spec has;
@@ -122,45 +125,40 @@ asks for one. Its spec holds everything streams share, and a
 - the exact values and limits that more than one stream must respect;
 - the checks that span streams, and what "finished" means for each wave;
 - under `## Parallel streams`, the first wave cut in full, and each later wave
-  sketched: roughly what it builds. A later wave is cut in full at the pause
-  before it. A full cut holds:
+  sketched, roughly what it builds, until it is cut. A full cut holds:
   - each stream's name, the requirements it builds, the files it owns, the shared
     files it adds to and how, the interfaces it provides and uses, and what it
     waits for;
   - every change to a shared seam, such as an interface, a shared unit, a
     generated file or a file several streams need, in a stream that merges before
-    the streams that use it. Each seam stream's outline is written with the cut,
-    in its own outline file, and the cut points at it. Approving the cut approves
-    its seam outlines too: whoever records that approval sets their status lines
-    and commits them with the spec;
+    the streams that use it: a seam stream. Its outline, a seam outline, is
+    written with the cut, in its own file, and the cut points at it. Approving the
+    cut approves its seam outlines too, so their status lines change with it;
   - the rest grouped by the code it changes, a whole feature to a stream where it
     can be, so that streams own disjoint files;
   - each stream at most Medium;
   - when the project has no quick way to run one test, or no CI that runs the same
     commands, the stream that sets it up, which merges first;
-  - a full check that runs after every stream in the wave has merged;
   - every requirement in exactly one stream.
 
 **A stream's outline** is in its own file, which starts with the four lines under
-Exact values. A seam stream's outline is written with the cut. Every other stream
-writes its own. It is a build outline in the spec's form, for that stream's scope
-only. It holds the shape of the stream's own units, its groups and tasks, its
-checks, its values and limits, its marked risks and its inputs. It:
+Exact values. It is a build outline in the form of a spec, for the stream's scope
+only. It:
 
-- is at most Medium. One that grows larger goes to the coordinator;
+- is at most Medium;
 - changes only the files the stream owns, and adds to shared files as the cut says;
 - uses the shared units, interfaces and values in the spec, and plans no shared
   unit the spec doesn't hold. A seam outline builds the shared units the cut gives
   it;
-- plans no unit that another stream's approved outline already plans. Such a unit
-  is shared, and goes to the coordinator;
+- plans no unit that another stream's approved outline already plans, since such
+  a unit is shared;
 - covers every requirement in its scope.
 
-`contracts/spec.md` keeps one rule on size and gains one sentence. Under Waves,
-"A wave is at most Medium, or at most Medium per session when the owner has asked
-for parallel ones" becomes: "A wave that one session builds is at most Medium.
-When the owner asks for a plan for parallel streams, it gives each wave's streams
-instead of a full outline." A parallel wave may hold several streams of Medium
+`contracts/spec.md` keeps one rule on size. Under Waves, "A wave is at most
+Medium, or at most Medium per session when the owner has asked for parallel ones.
+Only the next wave has a full outline." becomes: "A wave that one session builds
+is at most Medium. Only the next wave has a full outline, or in a parallel plan,
+a full cut into streams." A parallel wave may hold several streams of Medium
 size, and `contracts/streams.md` holds the limit for each.
 
 ### What each reader gets
@@ -170,7 +168,7 @@ size, and `contracts/streams.md` holds the limit for each.
 | A design session asked for a parallel plan | The spec contract and the streams contract | Reads from the brainstorm skill |
 | The review of a parallel plan, or of a stream's outline | Both contracts | `review-prep` fills `@SPECFORM@` and `@STREAMS@` |
 | The coordinator | Both contracts | Reads from `steps/parallel.md` |
-| Each stream | Both contracts | Its start message names both files' full paths |
+| Each stream, the spare too | Both contracts | Its start message names both files' full paths |
 | A stream's builders and reviewers | The outline and the spec it builds on, with the outline's line on which governs | The build skill names both in each builder's prompt, and `review-prep` in each prompt's Spec line |
 
 `AGENTS.md`'s "Who gets what" gains the streams contract's row.
@@ -192,8 +190,12 @@ reading the file:
 - **A parallel plan** is a spec that holds a `## Parallel streams` heading.
   - For `review-prep spec --doc <spec>`, the Scope reads "the whole spec, and the
     seam outlines its cut points at". The design session runs this.
-  - With `--wave <n>`, the Scope reads "wave <n>'s cut, and its seam outlines".
-    The coordinator runs this at each pause.
+  - With `--wave <n>`, the Scope reads "wave <n>'s cut and its seam outlines,
+    against the rest of the spec". The coordinator runs this at each pause.
+- **A serial spec's** `--wave <n>` Scope takes over what the template's scope
+  step says today: "the outline of wave <n>, against the rest of the spec". Each
+  scope narrower than the whole spec then says what to check its part against,
+  and the template says it nowhere.
 - **`@STREAMS@`** holds `contracts/streams.md` for a parallel plan or an outline.
   Otherwise it is set, and empty.
 
@@ -201,86 +203,99 @@ reading the file:
 
 | Change | Files |
 |---|---|
-| The spec template fills `@STREAMS@` after the form. Its scope step covers any outline: check it against the spec it belongs to, and report on nothing else | `templates/spec-review.md` |
+| The spec template fills `@STREAMS@` after the form. Its scope step becomes one rule for every scope narrower than the whole spec: check only what the scope names, against what it names, and report on nothing else | `templates/spec-review.md` |
 | The trigger row names running an approved spec in parallel sessions, so that a request for a parallel plan goes to brainstorm | `rules.md` |
-| When the owner asks for a plan for parallel streams, brainstorm reads the streams contract at the top, beside the spec contract. On approval it sets the status of the spec and of its seam outlines, commits them, and ends the session, since the owner takes the spec to a coordinator | `skills/brainstorm/SKILL.md` |
+| When the owner asks for a parallel plan, brainstorm reads the streams contract at the top, beside the spec contract. It commits the seam outlines with the spec, and on approval ends the session in place of loading the build skill, since the owner takes the spec to a coordinator. The status lines change by the contract, as the first wave's outline's do today | `skills/brainstorm/SKILL.md` |
 | When the spec is an outline, the build reads the spec it builds on too, and names both in each builder's prompt. The build's name is the outline's file name without `.md`, with no wave added | `skills/build/SKILL.md` |
 | A live request asks for a parallel plan, and expects brainstorm and `contracts/streams.md`, and no coordinator's steps. The two parallel requests, this one and "Build $SPEC with parallel sessions", may read `contracts/streams.md`. Any other request that reads it counts it as unasked | `tests/scenarios.sh`, `tests/judge.sh`, `tests/test-scenarios.sh` |
 | The coordinator's steps narrow to the project manager's job, below | `steps/parallel.md` |
-| Streams write, review and merge their outlines first, below | `templates/coordination.md`, `templates/stream-start.md` |
+| Streams write, review and merge their outlines first, and revise them after a change, below | `templates/coordination.md`, `templates/stream-start.md` |
 | The parallel sessions rows say that a design session writes the plan and each stream its own outline. The parts table names `contracts/streams.md` | `README.md` |
 
 ### The coordinator
 
-- **Before starting:** the checks it has now, with three changes. The spec's status
-  must be approved. It must hold a full cut for the wave under
-  `## Parallel streams`. A project with no check command must have a stream in the
-  cut that sets one up. Without any of these, the coordinator says so and stops. A
-  retrofit is the owner's.
+- **At the top:** it reads both contracts, `../contracts/spec.md` and
+  `../contracts/streams.md` from its own folder. Rereading its steps after a
+  compaction rereads them.
+- **Before starting:** the checks it has now, with two changes. The spec's status
+  must be approved, and it must hold a full cut for the wave under
+  `## Parallel streams`. Without either, the coordinator says so and stops. A
+  retrofit is the owner's. The check command's row goes: the cut gives that work
+  to a stream, by the streams contract, and the cut's review checks it.
 - **Kickoff:** the wave's streams, with copies and locks for what tests would
-  collide on, and the spare. The owner's go approves the wave's cut, each stream's
-  merges, and the coordinator's approval of outlines that pass review and stay in
-  scope. The coordination doc records that go.
-- **Start messages:** the coordinator fills in the full paths of both contracts,
-  from `../contracts/spec.md` and `../contracts/streams.md` in its own folder. A
-  stream's message names its entry in the cut, and copies nothing from it.
-- **Waking:** at most three streams write, review or build at once. A stream that
-  only waits doesn't count. A seam stream builds at once, since its outline was
-  approved with its cut. Any other stream writes its outline once woken, even when
-  what it waits for hasn't merged. When a seam stream merges, waiting streams wake
-  to build, with at most three busy at once. A stream not yet woken writes
-  nothing.
-- **Outlines:** a stream messages when its outline review is clean and confirms its
-  scope. The coordinator approves it without reading the whole outline. An outline
-  larger than Medium, or one that needs a shared change, comes to the coordinator
-  first.
+  collide on, and the spare. The owner's go approves the wave's cut and its seam
+  outlines, each stream's merges, and the coordinator's approval of outlines that
+  pass review and stay in scope. The coordination doc records that go. On it, the
+  coordinator sets the status of each seam outline not yet approved, where today
+  it sets the wave outline's.
+- **Start messages:** each names the full paths of both contracts, and the
+  stream's entry in the cut. It copies nothing from the cut.
+- **Waking:** at most three streams are busy at once, writing an outline, having
+  it reviewed, or building. One that only waits doesn't count, and one not yet
+  woken writes nothing. A seam stream builds once woken, since its outline was
+  approved with its cut. Any other writes its outline once woken, even when what
+  it waits for hasn't merged. Once that has merged, the coordinator wakes it to
+  build.
+- **Outlines:** the coordinator approves an outline that stays in the stream's
+  scope and has no `critical` finding open, without reading the whole of it. It
+  decides an open `critical` finding by the standard. For an outline that would
+  be larger than Medium, it splits the stream in the cut, and gives the rest to
+  another stream or the spare.
 - **Shared work found while outlining:** the coordinator records the unit in the
   spec, and gives it to the stream that owns its files, or to the spare. Streams
   that use it wait for it to merge. Who owns or may add to a file is the
   coordinator's call too.
-- **Interface changes:** the coordinator records each in the spec and tells every
-  affected stream.
-  - A stream that hasn't started building revises its outline, has it reviewed
-    again, gets approval, and merges it again before it builds.
-  - A stream already building takes the change by the rebase rule, between groups.
-    Where the change touches a group it hasn't built, it revises that part of its
-    outline on its branch, has it reviewed with `review-prep spec --doc`, and gets
-    approval before that group builds. Nothing reaches `main` early.
-- **Holds:** a stream builds only after what it waits for has merged.
-- **Significant scope changes** go to the owner, through the checkpoint and a
-  notification: a requirement changed, or a feature added or dropped.
+- **A change to the spec,** such as an interface change, stays the coordinator's
+  to make, and it tells every stream it touches, as today. What the stream then
+  does is in its rules, under A stream.
+- **What only the owner can decide** keeps today's bullet, and gains the rest of
+  a significant scope change: a requirement changed or dropped. Extra scope,
+  which it names already, covers a feature added.
 - **At a pause:** the coordinator cuts the next wave from its sketch, by the streams
-  contract, with what earlier waves built, and writes its seam streams' outlines.
-  It has both reviewed with `review-prep spec --doc "<spec>" --wave <n>` before
-  the next kickoff. The owner's go approves them, and the coordinator then sets
-  the seam outlines' status lines and commits them with the spec.
+  contract, with what earlier waves built, and writes its seam outlines. It has
+  both reviewed with `review-prep spec --doc "<spec>" --wave <n>` before the next
+  kickoff, whose go approves them.
+- **The wave's full check** goes to a stream with nothing left, once every other
+  has merged, since no cut names one.
 
 What stays:
 
-- What only the owner can decide, such as extra scope, a shortcut, or anything
-  destructive or security-sensitive, goes into the checkpoint, with a
-  notification. Streams carry on with whatever doesn't depend on it.
 - The coordinator decides everything else, by the standard.
 - The spare, copies and locks, archiving, usage checks, and merges in turn. The
   spare takes ad-hoc fixes, research, or anything else the coordinator hands it.
-- The wave's full check, which the coordinator gives to a stream after every other
-  has merged.
 
 ### A stream
 
-A seam stream builds from its approved outline at once. Every other stream:
+These rules go to streams, in the coordination template, since streams never read
+the coordinator's steps.
 
-1. Writes its outline, from the spec's cut, by both contracts.
+A seam stream builds from its approved outline once woken. Every other stream:
+
+1. Writes its outline, from the spec's cut, by both contracts. If the outline
+   can't keep to the streams contract on size or shared units, the stream asks
+   the coordinator before its review.
 2. Takes what is new on `main` just before its review, so that the review sees
    every outline approved so far. Has the outline reviewed with
    `review-prep spec --doc "<outline>"`, and handles the findings as for a spec.
-3. Messages the coordinator for approval. On approval, it sets the status line,
-   commits, and merges to `main` at once, while its branch holds nothing but its
-   outline. No branch review, since no code moves.
+3. Asks the coordinator for approval. The message holds what a spec's handover
+   lists about its findings, and confirms that the outline stays in the stream's
+   scope. On approval, the stream sets the status line, commits, and merges to
+   `main` at once, while its branch holds nothing but its outline. No branch
+   review, since no code moves.
 4. Builds with the build skill, taking the outline as its spec, once what it waits
    for has merged.
 
-The coordination template changes to fit:
+When the coordinator changes what an outline relies on, such as an interface or
+the work the stream is given:
+
+- Before it builds, the stream revises its outline, has it reviewed again, gets
+  approval, and merges it again.
+- While it builds, it takes the change by the rebase rule, between groups. Where
+  the change touches a group it hasn't built, it revises that part of its outline
+  on its branch, has it reviewed with `review-prep spec --doc`, and gets approval
+  before that group builds. Nothing reaches `main` early.
+
+The coordination and stream-start templates change to fit:
 
 - The coordinator owns `docs/build/` except the outlines and the reports. A stream
   may touch its own outline.
@@ -290,6 +305,8 @@ The coordination template changes to fit:
   how to add to each shared file.
 - A waiting stream and the spare read the coordination doc and the spec, since
   there is no wave outline.
+- The spare's start message says it takes ad-hoc fixes, research, or anything
+  else the coordinator hands it.
 - "When the coordinator asks for a follow-up or the next wave's outline" drops the
   outline. "Writes the next wave's outline | Skip that" stays.
 
@@ -339,8 +356,9 @@ The coordination template changes to fit:
 - An updated cut gets a spec review before the next kickoff, as the first cut did.
 - A significant scope change means a requirement changed, or a feature added or
   dropped. Giving shared work or a dead stream's scope to a stream or the spare is
-  the coordinator's call. Today's rule for what only the owner can decide stays as
-  it is.
+  the coordinator's call. Today's rule for what only the owner can decide stays,
+  and significant scope changes join its bullet, since both reach the owner the
+  same way.
 - A parallel plan's review covers the seam outlines its cut points at, through
   its scope, rather than one review per outline.
 - Outlines reviewed at the very same time can't see each other, and taking `main`
@@ -369,7 +387,7 @@ None new. The coordinator keeps using the app's session tools as it does now.
 
 ### Shape
 
-- **`contracts/streams.md`:** the plan for parallel streams and a stream's
+- **`contracts/streams.md`:** a parallel plan and a stream's
   outline. Task 1.1 writes it.
 - **`review-prep`'s outline rule:** one function reads an outline's `Spec:` line.
   The spec, branch and group modes use it. It also decides `@STREAMS@`. Task 1.2.
@@ -378,7 +396,8 @@ None new. The coordinator keeps using the app's session tools as it does now.
   build skill read it, and the coordinator approves it.
 - **New rules and their owners:** what a parallel plan and an outline hold,
   `contracts/streams.md`; the coordinator's job, `steps/parallel.md`; a stream's
-  first steps, `templates/coordination.md` and `templates/stream-start.md`.
+  steps for its outline, `templates/coordination.md` and
+  `templates/stream-start.md`.
 - **Large files:** none. `steps/parallel.md` loses its cut section.
 - **Tests** use temporary repositories, as `tests/test-review-prep.sh` does now.
 
@@ -390,7 +409,7 @@ None new. The coordinator keeps using the app's session tools as it does now.
 | 1.2 | `review-prep`'s outline rule and `@STREAMS@`. The spec template's fill and scope step | `bin/review-prep`, `templates/spec-review.md`, `tests/test-review-prep.sh` |
 | 2.1 | The coordinator's steps | `steps/parallel.md` |
 | 2.2 | The stream's steps, its start message, and the coordination template's ownership and table | `templates/coordination.md`, `templates/stream-start.md`, `tests/test-git-steps.sh` if its commands change |
-| 2.3 | The trigger row, brainstorm's trigger, the build skill reading an outline, and the live request and its judge | `rules.md`, `skills/brainstorm/SKILL.md`, `skills/build/SKILL.md`, `tests/scenarios.sh`, `tests/judge.sh`, `tests/test-scenarios.sh` |
+| 2.3 | The trigger row, brainstorm's lines for a parallel plan, the build skill reading an outline, and the live request and its judge | `rules.md`, `skills/brainstorm/SKILL.md`, `skills/build/SKILL.md`, `tests/scenarios.sh`, `tests/judge.sh`, `tests/test-scenarios.sh` |
 | 2.4 | `README.md`, version 0.4.0, and the sweep | `README.md`, `.claude-plugin/plugin.json` |
 
 Group 1 is the contract and its delivery, and passes its checks alone. Group 2's
@@ -420,7 +439,10 @@ None.
 - The outline review's scope: "this outline, against the spec it builds on and the
   outlines approved beside it".
 - A parallel plan's review scopes: "the whole spec, and the seam outlines its cut
-  points at", and with `--wave <n>`, "wave <n>'s cut, and its seam outlines".
+  points at", and with `--wave <n>`, "wave <n>'s cut and its seam outlines,
+  against the rest of the spec".
+- A serial spec's `--wave <n>` scope: "the outline of wave <n>, against the rest
+  of the spec".
 - The failure for an unreadable `Spec:` path: `fail cannot read <full path>`.
 - The startup text stays within 6,600 characters.
 - Version: `0.4.0`.
@@ -430,7 +452,7 @@ None.
 | Requirement | Check |
 |---|---|
 | A parallel plan's spec review holds the streams contract, and a serial spec's doesn't | `tests/test-review-prep.sh` |
-| A parallel plan's review has the seam-outline scope, and with `--wave` the cut's scope | `tests/test-review-prep.sh` |
+| A parallel plan's review has the seam-outline scope, and with `--wave` the cut's scope. A serial spec's `--wave` scope says what to check the outline against | `tests/test-review-prep.sh` |
 | An outline's spec review names the outline and its spec, has the outline scope, and holds both contracts | `tests/test-review-prep.sh` |
 | Branch and group prompts name the outline and its spec, whether it comes from the ledger or from `--spec` | `tests/test-review-prep.sh` |
 | An unreadable `Spec:` path fails with one line, exit 1, and no prompt written | `tests/test-review-prep.sh` |
@@ -451,7 +473,9 @@ None.
 | `merges before the streams that use it` | `contracts/streams.md` only |
 | `at most Medium` | `contracts/spec.md` for a wave that one session builds, and `contracts/streams.md` for a stream and an outline |
 | `the spec governs` | `contracts/streams.md` only |
-| `docs/build/outlines/` | `contracts/streams.md`, and the procedures that name the file |
+| `docs/build/outlines/` | `contracts/streams.md` only |
+| `at most three` | `steps/parallel.md` only |
+| `reviewed again` | `templates/coordination.md` only |
 | `## Streams` | Only the stream table's heading, in `templates/coordination.md` |
 | `extra scope, a shortcut` | `steps/parallel.md` only |
 | `Cut the wave into streams` | Nothing |
