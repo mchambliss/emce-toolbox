@@ -6,7 +6,8 @@ description: Use to build an approved spec, or to resume a build that has a prog
 # Build an approved spec
 
 `<name>` is the spec's file name without `.md`, plus `-wave-<n>` when you build a
-wave.
+wave. A stream builds its outline as the spec, and adds no wave. The outline's
+`Spec:` line names the spec it builds on.
 
 ## Start
 
@@ -24,7 +25,7 @@ lines.
      on at Finish.
 2. Read the spec. Its status must be `approved` or `dive in`. For a wave, that is
    the status of the wave's outline. Otherwise stop, and ask the owner whether it
-   is approved.
+   is approved. For an outline, read the spec it builds on too.
 3. Make a worktree, unless the session is already in one. It gets only what is
    committed, so if the spec has uncommitted changes, commit that file and no other.
    Then, from the repository's top folder:
@@ -82,8 +83,9 @@ yourself. Later builders that fix its findings add none.
 - **The kind of work:** dispatch a group whose tasks are all routine as routine
   work, and any other as judgment work, with the model and effort the Subagents
   rule gives each.
-- **The prompt** holds the spec's path, the group, the rulings that touch it, and
-  what earlier builders said it must know. It repeats nothing the spec says.
+- **The prompt** holds the spec's path, and for an outline the path of the spec it
+  builds on, the group, the rulings that touch it, and what earlier builders said
+  it must know. It repeats nothing the spec says.
 - **Groups run at the same time** only when their files don't overlap. Tell those
   builders not to commit. Commit each group's files by itself, by path, one group
   after another, and review each group once all of them are committed. Commit

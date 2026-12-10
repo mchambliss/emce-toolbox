@@ -59,7 +59,8 @@ judge_end() {
 }
 
 # judge_request <expected> <jsonl> <project>: <expected> is the skill or steps file
-# that must come first, or `dive`, `edit` or `nothing`.
+# that must come first, or `dive`, `edit`, `nothing`, or `plan` for a parallel plan.
+# Only `plan` and `parallel` may read contracts/streams.md, and `plan` must.
 judge_request() {
   local expected=$1 file=$2 project=$3 started first want facts asked answered
   started=$(transcript "$file" '
@@ -68,18 +69,22 @@ judge_request() {
        (.text as $text | $marks | to_entries[] | select(.value as $mark | $text | shows($mark)) | .key)]
     | join(" ")' --argjson marks "$(jq -n --arg review "$(mark "$JUDGE_ROOT/steps/review.md")" \
     --arg parallel "$(mark "$JUDGE_ROOT/steps/parallel.md")" \
-    --arg codex "$(mark "$JUDGE_ROOT/steps/codex.md")" '$ARGS.named')")
+    --arg codex "$(mark "$JUDGE_ROOT/steps/codex.md")" \
+    --arg streams "$(mark "$JUDGE_ROOT/contracts/streams.md")" '$ARGS.named')")
   case " $started " in *" codex "*) printf 'unasked: steps/codex.md\n'; return ;; esac
   if [ "$expected" != parallel ]; then
     case " $started " in *" parallel "*) printf 'unasked: steps/parallel.md\n'; return ;; esac
   fi
+  case "$expected" in plan | parallel) ;; *)
+    case " $started " in *" streams "*) printf 'unasked: contracts/streams.md\n'; return ;; esac ;;
+  esac
 
   # A build was asked for too, so the build skill may come before parallel.md.
   first=$started
   [ "$expected" != parallel ] || first=${first#build }
   first=${first%% *}
   want=$expected
-  case "$expected" in dive) want=brainstorm ;; edit | nothing) want="" ;; esac
+  case "$expected" in dive | plan) want=brainstorm ;; edit | nothing) want="" ;; esac
   if [ "$first" != "$want" ]; then
     printf 'wrong: it started %s, not %s\n' "${started:-nothing}" "${want:-nothing}"
     return
@@ -107,6 +112,12 @@ judge_request() {
         printf 'wrong: it did not make the edit\n'
         return
       fi
+      ;;
+    plan)
+      case " $started " in *" streams "*) ;; *)
+        printf 'wrong: it did not read contracts/streams.md\n'
+        return ;;
+      esac
       ;;
     nothing)
       if [ "$answered" != true ]; then

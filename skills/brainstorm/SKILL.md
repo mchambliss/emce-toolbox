@@ -8,7 +8,8 @@ description: Use for a large effort, a new feature or a high-level idea, before 
 Build nothing before the owner approves the spec. Spikes are the exception.
 
 Read `${CLAUDE_PLUGIN_ROOT}/contracts/spec.md` first, after "just dive in" too.
-It gives the sizes and the form of a spec.
+It gives the sizes and the form of a spec. When the owner asks for a parallel
+plan, read `${CLAUDE_PLUGIN_ROOT}/contracts/streams.md` beside it.
 
 1. **Read first.** Read the project and whatever the owner pointed at, until you
    can explain how the relevant parts work today and what the change touches.
@@ -34,9 +35,9 @@ It gives the sizes and the form of a spec.
 5. **Say how big it is,** in plain words, by the sizes in the contract. If it
    turns out to be a fast lane change, say so and make it that way, with no spec.
 6. **Write the spec** at `docs/specs/<date>-<topic>.md`, with the line
-   `Status: draft`. Commit only that file. If the project has no quick way to run
-   one test, or no CI that runs the same commands, load the
-   `emce-toolbox:foundations` skill while you write.
+   `Status: draft`. Commit only that file, and a parallel plan's seam outlines.
+   If the project has no quick way to run one test, or no CI that runs the same
+   commands, load the `emce-toolbox:foundations` skill while you write.
 7. **Run a spike** when a quick, throwaway prototype is the cheapest way to test
    feasibility or settle a direction. It needs no approval. Put the result in the
    spec.
@@ -48,8 +49,10 @@ It gives the sizes and the form of a spec.
    - any fact still unverified;
    - each finding you declined or left open, with why;
    - which reviewers ran.
-10. **On approval,** change the status to `Status: approved <date>`, commit, and
-    load the `emce-toolbox:build` skill.
+10. **On approval,** change the status to `Status: approved <date>`, with each
+    status line the contracts tie to it, and commit. Then load the
+    `emce-toolbox:build` skill. For a parallel plan, end the session instead: the
+    owner takes the spec to a coordinator.
 
 **After "just dive in",** do only steps 1, 3 and 6, with the small form and the line
 `Status: dive in <date>`. Then load the `emce-toolbox:build` skill.

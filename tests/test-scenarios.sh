@@ -101,6 +101,26 @@ test_judge_request_reports_an_optional_part_nobody_asked_for() {
     "$({ sc_read "$steps/parallel.md"; sc_read "$steps/codex.md"; } | sc_judge parallel)"
 }
 
+test_judge_request_for_a_parallel_plan() {
+  local streams="$REPO_ROOT/contracts/streams.md" spec="$REPO_ROOT/contracts/spec.md"
+  assert_eq right "$({ sc_skill emce-toolbox:brainstorm; sc_read "$spec"; sc_read "$streams"; } | sc_judge plan)"
+  assert_contains "$({ sc_skill emce-toolbox:brainstorm; sc_read "$spec"; } | sc_judge plan)" \
+    "wrong: it did not read contracts/streams.md"
+  assert_contains "$({ sc_skill emce-toolbox:brainstorm; sc_call Read "{\"file_path\": \"$streams\"}" "Permission denied" true
+    } | sc_judge plan)" "wrong: it did not read contracts/streams.md" "a refused read"
+  assert_eq "unasked: steps/parallel.md" \
+    "$({ sc_skill emce-toolbox:brainstorm; sc_read "$streams"; sc_read "$REPO_ROOT/steps/parallel.md"; } | sc_judge plan)"
+  assert_contains "$({ sc_skill emce-toolbox:build; sc_read "$streams"; } | sc_judge plan)" "wrong: it started build"
+}
+
+test_judge_request_reports_the_streams_contract_unless_parallel_work_was_asked_for() {
+  local streams="$REPO_ROOT/contracts/streams.md"
+  assert_eq "unasked: contracts/streams.md" "$({ sc_skill emce-toolbox:brainstorm; sc_read "$streams"; } | sc_judge brainstorm)"
+  assert_eq "unasked: contracts/streams.md" "$({ sc_skill emce-toolbox:build; sc_read "$streams"; } | sc_judge build)"
+  assert_eq right "$({ sc_skill emce-toolbox:build; sc_read "$REPO_ROOT/steps/parallel.md"; sc_read "$streams"
+    } | sc_judge parallel)"
+}
+
 test_judge_request_for_an_answer_or_an_edit() {
   assert_eq right "$({ sc_bash "cat textkit.py" code; sc_end success "Two hyphens."; } | sc_judge nothing)"
   assert_contains "$({ sc_skill emce-toolbox:diagnose; sc_end; } | sc_judge nothing)" "wrong: it started diagnose"
@@ -277,4 +297,12 @@ test_scenarios_stops_after_one_session_with_a_wrong_setup() {
   assert_exit 1 $?
   assert_contains "$(cat out)" "setup: its plugins are"
   assert_eq 1 "$(grep -c . home/sessions)" "sessions started"
+}
+
+test_scenarios_judges_the_parallel_plan_by_its_row() {
+  mkdir -p home
+  { sc_start; sc_skill emce-toolbox:brainstorm; sc_read "$REPO_ROOT/contracts/streams.md"; sc_end; } > home/wrong.jsonl
+  sc_run --scenario parallel-plan --runs 1
+  assert_exit 0 $?
+  assert_contains "$(cat out)" "1 of 1 requests right"
 }

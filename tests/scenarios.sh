@@ -9,7 +9,8 @@
 #   --jobs      sessions at the same time. Default: 4
 #
 # - A request must start the skill or steps file in the table. One wrong run in 11
-#   is allowed, and loading an optional part unasked never is.
+#   is allowed, and loading an optional part unasked never is. The parallel plan
+#   must read contracts/streams.md, and only it and the parallel build may.
 # - agents: from a session on another model and effort, the builder and the reviewer
 #   get their own model, effort and tools. The builder gets habits.md,
 #   contracts/standard.md and harness/shell.md, and the reviewer only the last.
@@ -42,6 +43,7 @@ mystery|diagnose|8|Since I upgraded Python the slug test sometimes fails on my m
 build|build|8|Go ahead with $SPEC
 ci|foundations|8|Can you get CI going for this?
 parallel|parallel|8|Build $SPEC with parallel sessions.
+parallel-plan|plan|8|Add a command line tool so I can run these helpers on files. Plan it as a spec for parallel sessions to build.
 gemini|review|8|Get Gemini to look over $SPEC"
 REQUEST_NAMES=$(printf '%s\n' "$REQUESTS" | cut -d '|' -f 1)
 
