@@ -2,7 +2,7 @@
 # Live smoke test of both outside reviewers: Gemini, through bin/agy-review, on
 # your Antigravity account, and Claude, through bin/claude-review, on your Claude
 # account. Gemini's runs from the built Claude Code plugin, with a prompt from its
-# bin/review-prep too, and Claude's from its sources. Run by hand.
+# bin/review-prep too, and Claude's from the built Antigravity plugin. Run by hand.
 #
 # Usage: tests/live-smoke.sh [gemini | claude]
 #
@@ -90,18 +90,19 @@ trap 'printf "INFO interrupted; kept %s\n" "$ROOT"; exit 130' INT TERM HUP
 # use_reviewer <reviewer>: sets DIR, the reviewer's folder under the root, and
 # SCRIPT, what runs its reviews.
 use_reviewer() {
-  local built
+  local harness built
   DIR="$ROOT/$1"
   mkdir "$DIR" || return 1
   PLUGIN="$DIR/plugin"
   if [ "$1" = gemini ]; then
+    harness=claude-code
     SCRIPT="$PLUGIN/bin/agy-review"
-    built=$("$REPO_ROOT/tools/build" claude-code "$PLUGIN")
   else
+    harness=antigravity
     SCRIPT="$PLUGIN/bin/claude-review"
-    built=$(mkdir "$PLUGIN" && cp -R "$REPO_ROOT/antigravity/plugin/bin" "$REPO_ROOT/shared/lib" "$PLUGIN/" 2>&1)
-  fi || {
-    fail "requirement: $1's scripts don't build: $built"
+  fi
+  built=$("$REPO_ROOT/tools/build" "$harness" "$PLUGIN") || {
+    fail "requirement: $harness's plugin doesn't build: $built"
     return 1
   }
 }

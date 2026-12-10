@@ -3,16 +3,14 @@
 
 CR_SIGNED_OUT='fail not signed in to claude with a subscription: run claude auth login'
 
-# cr_setup: the two scripts in CR_PLUGIN, the fake claude first on PATH,
-# recording into $STUB_CLAUDE_DIR, and a repository with a review folder, CR_DIR.
+# cr_setup: the fake claude first on PATH, recording into $STUB_CLAUDE_DIR, and a
+# repository with a review folder, CR_DIR.
 # Linux's sandbox commands are faked. On macOS, the script probes the real one.
 cr_setup() {
   PATH="$TEST_TMP/stubbin:$SAFE_PATH"
   hash -r
   export STUB_CLAUDE_DIR="$TEST_TMP/claude"
-  CR_PLUGIN="$TEST_TMP/plug in"
-  mkdir "$TEST_TMP/stubbin" "$CR_PLUGIN" && ln -s "$STUB_DIR/claude" "$TEST_TMP/stubbin/claude" &&
-    cp -R "$REPO_ROOT/antigravity/plugin/bin" "$REPO_ROOT/shared/lib" "$CR_PLUGIN/" &&
+  mkdir "$TEST_TMP/stubbin" && ln -s "$STUB_DIR/claude" "$TEST_TMP/stubbin/claude" &&
     CR_REPO=$(new_repo) && CR_DIR="$CR_REPO/.toolbox/doc" && mkdir -p "$CR_DIR" &&
     printf 'Review this.\n' > "$CR_DIR/prompt-1.md" || { _fail "cr_setup"; return 1; }
   CR_CWD=$CR_REPO
@@ -30,7 +28,7 @@ cr_worktree() {
 # cr_run <args>: runs claude-review from $CR_CWD; sets CR_OUT and CR_RC, and
 # asserts that stdout is one line.
 cr_run() {
-  CR_OUT=$(cd "$CR_CWD" && bash "$CR_PLUGIN/bin/claude-review" "$@")
+  CR_OUT=$(cd "$CR_CWD" && bash "$ANTIGRAVITY/bin/claude-review" "$@")
   CR_RC=$?
   assert_eq 1 "$(printf '%s\n' "$CR_OUT" | wc -l | tr -d ' ')" "stdout lines"
 }
@@ -291,7 +289,7 @@ test_claude_review_interrupted() {
     # A job in the background starts with INT ignored, so Perl restores it.
     (
       cd "$CR_CWD" && exec perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' \
-        bash "$CR_PLUGIN/bin/claude-review" --prompt "$CR_DIR/prompt-1.md" --out "$CR_DIR/claude-1.md"
+        bash "$ANTIGRAVITY/bin/claude-review" --prompt "$CR_DIR/prompt-1.md" --out "$CR_DIR/claude-1.md"
     ) > /dev/null 2>&1 &
     pid=$!
     tries=0
@@ -320,15 +318,15 @@ test_claude_review_usage() {
 test_antigravity_review_check() {
   cr_setup || return 0
   local args
-  assert_eq ok "$(bash "$CR_PLUGIN/bin/review-check" claude)" "signed in"
+  assert_eq ok "$(bash "$ANTIGRAVITY/bin/review-check" claude)" "signed in"
   export STUB_CLAUDE_AUTH='{"loggedIn": false}' STUB_CLAUDE_AUTH_EXIT=1
-  assert_eq "$CR_SIGNED_OUT" "$(bash "$CR_PLUGIN/bin/review-check" claude)" "signed out"
-  bash "$CR_PLUGIN/bin/review-check" claude > /dev/null
+  assert_eq "$CR_SIGNED_OUT" "$(bash "$ANTIGRAVITY/bin/review-check" claude)" "signed out"
+  bash "$ANTIGRAVITY/bin/review-check" claude > /dev/null
   assert_exit 1 "$?"
   for args in "" agy "claude extra"; do
     # shellcheck disable=SC2086 # each case is split into its arguments
-    assert_eq 'fail usage: review-check claude' "$(bash "$CR_PLUGIN/bin/review-check" $args)" "[$args]"
+    assert_eq 'fail usage: review-check claude' "$(bash "$ANTIGRAVITY/bin/review-check" $args)" "[$args]"
   done
-  bash "$CR_PLUGIN/bin/review-check" > /dev/null
+  bash "$ANTIGRAVITY/bin/review-check" > /dev/null
   assert_exit 1 "$?"
 }
