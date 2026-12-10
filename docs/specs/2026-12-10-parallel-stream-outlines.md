@@ -1,6 +1,6 @@
 # Parallel streams: plans cut for streams, outlines written by streams
 
-Status: draft
+Status: approved 2026-12-10
 
 ## Intent and why
 
