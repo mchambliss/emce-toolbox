@@ -74,8 +74,8 @@ harness: here, `hooks/session-start`, `hooks/hooks.json`, the fills in
   offered, and `rules.md` holds no more than its trigger.
 - Write no text for upgrades or other passing states.
 - Dry-run every command before it goes into the text.
-- The startup text, which `hooks/session-start` prints, has a size budget,
-  which `test_startup_text_budget` enforces. Raise it only on the owner's word.
+- The files that `hooks/session-start` prints share a size budget, which
+  `test_startup_text_budget` enforces. Raise it only on the owner's word.
 
 ## Tests
 
