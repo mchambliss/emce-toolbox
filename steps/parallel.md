@@ -134,8 +134,8 @@ the owner didn't start.
    git -C "<worktree>" status --short --ignored --untracked-files=normal
    ```
 
-4. Call `get_usage`, then wake each stream that waited for this merge, and any other
-   that waking allows.
+4. Call `get_usage`, then wake as many streams as waking allows: first those that
+   waited for this merge, then any other.
 
 ## At a pause
 
