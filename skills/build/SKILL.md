@@ -14,6 +14,8 @@ wave.
    - call `EnterWorktree` with its working tree, unless you're already there;
    - trust the ledger and `git log` over your memory;
    - if a builder is still running, wait for its report;
+   - a group with a `Group` line and no `done` lines is open. Once its builder
+     has reported, review it, as in Build;
    - uncommitted changes are unfinished work. Look at them and carry on from them;
    - go on at the first task with no `done` or `set aside` line. With none left, go
      on at Finish.
@@ -76,6 +78,7 @@ compaction, so add each line as soon as it is true.
 Part: <the groups this build covers>
 Base: <the branch this one started from>
 Worktree: <made by this build | already here>
+Group <group>: from <commit>
 Task <group>.<task>: done (<commits>)
 Task <group>.<task>: set aside — <why> — <cost if wrong>
 Ruling: <decision> — <why> — <cost if wrong>
@@ -85,36 +88,49 @@ Review <round>: gemini <conversation>, claude <agent id>
 Finished: <full commit>
 ```
 
+A `Group` line holds what `git rev-parse HEAD` prints just before the group's
+first commit. Add it when you start a builder that commits, or before you commit
+a group's files yourself.
+
 ## Build
 
-The outline gives the size.
-
-- **Small:** build the tasks yourself, in order, running each one's tests. Commit
-  each behavior by itself.
-- **Medium, or a wave of that size:** give each group, in order, to its own
-  `emce-toolbox:builder` agent. Pass `model: sonnet` and `effort: medium` for a
-  group with no marked risk and nothing the spec leaves to the builder. Otherwise
-  pass neither.
+- Give each group, in order, to its own `emce-toolbox:builder` agent. You write
+  no code.
+- **The model:** pass `model: sonnet` and `effort: medium` for a routine,
+  well-specified group: existing patterns, styling, straightforward wiring,
+  renames, configuration, docs and routine test additions. Pass neither for any
+  other group, such as one with a marked risk, complex logic or debugging, or
+  one that designs or builds an interface or a shared piece. With neither, the
+  builder runs on Opus at `high`. Never pass a stronger model or effort.
 - **The prompt** holds the spec's path, the group, the rulings that touch it, and
   what earlier builders said it must know. It repeats nothing the spec says.
 - **Groups run at the same time** only when their files don't overlap. Tell those
-  builders not to commit. Commit each group's files yourself, by path.
-- **After each report,** look at the diff and the commits. Where it repeats code
-  from an earlier group, or the same pattern twice, resume that builder to move it
-  into one shared piece. Then add the ledger lines.
-- **A task with a marked risk** is reviewed before its `done` line, by one
-  `emce-toolbox:reviewer` agent. Its prompt holds the task, the risk, the commits,
-  and the grades: `must-fix` blocks a merge, the rest is `should-fix`, and an
-  unlikely case with little cost isn't a finding. Have whoever built it fix each
-  `must-fix`, and each `should-fix` that someone using the software would meet, by
-  resuming that builder. Then resume the reviewer to check the fix.
+  builders not to commit. Commit each group's files by itself, by path, one group
+  after another, and review each group once all of them are committed. Commit
+  their fixes yourself too, by path. Add their `done` lines only after every one
+  of their reviews is over.
+- **After each report:**
+  1. Look at the diff and the commits to confirm the report.
+  2. Run `review-prep group --ledger "<ledger>" --group <n>`. When later commits
+     are already on the branch, add `--tip <commit>` with the group's last commit.
+  3. Start one `emce-toolbox:reviewer` agent with `Read <prompt> and follow it.`
+     Pass no model or effort.
+  4. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md`, and handle the findings by the
+     "Group or branch" column of its findings table.
+  5. Then add the `done` lines.
 - **Run the real thing early,** as soon as there is something to run.
 
 ## Don't wait for the owner
 
-- **A question:** decide it, and add a `Ruling:` line.
+- **A question:** decide it by the standard, the sound way, even when that costs
+  more, and add a `Ruling:` line. When the sound way needs files outside the
+  group, the ruling widens the group.
+- **A spec that asks for a shortcut** it doesn't record as the owner's decision:
+  rule for the sound way.
 - **Extra work or a better approach:** add it only if what the spec builds would be
-  broken without it. Otherwise add an `Idea:` line, and don't act on it.
+  broken without it. Otherwise add an `Idea:` line, and don't act on it. Work the
+  standard needs is part of the spec. Neither a ruling nor the spec excuses a
+  break of the standard, unless the spec records the owner's decision to allow it.
 - **A task that still fails after three attempts:** set it aside, as below.
 - **A shell command:** keep it plain, with no variables, `$?`, or groups in braces
   or parentheses. Claude Code would ask before it runs some of those. Add ledger
@@ -161,8 +177,16 @@ Stop only for:
 
 1. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md` and have the branch reviewed.
 2. When the review is over, with no round running or to come and its last fixes
-   committed, run the full check once, as at Start. If anything that passed at Start fails, fix it and run the full check
-   again. Have a fix that touches a marked risk reviewed, as in Build.
+   committed, run the full check once, as at Start. If anything that passed at
+   Start fails, give the fix to a builder. Have the fix reviewed by one
+   `emce-toolbox:reviewer` agent, with the prompt from this command, and handle
+   its findings as for a group. Then run the full check again.
+
+   ```bash
+   review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
+   ```
+
+   This prompt replaces the branch review's, whose review is over by then.
 3. If another wave follows, write its outline into the spec on this branch, in the
    form the `emce-toolbox:brainstorm` skill gives. Commit it and have it reviewed.
 4. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.

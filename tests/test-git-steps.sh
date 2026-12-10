@@ -1,6 +1,6 @@
 # Tests that run the git commands written in skills/build/SKILL.md,
 # steps/landing.md and templates/coordination.md, to show that they lose no work,
-# and the review commands written in steps/review.md.
+# and the review commands written in steps/review.md and skills/build/SKILL.md.
 # Sourced by tests/emce-toolbox.test.sh.
 
 GS_BUILD="$REPO_ROOT/skills/build/SKILL.md"
@@ -201,6 +201,57 @@ $range
 prompt=$folder/review-branch.md
 $range
 " "$GS_OUT" "output"
+}
+
+# gs_start_group <n>: the build skill's Group line for group <n>, with the hash its
+# command prints, added to the ledger.
+gs_start_group() {
+  local line commit
+  line=$(gs_ledger | grep '^Group ')
+  [ -n "$line" ] || { _fail "no Group line in the ledger"; return 1; }
+  gs_run "$GS_TREE" "$(sed -n '/^## The ledger/,/^## Build/s/.*`\(git rev-parse [^`]*\)`.*/\1/p' "$GS_BUILD")"
+  commit=$(printf '%s' "$GS_OUT" | tr -d '\n')
+  line=${line//<group>/$1}
+  printf '%s\n' "${line//<commit>/$commit}" >> "$GS_LEDGER"
+}
+
+test_group_review_commands_in_the_text() {
+  local group tip first folder
+  gs_start || return 1
+  PATH="$REPO_ROOT/bin:$PATH"
+  folder="$GS_TREE/.toolbox/thing"
+  group=$(sed -n 's/.*`\(review-prep group [^`]*\)`.*/\1/p' "$GS_BUILD")
+  tip=$(sed -n 's/.*add `\(--tip [^`]*\)`.*/\1/p' "$GS_BUILD")
+  [ -n "$tip" ] || _fail "no option for a group with later commits"
+  gs_start_group 1 || return 1
+  printf 'one\n' > "$GS_TREE/one" && gs_commit "$GS_TREE" "Task 1.1"
+  first=$(git -C "$GS_TREE" rev-parse HEAD)
+  gs_start_group 2
+  printf 'two\n' > "$GS_TREE/two" && gs_commit "$GS_TREE" "Task 2.1"
+  gs_run "$GS_TREE" "$group $tip" ledger "$GS_LEDGER" n 1 commit "$first"
+  assert_eq "prompt=$folder/review-group-1.md
+range=$(git -C "$GS_TREE" rev-parse main)..$first
+" "$GS_OUT" "group 1, with group 2 committed after it"
+  gs_run "$GS_TREE" "$group" ledger "$GS_LEDGER" n 2
+  assert_eq "prompt=$folder/review-group-2.md
+range=$first..$(git -C "$GS_TREE" rev-parse HEAD)
+" "$GS_OUT" "group 2"
+}
+
+test_review_command_for_a_fix_after_the_full_check() {
+  local command before part
+  gs_start || return 1
+  PATH="$REPO_ROOT/bin:$PATH"
+  printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
+  before=$(git -C "$GS_TREE" rev-parse HEAD)
+  printf 'fixed\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "The fix"
+  command=$(gs_command "$GS_BUILD" 'review-prep branch') || return 1
+  part=$(printf '%s' "$command" | sed -n 's/.*--part "\([^"]*\)".*/\1/p')
+  gs_run "$GS_TREE" "$command" ledger "$GS_LEDGER" 'commit before the fix' "$before"
+  assert_eq "prompt=$GS_TREE/.toolbox/thing/review-branch.md
+range=$before..$(git -C "$GS_TREE" rev-parse HEAD)
+" "$GS_OUT" "output"
+  assert_contains "$(cat "$GS_TREE/.toolbox/thing/review-branch.md")" "built here: $part" "the part in the prompt"
 }
 
 test_agy_review_commands_in_the_text() {
