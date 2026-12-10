@@ -101,7 +101,7 @@ its findings add none.
   well-specified group: existing patterns, styling, straightforward wiring,
   renames, configuration, docs and routine test additions. Pass neither for any
   other group, such as one with a marked risk, complex logic or debugging, or
-  one that designs or builds an interface or a shared piece. With neither, the
+  one that designs or builds an interface or a shared unit. With neither, the
   builder runs on Opus at `high`. Never pass a stronger model or effort.
 - **The prompt** holds the spec's path, the group, the rulings that touch it, and
   what earlier builders said it must know. It repeats nothing the spec says.
@@ -126,6 +126,9 @@ its findings add none.
        the fixes' commits. If it is gone, start a fresh one with a new prompt
        from `review-prep group`.
   5. Then add the `done` lines.
+
+  A build with one group skips steps 2 to 4: the branch review covers the same
+  commits.
 - **Run the real thing early,** as soon as there is something to run.
 
 ## Don't wait for the owner
@@ -184,9 +187,11 @@ Stop only for:
 1. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md` and have the branch reviewed.
 2. When the review is over, with no round running or to come and its last fixes
    committed, run the full check once, as at Start. If anything that passed at
-   Start fails, give the fix to a builder. Have the fix reviewed by one
-   `emce-toolbox:reviewer` agent, with the prompt from this command, and handle
-   its findings as for a group. Then run the full check again.
+   Start fails, give the fix to a builder, with the model rule from Build. Have
+   the fix reviewed by one `emce-toolbox:reviewer` agent, with the prompt from
+   this command. Handle its findings as in step 4 of "After each report", except
+   that a reviewer who is gone is replaced with a new prompt from this command.
+   Then run the full check again.
 
    ```bash
    review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
