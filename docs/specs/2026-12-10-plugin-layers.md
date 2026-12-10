@@ -33,8 +33,9 @@ The next step brings the Antigravity plugin into one repository with this one.
    says only how to check: what to read, in what order, what evidence to give,
    and how to report. A rule that lives only in a role's own file is never
    graded.
-3. The harness-neutral files are listed, name nothing of one harness, and a test
-   holds them to that. Harness mechanics stay in harness files.
+3. The harness-neutral files are listed, and a test holds them to naming nothing
+   of one harness but Claude Code's native forms for paths and skill names.
+   Harness mechanics stay in harness files.
 4. `AGENTS.md` states the architecture as the rule for every later change.
 5. The first three gaps above are closed.
 6. Version 0.3.0.
@@ -52,6 +53,24 @@ The next step brings the Antigravity plugin into one repository with this one.
 - New expectations beyond the gap fixes. Text moves, and changes voice where a
   contract describes an output, but keeps its meaning.
 - Grading commit size. It stays the builder's own rule.
+
+## For the shared repository
+
+The next project needs these, and this one leaves room for them:
+
+- Each harness gets a plugin folder of its own, so that Antigravity keeps its
+  native `rules/` startup and no harness loads another's files.
+- A script with tests copies the neutral files into Antigravity's folder. It maps
+  `${CLAUDE_PLUGIN_ROOT}/`, `@ROOT@/` and `emce-toolbox:` to Antigravity's forms,
+  and adds the frontmatter its rules files need.
+- Before it maps skill names, check whether Antigravity follows
+  `emce-toolbox:<name>` as written.
+- Check whether Antigravity's rule includes can point at shared files instead of
+  copies.
+- Antigravity has no hook when an agent starts, and its rules files reach every
+  agent. It reaches the readers in the delivery table its own way.
+- The ledger's `Rules:` line, which only parallel streams write, stays with
+  parallel sessions.
 
 ## Anti-goals
 
@@ -81,6 +100,7 @@ The next step brings the Antigravity plugin into one repository with this one.
 | B | Contracts and shared rules in files of their own, delivered at run time by hooks, `review-prep` and reads | Picked by the owner. It is how the standard already works |
 | C | Copy shared text into the shipped files before each release, with a test that they are current | Rejected: two copies of each text in the repository, easy to edit the wrong one, and text needed only sometimes loads every time |
 | — | Skills pull in contracts with `!` command lines | Dropped: a deny rule that matches the command stops the skill loading, and `disableSkillShellExecution` or Cowork loads it without the contract |
+| — | Shared text uses only forms both harnesses read: paths from the file's folder and bare skill names | Declined by the owner: Claude Code would lose its filled-in plugin path and exact skill names. The shared repository maps Claude's forms instead |
 
 ## Design
 
@@ -106,10 +126,13 @@ the standard is shared by delivery: `hooks/session-start` and
 `skills/foundations/SKILL.md`, `steps/closing-report.md`, `steps/findings.md`,
 `templates/branch-review.md` and `templates/spec-review.md`.
 
-A neutral file names no tool, model or product of one harness. It names the
-plugin's own files only as `${CLAUDE_PLUGIN_ROOT}/<path>`, `@ROOT@/<path>` or a
-path from its own folder, and its skills and agents as `emce-toolbox:<name>`. The
-shared repository will map those forms for each harness.
+A neutral file names actions and kinds of work, never a tool, model, setting or
+product of one harness. It names the plugin's own files only as
+`${CLAUDE_PLUGIN_ROOT}/<path>`, `@ROOT@/<path>` or a path from its own folder,
+and its skills and agents as `emce-toolbox:<name>`. Those are Claude Code's
+native forms, and the only ones of one harness allowed. The shared repository
+maps them for Antigravity. Neutral rules, habits and contracts are plain
+Markdown, with no frontmatter or harness markers.
 
 ### Contracts
 
@@ -164,7 +187,8 @@ What routine and judgment work are is neutral. It moves from the build skill to
 Lookups count as routine. `harness/rules.md` gives routine work and lookups
 `model: sonnet` and `effort: medium`, and judgment work Opus at `high`, with
 neither passed to the plugin's own agents, which carry it. It keeps "never Haiku
-or Fable" and "never a stronger model or effort".
+or Fable" and "never a stronger model or effort". Neutral text names the kind of
+work, never a model or a setting.
 
 ### Procedures
 
@@ -173,8 +197,8 @@ or Fable" and "never a stronger model or effort".
 | Brainstorm reads `contracts/spec.md` before it sizes or writes a spec, after "just dive in" too. It keeps its steps, the review column as its rule for step 8, its handover list, and its instruction to load `emce-toolbox:foundations` while it writes when the project lacks a quick test command or CI that runs the same commands | `skills/brainstorm/SKILL.md` |
 | A later wave's outline is written in the form `contracts/spec.md` gives | The build skill's Finish step 3, and At a pause step 2 in `steps/parallel.md` |
 | Findings handling leaves running reviews. `steps/findings.md` holds the findings table less its Grades row, the fix pass and the risks. `steps/review.md` runs reviewers and points to it, and so does the build skill's step 4 | `steps/findings.md`, `steps/review.md`, `skills/build/SKILL.md` |
-| A fix list goes to a builder on the routine model and effort only when every fix is routine work, and on the judgment model otherwise | `steps/findings.md` |
-| The build skill reads `contracts/ledger.md` at Start, before step 1. Its model paragraph passes the routine model and effort for a routine group and the judgment model otherwise, and names no model itself. It loses its shell rule and keeps "Add ledger lines with the Edit tool" | `skills/build/SKILL.md` |
+| A fix list goes to a builder as routine work only when every fix is routine, and as judgment work otherwise. It names no model or setting | `steps/findings.md` |
+| The build skill reads `contracts/ledger.md` at Start, before step 1. Its model paragraph dispatches a routine group as routine work and any other as judgment work, as `harness/rules.md` says, and names no model itself. It loses its shell rule and keeps "Add ledger lines with the Edit tool" | `skills/build/SKILL.md` |
 | The spec template fills in the standard, the form, the grades and the sandbox. Its own text says how to check: read the spec and the code it builds on, check its facts, keep to the wave's scope, and report | `templates/spec-review.md` |
 | The branch template fills in the grades and the sandbox. The order of its checks stays. Item 1 judges correctness by the spec and the standard, and states no rule of its own | `templates/branch-review.md` |
 | The builder and reviewer agents lose the shell rule | `agents/builder.md`, `agents/reviewer.md` |
@@ -194,6 +218,9 @@ Roles that rely on the ledger keep naming its lines, as they do now.
 | `contracts/findings.md` | Whoever handles findings | A read from `steps/findings.md` |
 | `contracts/ledger.md` | The build session | A read from the build skill |
 
+Who gets each text holds for every harness. The last column is how Claude Code
+gets it there. Another harness reaches the same readers its own way.
+
 `review-prep` reads each file whole. A file it can't read is
 `fail cannot read <path>`, and nothing is written. `hooks/agent-start` takes the
 files to print as arguments, prints those it can read, and prints nothing when it
@@ -205,10 +232,20 @@ A section `## Architecture`, before "Writing the plugin's text", says that every
 change follows it, and holds:
 
 - the layers table;
-- that `shared-files.txt` lists the neutral files, and what a neutral file may
-  name;
+- that `shared-files.txt` lists the neutral files, what a neutral file may name,
+  and that neutral rules, habits and contracts stay plain Markdown;
+- three principles:
+  - native forms stay native: shared text uses only the fixed list of Claude
+    Code's forms, which a tested script will map for the other harness, and is
+    never flattened to a form neither harness prefers;
+  - push before pull: shared text reaches a role by a hook or a fill where it
+    can, and by a read only when a task starts, never partway through;
+  - name actions, not tools: neutral text names actions and kinds of work, and
+    harness rules map them to tools and settings;
 - one source: a rule that more than one role shares lives in its layer, and
   reaches roles by a hook, a fill or a read, never a copy;
+- that who gets each contract holds for every harness, while how it gets there
+  belongs to the harness;
 - a reviewer judges only against a contract or the spec being built, and whoever
   writes that output receives the contract; a review template says only how to
   check; a rule only in a role's own file is never graded; a role that relies on
@@ -230,6 +267,11 @@ what several roles share, and the budget covers the startup text.
   into one repository with this plugin. Harness mechanics stay in harness files.
 - 2026-12-10: `AGENTS.md` states the architecture as the rule for every change.
 - 2026-12-10: version 0.3.0.
+- 2026-12-10: neutral files keep Claude Code's native forms for paths and skill
+  names, and the shared repository maps them for Antigravity. Flattening them to
+  forms both harnesses read was declined.
+- 2026-12-10: `AGENTS.md` adds three principles: native forms stay native, push
+  before pull, and name actions, not tools.
 - Needs the owner's word at approval: the startup budget rises from 5,500 to
   6,500 characters.
 
@@ -254,8 +296,9 @@ what several roles share, and the budget covers the startup text.
 - Fill names are one word, as `review-prep`'s pattern requires.
 - `shared-files.txt` is the one list of neutral files. The test reads it, and so
   will the shared repository.
-- The neutrality test checks a list of words. It misses rewording, so reviews
-  still check the rule.
+- The neutrality test checks a list of words from both harnesses, grouped by
+  harness. It leaves out common words, such as effort, model, inherit and
+  workspace. It misses rewording, so reviews still check the rule.
 - `AGENTS.md` says where delivery lives, not a copy of it.
 - Claude's wording is the source. Settling the Antigravity plugin's drifted
   wording waits for the shared repository.
@@ -269,6 +312,8 @@ what several roles share, and the budget covers the startup text.
 | A `SubagentStart` hook can add context, matched on the agent's type, such as `^emce-toolbox:builder$` | hooks.md, and today's builder hook: `test_builder_gets_the_habits` and `tests/scenarios.sh --scenario agents` | 2026-12-10 |
 | A skill's `!` command line that a deny rule matches stops the skill loading. `disableSkillShellExecution` replaces each line with a placeholder, and so does Cowork | https://code.claude.com/docs/en/skills.md, "Inject dynamic context" and "How Claude Code handles the body of a synced skill" | 2026-12-10 |
 | Installed Claude Code | `claude --version`: 2.1.341 | 2026-12-10 |
+| Antigravity's rules files carry `trigger: always_on` frontmatter, and it names the plugin's folder `<plugin-root>` | `/Users/me/Development/emce-toolbox-agy/rules/habits.md` and `steps/review.md` | 2026-12-10 |
+| Antigravity has no hook when an agent starts | `unverified`: the owner's Antigravity review, with `agy` 1.5.27. It shapes only the notes for the shared repository, which checks it | — |
 
 ## Left to the builder
 
@@ -314,8 +359,8 @@ what several roles share, and the budget covers the startup text.
 | 2.4 | Routine and judgment work in `rules.md`, and their models in `harness/rules.md`. The build skill's model paragraph and the fix routing in `steps/findings.md` use them | `rules.md`, `harness/rules.md`, `skills/build/SKILL.md`, `steps/findings.md` |
 | 3.1 | `harness/sandbox.md`. `review-prep` fills `@SPECFORM@`, `@GRADES@` and `@SANDBOX@` | `harness/sandbox.md`, `bin/review-prep`, `tests/test-review-prep.sh` |
 | 3.2 | Both templates, as designed | `templates/spec-review.md`, `templates/branch-review.md` |
-| 4.1 | `shared-files.txt` and `tests/test-layers.sh`. Fix what it finds | `shared-files.txt`, `tests/test-layers.sh` |
-| 4.2 | `AGENTS.md`, `README.md`, version 0.3.0, and the sweep | `AGENTS.md`, `README.md`, `.claude-plugin/plugin.json` |
+| 4.1 | `shared-files.txt` and `tests/test-layers.sh`, with both harnesses' words. Fix what it finds | `shared-files.txt`, `tests/test-layers.sh` |
+| 4.2 | `AGENTS.md`, with the three principles, `README.md`, version 0.3.0, and the sweep | `AGENTS.md`, `README.md`, `.claude-plugin/plugin.json` |
 
 Group 1 is the delivery code, and passes its checks with only the standard and
 the harness rules moved. Group 2's tasks all change the build skill. Group 3
@@ -349,10 +394,18 @@ None.
   straightforward wiring, renames, configuration, docs and routine test
   additions".
 - `shared-files.txt`: the list under Layers.
-- The neutrality test's words, whole and case-sensitive: `Claude`, `claude`,
-  `Antigravity`, `Gemini`, `gemini`, `Opus`, `opus`, `Sonnet`, `sonnet`, `Haiku`,
-  `Fable`, `EnterWorktree`, `ExitWorktree`, `SendMessage`, `start_session`,
-  `run_in_background`, `agy-review`, `Bash tool`, `Edit tool`.
+- The neutrality test's words, whole and case-sensitive, grouped by harness:
+  - Claude Code: `Claude`, `claude`, `Opus`, `opus`, `Sonnet`, `sonnet`, `Haiku`,
+    `Fable`, `EnterWorktree`, `ExitWorktree`, `SendMessage`, `start_session`,
+    `run_in_background`, `agy-review`, `Bash tool`, `Edit tool`;
+  - Antigravity: `Antigravity`, `antigravity`, `agy`, `Gemini`, `gemini`,
+    `flash`, `flash_lite`, `pro`, `invoke_subagent`, `send_message`,
+    `define_subagent`, `manage_subagents`, `manage_task`, `run_command`,
+    `read_file`, `edit_file`, `write_file`, `search_web`, `ask_question`,
+    `BypassSandbox`, `WaitMsBeforeAsync`, `TypeName`, `IsDaemon`,
+    `Terminal Sandbox`, `SUBAGENT-STOP`, `always_on`, `inheritCustomizations`,
+    `PreInvocation`, `PLUGIN_ROOT`, `conversationId`, `rootConversationId`, and
+    the literal `<plugin-root>`.
 - The ledger's lines are unchanged, but for the review line in the contract,
   which names no reviewer. `steps/review.md` keeps `gemini <conversation>` and
   `claude <agent id>`.
@@ -393,6 +446,7 @@ row says otherwise. Each gives the result shown:
 | `from a label` | `rules.md` only |
 | `sonnet`, any case | `harness/rules.md` only |
 | `opus`, any case | `harness/rules.md`, and the `model:` line of each agent |
+| `effort`, in the files `shared-files.txt` lists | Only "a large effort", in `rules.md` and the brainstorm skill's description |
 | `Ruling: <decision>` | `contracts/ledger.md` only |
 | `## The standard` | `contracts/standard.md` only |
 | `the form the` | Nothing |
