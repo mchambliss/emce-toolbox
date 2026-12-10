@@ -52,7 +52,7 @@ test_every_script_the_text_names_exists() {
     printf '%s\n' "$text" | awk '/^ *```/ { code = !code && /```bash$/; next } code { print "block", $1 }'
     printf '%s\n' "$text" | grep -oE '`[a-z]+(-[a-z]+)+[` ]' | tr -d '` ' | sed 's/^/backticks /'
   )
-  names=$(printf '%s\n' "$names" | grep -E ' [a-z]+(-[a-z]+)+$' | grep -vE ' ((must|should)-fix|spec-mandated)$' | sort -u)
+  names=$(printf '%s\n' "$names" | grep -E ' [a-z]+(-[a-z]+)+$' | grep -vE ' (must|should)-fix$' | sort -u)
   assert_contains "$names" "block agy-review" "scripts in command blocks"
   assert_contains "$names" "backticks build-status" "scripts in backticks"
   for name in $(printf '%s\n' "$names" | sed 's/.* //' | sort -u); do
