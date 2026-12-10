@@ -88,8 +88,11 @@ loses Claude Code's built-in rules.
 
 | Part | Does |
 |---|---|
-| `rules.md`, `habits.md` | The rules, the testing habits and the standard for design and tests that every session starts with |
-| `hooks/` | Loads those two, gives builders the habits and the standard, and shows an unfinished build after a compaction |
+| `rules.md`, `habits.md` | The rules and the testing habits that every session starts with |
+| `contracts/` | What each output must be: the standard for design and tests, specs, review findings and the build's ledger |
+| `harness/` | What only Claude Code needs: models, plain shell commands, and the reviewers' sandbox |
+| `shared-files.txt` | The files that name nothing of one harness |
+| `hooks/` | Gives sessions and agents the text they start with, and shows an unfinished build after a compaction |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
 | `steps/` | Later stages, read when Claude gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
 | `templates/` | The review prompts, and the documents for parallel sessions |
