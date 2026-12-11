@@ -2,20 +2,6 @@
 
 PLUGIN_NAME=$(jq -r .name "$PLUGIN/.claude-plugin/plugin.json")
 
-# hook_plugin: a copy of the plugin with short startup text, in a folder whose
-# name holds a space and an &. Prints its path.
-hook_plugin() {
-  local root="$TEST_TMP/a & b/plugin"
-  mkdir -p "$root/harness" "$root/contracts" || return 1
-  cp -R "$PLUGIN/hooks" "$PLUGIN/bin" "$PLUGIN/lib" "$root/" || return 1
-  printf 'Read `@ROOT@/steps/one.md`, then `@ROOT@/steps/two.md`.\n' > "$root/rules.md"
-  printf 'Pick a model.\n' > "$root/harness/rules.md"
-  printf 'Keep it plain: no $? or groups.\n' > "$root/harness/shell.md"
-  printf 'Say "done" & mean it.\n\n\tC:\\new\n' > "$root/habits.md"
-  printf '## The standard\n\nTest\t& fix.\n' > "$root/contracts/standard.md"
-  printf '%s\n' "$root"
-}
-
 # run_hooks <event> <matched value> <plugin root>: runs every hook that
 # hooks.json has for them, as Claude Code does: without a shell, with the
 # placeholder filled in and the event on stdin. Matchers work as in "Matcher
@@ -43,33 +29,6 @@ run_hooks() {
     assert_exit 0 "$?"
     HOOK_OUT+=("$out")
   done <<< "$commands"
-}
-
-# hook_build <working tree>: an unfinished build there.
-hook_build() {
-  mkdir -p "$1/.toolbox/thing" || return 1
-  printf '# Ledger: docs/specs/thing.md\nTask 1.1: done (abc)\n' > "$1/.toolbox/thing/progress.md"
-}
-
-# The startup text, in the order the session gets it.
-HOOK_STARTUP="rules.md harness/rules.md harness/shell.md habits.md contracts/standard.md"
-
-# hook_text <file>: what hook_plugin wrote there, with @ROOT@ filled in.
-hook_text() {
-  case "$1" in
-    rules.md) printf '%s' "Read \`$TEST_TMP/a & b/plugin/steps/one.md\`, then \`$TEST_TMP/a & b/plugin/steps/two.md\`." ;;
-    harness/rules.md) printf '%s' 'Pick a model.' ;;
-    harness/shell.md) printf '%s' 'Keep it plain: no $? or groups.' ;;
-    habits.md) printf '%s' "Say \"done\" & mean it."$'\n\n\t'"C:\\new" ;;
-    contracts/standard.md) printf '%s' "## The standard"$'\n\n'"Test"$'\t'"& fix." ;;
-  esac
-}
-
-# hook_join <file>...: their texts, with a blank line between each two.
-hook_join() {
-  local file text=""
-  for file in "$@"; do text+="$(hook_text "$file")"$'\n\n'; done
-  printf '%s' "${text%$'\n\n'}"
 }
 
 test_session_start_prints_the_startup_text() {
@@ -243,14 +202,24 @@ test_hooks_without_jq_or_any_tool() {
   done
 }
 
-test_startup_text_budget() {
-  local file files=() count
-  for file in $HOOK_STARTUP; do
-    assert_file "$PLUGIN/$file" || return
-    files+=("$PLUGIN/$file")
+# hook_budget <plugin> <characters> <file>...: those startup files of the plugin
+# hold no more characters than that.
+hook_budget() {
+  local plugin=$1 budget=$2 file files=() count
+  shift 2
+  for file in "$@"; do
+    assert_file "$plugin/$file" || return
+    files+=("$plugin/$file")
   done
   count=$(cat "${files[@]}" | wc -m | tr -d ' ')
-  [ "$count" -le 6600 ] || _fail "the startup text has $count characters, over 6600"
+  [ "$count" -le "$budget" ] || _fail "the startup text of $plugin has $count characters, over $budget"
+}
+
+test_startup_text_budget() {
+  # shellcheck disable=SC2086 # the list is split into its files
+  hook_budget "$PLUGIN" 6600 $HOOK_STARTUP
+  # shellcheck disable=SC2086
+  hook_budget "$CODEX" 7600 $HOOK_CODEX_STARTUP
 }
 
 test_text_names_skills_and_agents_by_the_plugins_name() {

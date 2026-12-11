@@ -1,0 +1,13 @@
+#!/bin/bash
+# compacted: tells a conversation that was just compacted what to read again. A
+# session works in a worktree from another folder, so the folder that
+# build-status runs in is the event's cwd.
+root=$(CDPATH= cd -- "${0%/*}/.." && pwd)
+text='This conversation was just compacted. Before your next step, read again the skill, steps file or prompt you were following, and the spec.'
+dir=$(jq -r '.cwd | strings' 2> /dev/null)
+status=$([ -n "$dir" ] && [ -d "$dir" ] && cd "$dir" && "$root/bin/build-status" 2> /dev/null)
+if [ -n "$status" ]; then
+  text+=' If this session runs the build below, load the `emce-toolbox:build` skill too.'$'\n\n'"$status"
+fi
+printf '%s\n' "$text"
+exit 0

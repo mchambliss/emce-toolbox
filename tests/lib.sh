@@ -116,3 +116,54 @@ fake_command() {
   PATH="$TEST_TMP/fakebin:$PATH"
   hash -r
 }
+
+# ---------------------------------------------------------------------------
+# Hooks.
+
+# The startup text of Claude Code and of Codex, in the order a session gets it.
+HOOK_STARTUP="rules.md harness/rules.md harness/shell.md habits.md contracts/standard.md"
+HOOK_CODEX_STARTUP="rules.md harness/rules.md harness/worktree.md harness/shell.md habits.md contracts/standard.md"
+
+# hook_plugin [<plugin>]: a copy of the manifest, hooks, scripts and libraries of
+# the plugin ($PLUGIN unless given), with short startup text, in a folder whose
+# name holds a space and an &. Prints its path.
+hook_plugin() {
+  local root="$TEST_TMP/a & b/plugin" from=${1:-$PLUGIN} manifest
+  mkdir -p "$root/harness" "$root/contracts" || return 1
+  cp -R "$from/hooks" "$from/bin" "$from/lib" "$root/" || return 1
+  for manifest in "$from/plugin.json" "$from/.claude-plugin"; do
+    [ ! -e "$manifest" ] || cp -R "$manifest" "$root/" || return 1
+  done
+  printf 'Read `@ROOT@/steps/one.md`, then `@ROOT@/steps/two.md`.\n' > "$root/rules.md"
+  printf 'Pick a model.\n' > "$root/harness/rules.md"
+  printf 'Start with `cd "<worktree>" && `.\n' > "$root/harness/worktree.md"
+  printf 'Keep it plain: no $? or groups.\n' > "$root/harness/shell.md"
+  printf 'Say "done" & mean it.\n\n\tC:\\new\n' > "$root/habits.md"
+  printf '## The standard\n\nTest\t& fix.\n' > "$root/contracts/standard.md"
+  printf '%s\n' "$root"
+}
+
+# hook_text <file>: what hook_plugin wrote there, with @ROOT@ filled in.
+hook_text() {
+  case "$1" in
+    rules.md) printf '%s' "Read \`$TEST_TMP/a & b/plugin/steps/one.md\`, then \`$TEST_TMP/a & b/plugin/steps/two.md\`." ;;
+    harness/rules.md) printf '%s' 'Pick a model.' ;;
+    harness/worktree.md) printf '%s' 'Start with `cd "<worktree>" && `.' ;;
+    harness/shell.md) printf '%s' 'Keep it plain: no $? or groups.' ;;
+    habits.md) printf '%s' "Say \"done\" & mean it."$'\n\n\t'"C:\\new" ;;
+    contracts/standard.md) printf '%s' "## The standard"$'\n\n'"Test"$'\t'"& fix." ;;
+  esac
+}
+
+# hook_join <file>...: their texts, with a blank line between each two.
+hook_join() {
+  local file text=""
+  for file in "$@"; do text+="$(hook_text "$file")"$'\n\n'; done
+  printf '%s' "${text%$'\n\n'}"
+}
+
+# hook_build <working tree>: an unfinished build there.
+hook_build() {
+  mkdir -p "$1/.toolbox/thing" || return 1
+  printf '# Ledger: docs/specs/thing.md\nTask 1.1: done (abc)\n' > "$1/.toolbox/thing/progress.md"
+}
