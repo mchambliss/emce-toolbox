@@ -36,8 +36,8 @@ Then take what is new on `main`, with the first command, or with the second if y
 already have commits:
 
 ```bash
-git merge --ff-only main
-git rebase main
+{{in-worktree}}git merge --ff-only main
+{{in-worktree}}git rebase main
 ```
 
 **Your outline.** A seam stream builds from its approved outline once woken. Any
@@ -48,7 +48,7 @@ other stream writes its outline first:
    streams contract on size or shared units, ask the coordinator before its review.
 2. Just before its review, commit it and take what is new on `main`, as above, so
    that the review sees every outline approved so far. Run the outside reviews on
-   it, with the prompt from `review-prep spec --doc "<outline>"`, and handle the
+   it, with the prompt from `{{in-worktree}}review-prep spec --doc "<outline>"`, and handle the
    findings as for a spec.
 3. Ask the coordinator for approval. List what a spec's handover lists about its
    findings, and confirm that the outline stays in your scope. On approval, set its
@@ -95,7 +95,7 @@ the work you're given:
   Add to a shared file as the cut says.
 - The coordinator owns the spec and the rest of `docs/build/`. Your builders and
   reviewers read your branch's copy of the spec. So when the coordinator changes it,
-  and again before the branch review, commit your work and run `git rebase main`.
+  and again before the branch review, commit your work and run `{{in-worktree}}git rebase main`.
   Do that only between groups: no builder or reviewer running, and every committed
   group with its `done` lines. A rebase changes commit hashes, so no group may be
   open across one.
@@ -108,8 +108,8 @@ Take a lock {{in-background}}:
 
 | To | macOS | Linux |
 |---|---|---|
-| Run one command. It waits its turn | `lockf -k <lock> <command>` | `flock -o <lock> <command>` |
-| Hold it across several. It prints `held`, or exits at once if the lock is taken | `lockf -k -t 0 <lock> sh -c 'echo held; sleep 1800'` | `flock -n -o <lock> sh -c 'echo held; sleep 1800'` |
+| Run one command. It waits its turn | `{{in-worktree}}lockf -k <lock> <command>` | `{{in-worktree}}flock -o <lock> <command>` |
+| Hold it across several. It prints `held`, or exits at once if the lock is taken | `{{in-worktree}}lockf -k -t 0 <lock> sh -c 'echo held; sleep 1800'` | `{{in-worktree}}flock -n -o <lock> sh -c 'echo held; sleep 1800'` |
 
 A held lock is yours for 30 minutes. Stop the command as soon as you're done.
 
@@ -118,14 +118,14 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
 1. Commit your report. Then this must print nothing:
 
    ```bash
-   git status --short --untracked-files=normal
+   {{in-worktree}}git status --short --untracked-files=normal
    ```
 
 2. Take in what is new. On a conflict you can't resolve with certainty, run
-   `git rebase --abort` and message the coordinator.
+   `{{in-worktree}}git rebase --abort` and message the coordinator.
 
    ```bash
-   git rebase main
+   {{in-worktree}}git rebase main
    ```
 
    If it took in new commits, run the tests for your changes again.
@@ -134,7 +134,7 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
    any other.
 
    ```bash
-   git diff --name-only --no-renames main...HEAD
+   {{in-worktree}}git diff --name-only --no-renames main...HEAD
    ```
 
 4. {{leave-to-merge}}
@@ -161,15 +161,16 @@ gets its own branch review first. Name its groups in that review, and the other
 groups in the last one:
 
 ```bash
-review-prep branch --ledger "<ledger>" --part "<groups>"
+{{in-worktree}}review-prep branch --ledger "<ledger>" --part "<groups>"
 ```
 
 **When the coordinator asks for a follow-up,** there is no branch review and no
-report. Give it to a builder, and have it reviewed by one `emce-toolbox:reviewer`
-agent, with the prompt from this command. Handle its findings as for a group.
+report. Give it to a builder, and have it reviewed by one
+`emce-toolbox:reviewer` agent, with the prompt from this command. Handle its
+findings as for a group.
 
 ```bash
-review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
+{{in-worktree}}review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
 ```
 
 Merge as above, and put what the owner must know in your message.

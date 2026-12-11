@@ -30,13 +30,13 @@ find. Run every command from the working tree under review.
    - The outside reviewer, {{in-background}}:
 
      ```bash
-     {{in-worktree}}{{outside}}-review --prompt "<prompt>" --out "<folder>/outside-1.md"
+     {{in-worktree}}{{outside-review}} --prompt "<prompt>" --out "<folder>/outside-1.md"
      ```
 
    - Your own reviewer: the `emce-toolbox:reviewer` agent, with the prompt
-     `Read <prompt> and follow it.` Pass no model or effort.
+     `Read <prompt> and follow it.` {{reviewer-effort}}
 
-4. Wait for both. You're told when each finishes. Until then, change nothing in
+4. Wait for both. {{told}} Until then, change nothing in
    the working tree. The outside reviewer's review is in `outside-1.md`, and its
    command prints `ok conversation=<conversation>`. Your own reviewer's review is
    the agent's report.
@@ -59,7 +59,7 @@ Read `findings.md`, in this file's folder, and follow it.
 2. Resume the outside reviewer, in the background again:
 
    ```bash
-   {{in-worktree}}{{outside}}-review --prompt "<folder>/review-<round>.md" --out "<folder>/outside-<round>.md" --resume <conversation>
+   {{in-worktree}}{{outside-review}} --prompt "<folder>/review-<round>.md" --out "<folder>/outside-<round>.md" --resume <conversation>
    ```
 
 3. Resume your own reviewer with `{{message}}` to the agent's id:
@@ -72,7 +72,7 @@ Read `findings.md`, in this file's folder, and follow it.
 
 ## When a reviewer fails
 
-A `fail` line from `review-check` or `{{outside}}-review` means the outside reviewer
+A `fail` line from `review-check` or `{{outside-review}}` means the outside reviewer
 failed. So does a review that says it couldn't read the work.
 
 - One failed: the other's review stands. Don't stop.

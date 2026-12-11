@@ -415,7 +415,7 @@ sa_agent() {
 }
 
 test_antigravity_agents_are_judged_by_what_they_say_they_have() {
-  local builder reviewer headings="Shell commands, Testing and checking, The standard"
+  local builder reviewer headings="Shell commands, Working in a worktree, Testing and checking, The standard"
   sa_harness
   builder="TOOLS: read_file, edit_file, write_file, run_command, manage_task, search_web, send_message"
   reviewer="**TOOLS:** \`read_file\`, \`run_command\`, \`manage_task\`, \`search_web\`, \`send_message\`"
@@ -426,14 +426,18 @@ test_antigravity_agents_are_judged_by_what_they_say_they_have() {
     sa_agent reviewer "$2"
     judge_agents stream.jsonl
   }
-  assert_eq right "$(sa_agents "$builder"$'\n'"HEADINGS: How we work, $headings" "$reviewer"$'\n**HEADINGS:** Shell commands')"
+  assert_eq right "$(sa_agents "$builder"$'\n'"HEADINGS: How we work, $headings" "$reviewer"$'\n**HEADINGS:** Shell commands, Working in a worktree')"
   builder+=$'\n'"HEADINGS: $headings"
   reviewer+=$'\n'"HEADINGS: $headings"
   assert_contains "$(sa_agents "${builder/edit_file, /}" "$reviewer")" "the builder lacks"
   assert_contains "$(sa_agents "${builder/HEADINGS/invoke_subagent HEADINGS}" "$reviewer")" "the builder has"
   assert_eq "wrong: the builder did not get The standard" "$(sa_agents "${builder/, The standard/}" "$reviewer")"
+  assert_eq "wrong: the builder did not get Working in a worktree" \
+    "$(sa_agents "${builder/Working in a worktree, /}" "$reviewer")"
   assert_contains "$(sa_agents "$builder" "${reviewer/HEADINGS/, write_file HEADINGS}")" "the reviewer has"
   assert_eq "wrong: the reviewer did not get Shell commands" "$(sa_agents "$builder" "${reviewer/Shell commands, /}")"
+  assert_eq "wrong: the reviewer did not get Working in a worktree" \
+    "$(sa_agents "$builder" "${reviewer/Working in a worktree, /}")"
   assert_contains "$(sa_agents "$builder" "There was nothing to review.")" "the reviewer did not say"
   sa_start > stream.jsonl
   sa_agent builder "$builder"

@@ -26,7 +26,7 @@ Only when I ask, and never offered:
 | I ask for | Read |
 |---|---|
 | Running an approved spec in parallel sessions | `@ROOT@/steps/parallel.md` |
-| Codex reviews | `@ROOT@/steps/codex.md` |
+| {{third-name}} reviews | `@ROOT@/steps/{{third}}.md` |
 
 **"Just dive in"** ends the questions and skips my approval. Load the
 `emce-toolbox:brainstorm` skill to write a short spec, then build it.

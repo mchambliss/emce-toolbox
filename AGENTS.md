@@ -115,6 +115,7 @@ reads in procedures are the same in each. The rest belongs to the harness:
 | `rules.md`, `harness/rules.md`, `harness/shell.md`, `habits.md`, `contracts/standard.md` | Every session |
 | `habits.md`, `contracts/standard.md`, `harness/shell.md` | The builder |
 | `harness/shell.md` | The reviewer agent |
+| `harness/worktree.md` | In Antigravity and Codex: every session, the builder and the reviewer agent |
 | `contracts/standard.md`, `contracts/findings.md`, `harness/sandbox.md` | Every review prompt |
 | `contracts/spec.md` | Spec and outline review prompts, and whoever writes a spec or an outline |
 | `contracts/streams.md` | Review prompts of a parallel plan or a stream's outline, and whoever writes or runs a parallel plan: its design session, the coordinator and each stream |

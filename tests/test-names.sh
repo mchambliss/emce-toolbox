@@ -82,6 +82,7 @@ test_antigravity_includes_the_startup_text() {
   assert_eq "../rules.md
 ../harness/rules.md
 ../harness/shell.md
+../harness/worktree.md
 ../habits.md
 ../contracts/standard.md" "$included" "the files included"
   for path in $included; do assert_file "$rules/$path"; done

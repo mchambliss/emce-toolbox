@@ -96,7 +96,7 @@ yourself. Later builders that fix its findings add none.
   2. Run `{{in-worktree}}review-prep group --ledger "<ledger>" --group <n>`. When later commits
      are already on the branch, add `--tip <commit>` with the group's last commit.
   3. Start one `emce-toolbox:reviewer` agent with `Read <prompt> and follow it.`
-     Pass no model or effort.
+     {{reviewer-effort}}
   4. Read `${CLAUDE_PLUGIN_ROOT}/steps/findings.md`. Grade and fix the findings
      by its "Group or branch" column, and check the risks as it says. For the
      fixes and any later round:

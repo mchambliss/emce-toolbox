@@ -282,9 +282,9 @@ test_review_commands_for_a_parallel_plan_and_an_outline() {
   printf '# Plan\n\nStatus: approved 2026-12-10\n\n## Parallel streams\n' > "$repo/$spec"
   printf '%s\n\n## Shape\n' "$header" > "$repo/$outline"
   gs_commit "$repo" "A parallel plan and an outline" || return 1
-  commands="$(sed -n 's/.*`\(review-prep spec [^`]*\)`.*/\1/p' "$GS_COORDINATION" | sort -u)
+  commands="$(sed -n 's/.*`\('"$GS_CD"'review-prep spec [^`]*\)`.*/\1/p' "$GS_COORDINATION" | sort -u)
 $(gs_command "$GS_PARALLEL" 'review-prep spec')" || return 1
-  gs_run "$repo" "$commands" outline "$outline" spec "$spec" n 2
+  gs_run "$repo" "$commands" outline "$outline" spec "$spec" n 2 worktree "$repo"
   assert_eq "prompt=$repo/.toolbox/wave-1-api/review-spec.md
 prompt=$repo/.toolbox/plan-wave-2/review-spec.md
 " "$GS_OUT" "output"
@@ -345,10 +345,10 @@ test_review_command_for_a_streams_follow_up() {
   local command before
   gs_start || return 1
   PATH="$GS_PLUGIN/bin:$PATH"
-  command=$(gs_command "$GS_COORDINATION" 'review-prep branch --base') || return 1
+  command=$(gs_command "$GS_COORDINATION" "${GS_CD}review-prep branch --base") || return 1
   before=$(git -C "$GS_TREE" rev-parse HEAD)
   printf 'more\n' > "$GS_TREE/more" && gs_commit "$GS_TREE" "A follow-up"
-  gs_run "$GS_TREE" "$command" \
+  gs_work "$command" \
     'commit before the follow-up' "$before" spec docs/specs/thing.md 'the follow-up' 'the more file'
   assert_eq "prompt=$GS_TREE/.toolbox/thing/review-branch.md
 range=$before..$(git -C "$GS_TREE" rev-parse HEAD)
@@ -640,9 +640,19 @@ gs_stream() {
   assert_exit 0 "$GS_RC"
 }
 
+# gs_stream_work <worktree> <commands> [<placeholder> <value>]...: runs a stream's
+# commands for its worktree, from the main checkout when the harness has them
+# start with GS_CD.
+gs_stream_work() {
+  local tree=$1 dir=$1
+  shift
+  [ -z "$GS_CD" ] || dir=$GS_REPO
+  gs_run "$dir" "$@" worktree "$tree"
+}
+
 # gs_stream_merge <worktree> <from> <to>: the merge's commands between the two lines.
 gs_stream_merge() {
-  gs_run "$1" "$(gs_commands "$GS_COORDINATION" "$2" "$3")" \
+  gs_stream_work "$1" "$(gs_commands "$GS_COORDINATION" "$2" "$3")" \
     'main checkout' "$GS_REPO" branch "$(git -C "$1" branch --show-current)"
 }
 
@@ -704,9 +714,9 @@ test_waiting_stream_takes_main() {
   assert_eq $'second\n' "$GS_OUT" "the coordination doc, from a worktree with an old copy"
 
   commands=$(gs_commands "$GS_COORDINATION" '**Start.**' '**Build**')
-  gs_run "$GS_A" "${commands%%$'\n'*}"
+  gs_stream_work "$GS_A" "${commands%%$'\n'*}"
   assert_eq "$(git -C "$GS_REPO" rev-parse main)" "$(git -C "$GS_A" rev-parse HEAD)" "a stream with no commits"
-  gs_run "$GS_B" "${commands##*$'\n'}"
+  gs_stream_work "$GS_B" "${commands##*$'\n'}"
   assert_eq $'Stream b\nA ruling' "$(git -C "$GS_B" log -2 --format=%s)" "a stream with commits"
 }
 
