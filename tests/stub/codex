@@ -5,6 +5,8 @@
 #
 #   login status
 #       exits ${STUB_CODEX_LOGIN_EXIT:-0}.
+#   exec ... resume ... --sandbox ...
+#       exits 2, as Codex refuses --sandbox after resume.
 #   exec ... (a review)
 #       saves stdin in n.prompt, prints a "session id: session-1" line to stderr,
 #       and writes "Verdict: approved" to the -o file.
@@ -20,9 +22,13 @@ if [ "$*" = 'login status' ]; then
   exit "${STUB_CODEX_LOGIN_EXIT:-0}"
 fi
 
-out="" prev=""
+out="" prev="" resumed=""
 for arg in "$@"; do
   [ "$prev" != -o ] || out=$arg
+  [ "$arg" != resume ] || resumed=1
+  case "$resumed$arg" in
+    1--sandbox | 1-s) printf "error: unexpected argument '%s' found\n" "$arg" >&2; exit 2 ;;
+  esac
   prev=$arg
 done
 [ "$1" = exec ] && [ -n "$out" ] || exit 64

@@ -399,8 +399,10 @@ test_outside_review_commands_in_the_text() {
   assert_file "$folder/outside-2.md"
 }
 
+# A review that may leave its sandbox, through the owner's auto review or allow
+# rules, can write on the owner's account.
 test_codex_review_commands_in_the_text() {
-  local folder first later
+  local folder runs first later round options
   gs_start || return 1
   folder=$(dirname "$GS_LEDGER")
   printf 'Review this.\n' > "$folder/review-branch.md"
@@ -408,8 +410,10 @@ test_codex_review_commands_in_the_text() {
   mkdir "$TEST_TMP/stubbin" && ln -s "$STUB_DIR/codex" "$TEST_TMP/stubbin/" || return 1
   export STUB_CODEX_DIR="$TEST_TMP/codex"
   PATH="$TEST_TMP/stubbin:$PATH"
-  first=$(gs_command "$GS_CODEX" "${GS_CD}codex exec -c") &&
-    later=$(gs_command "$GS_CODEX" "${GS_CD}codex exec resume") || return 1
+  runs=$(gs_commands "$GS_CODEX" '# ' 'no line holds this' | grep -F "${GS_CD}codex exec ")
+  first=$(printf '%s\n' "$runs" | grep -v ' resume ')
+  later=$(printf '%s\n' "$runs" | grep ' resume ')
+  assert_eq "1 1" "$(printf '%s' "$first" | grep -c .) $(printf '%s' "$later" | grep -c .)" "a first and a resumed run" || return 1
   gs_work "$first" prompt "$folder/review-branch.md" folder "$folder"
   assert_exit 0 "$GS_RC"
   assert_eq "Verdict: approved" "$(cat "$folder/codex-1.md")" "the first round's review"
@@ -421,9 +425,14 @@ test_codex_review_commands_in_the_text() {
 Review this.
 $GS_TREE
 Confirm the fixes." "$(cd "$STUB_CODEX_DIR" && cat 1.cwd 1.prompt 2.cwd 2.prompt)" "where each round ran, and its prompt"
-  assert_contains "$(cat "$STUB_CODEX_DIR/1.args")" $'-c\nsandbox_mode=read-only' "the first round's sandbox"
-  assert_contains "$(cat "$STUB_CODEX_DIR/2.args")" $'-c\nsandbox_mode=read-only' "a later round's sandbox"
+  assert_contains "$(cat "$STUB_CODEX_DIR/2.args")" $'\nresume\n' "a later round resumes"
   assert_contains "$(cat "$STUB_CODEX_DIR/2.args")" $'\nsession-1\n' "the session resumed"
+  for round in 1 2; do
+    options=$'\n'$(sed '/^resume$/,$d' "$STUB_CODEX_DIR/$round.args")$'\n'
+    assert_contains "$options" $'\n--sandbox\nread-only\n' "round $round's sandbox"
+    assert_contains "$options" $'\n-c\napprovals_reviewer=user\n' "round $round's approvals"
+    assert_contains "$options" $'\n--ignore-rules\n' "round $round's rules"
+  done
 }
 
 test_set_aside_keeps_all_work() {
