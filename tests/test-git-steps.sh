@@ -87,34 +87,46 @@ gs_run() {
   done <<< "$commands"
 }
 
-# gs_work <commands> [<placeholder> <value>]...: runs commands for the worktree,
-# from the folder that the session is in.
-gs_work() {
-  local dir=$GS_TREE
+# gs_stream_work <worktree> <commands> [<placeholder> <value>]...: runs commands
+# for that worktree, from the main checkout when the harness has them start with
+# GS_CD.
+gs_stream_work() {
+  local tree=$1 dir=$1
+  shift
   [ -z "$GS_CD" ] || dir=$GS_REPO
-  gs_run "$dir" "$@" worktree "$GS_TREE"
+  gs_run "$dir" "$@" worktree "$tree"
+}
+
+# gs_work <commands> [<placeholder> <value>]...: runs commands for the build's
+# worktree, from the folder that the session is in.
+gs_work() {
+  gs_stream_work "$GS_TREE" "$@"
 }
 
 gs_commit() {
   git -C "$1" add -A && git -C "$1" commit -q -m "$2"
 }
 
-# gs_start: a repository in a folder whose name holds a space, and a worktree of it
-# with a ledger, made as the build skill and the ledger contract say. Sets GS_REPO,
-# GS_TREE and GS_LEDGER. When the session stays in the main checkout, the owner's
-# work there is an edit and a new file, and GS_OWNED is set.
-gs_start() {
+# gs_repo: a repository in a folder whose name holds a space, with the spec and
+# the code committed on main. Sets GS_REPO. When the session stays in the main
+# checkout, the owner's work there is an edit and a new file, and GS_OWNED is set.
+gs_repo() {
   export GIT_CONFIG_GLOBAL=/dev/null
   GS_REPO=$(new_repo "$TEST_TMP/a b") || return 1
-  GS_TREE="$GS_REPO/$GS_WORKTREES/thing"
   mkdir -p "$GS_REPO/docs/specs"
   printf '# Thing\n' > "$GS_REPO/docs/specs/thing.md"
   printf 'one\ntwo\nthree\n' > "$GS_REPO/shared"
   gs_commit "$GS_REPO" "The spec and the code" || return 1
-  if [ -n "$GS_CD" ]; then
-    GS_OWNED=yes
-    printf 'mine\n' | tee "$GS_REPO/README.md" > "$GS_REPO/owners"
-  fi
+  [ -n "$GS_CD" ] || return 0
+  GS_OWNED=yes
+  printf 'mine\n' | tee "$GS_REPO/README.md" > "$GS_REPO/owners"
+}
+
+# gs_start: gs_repo, and a worktree of it with a ledger, made as the build skill
+# and the ledger contract say. Sets GS_TREE and GS_LEDGER too.
+gs_start() {
+  gs_repo || return 1
+  GS_TREE="$GS_REPO/$GS_WORKTREES/thing"
   gs_run "$GS_REPO" "$(gs_command "$GS_BUILD" "printf ")
 $(gs_command "$GS_BUILD" 'git worktree add')" name thing
   assert_exit 0 "$GS_RC" || { printf '%s\n' "$GS_OUT"; return 1; }
@@ -622,24 +634,16 @@ test_landing_a_detached_worktree() {
   assert_eq built "$(cat "$GS_REPO/built")" "the merged file"
 }
 
-# gs_detached <commit>: a repository in a folder whose name holds a space, its main
-# checkout on main, with feature a commit ahead, and a worktree on a detached HEAD
-# at <commit>, as Codex's desktop app makes. Sets GS_REPO and GS_TREE. When the
-# session stays in the main checkout, the owner's work there is an edit and a new
-# file, and GS_OWNED is set.
+# gs_detached <commit>: gs_repo, its main checkout on main, with feature a commit
+# ahead, and a worktree on a detached HEAD at <commit>, as Codex's desktop app
+# makes. Sets GS_TREE too. The feature commit takes none of the owner's work.
 gs_detached() {
-  export GIT_CONFIG_GLOBAL=/dev/null
-  GS_REPO=$(new_repo "$TEST_TMP/a b") || return 1
+  gs_repo || return 1
   GS_TREE="$GS_REPO/$GS_WORKTREES/detached"
-  mkdir -p "$GS_REPO/docs/specs"
-  printf '# Thing\n' > "$GS_REPO/docs/specs/thing.md"
-  gs_commit "$GS_REPO" "The spec" && git -C "$GS_REPO" switch -q -c feature || return 1
+  git -C "$GS_REPO" switch -q -c feature || return 1
   printf 'feature\n' > "$GS_REPO/feature"
-  gs_commit "$GS_REPO" "The feature" && git -C "$GS_REPO" switch -q main || return 1
-  if [ -n "$GS_CD" ]; then
-    GS_OWNED=yes
-    printf 'mine\n' | tee "$GS_REPO/README.md" > "$GS_REPO/owners"
-  fi
+  git -C "$GS_REPO" add feature && git -C "$GS_REPO" commit -q -m "The feature" -- feature &&
+    git -C "$GS_REPO" switch -q main || return 1
   git -C "$GS_REPO" worktree add -q --detach "$GS_TREE" "$1"
 }
 
@@ -704,16 +708,6 @@ gs_stream() {
   [ -n "$switch" ] || return 0
   gs_run "$2" "$switch" stream "$1" n "${3:-1}"
   assert_exit 0 "$GS_RC"
-}
-
-# gs_stream_work <worktree> <commands> [<placeholder> <value>]...: runs a stream's
-# commands for its worktree, from the main checkout when the harness has them
-# start with GS_CD.
-gs_stream_work() {
-  local tree=$1 dir=$1
-  shift
-  [ -z "$GS_CD" ] || dir=$GS_REPO
-  gs_run "$dir" "$@" worktree "$tree"
 }
 
 # gs_stream_merge <worktree> <from> <to>: the merge's commands between the two lines.
