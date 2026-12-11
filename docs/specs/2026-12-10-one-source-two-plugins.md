@@ -699,7 +699,7 @@ plugin. `claude plugin list` shows 0.6.0.
 
 ## Wave 3 outline
 
-Status: draft
+Status: approved 2026-12-10
 
 **Size:** Medium, 6 tasks.
 
