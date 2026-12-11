@@ -7,7 +7,7 @@ PLUGIN_NAME=$(jq -r .name "$PLUGIN/.claude-plugin/plugin.json")
 hook_plugin() {
   local root="$TEST_TMP/a & b/plugin"
   mkdir -p "$root/harness" "$root/contracts" || return 1
-  cp -R "$PLUGIN/hooks" "$PLUGIN/bin" "$root/" || return 1
+  cp -R "$PLUGIN/hooks" "$PLUGIN/bin" "$PLUGIN/lib" "$root/" || return 1
   printf 'Read `@ROOT@/steps/one.md`, then `@ROOT@/steps/two.md`.\n' > "$root/rules.md"
   printf 'Pick a model.\n' > "$root/harness/rules.md"
   printf 'Keep it plain: no $? or groups.\n' > "$root/harness/shell.md"

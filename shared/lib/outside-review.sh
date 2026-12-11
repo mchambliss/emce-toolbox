@@ -11,7 +11,7 @@
 # directory, and OUT, the file the review goes to. Either may be "". LOG is the
 # file that holds what reviewer_run wrote to stderr.
 #
-# A review-check sources it too, for codex_check and result.
+# A review-check sources it too, for result.
 
 LOG=""
 
@@ -46,12 +46,6 @@ sandbox_check() {
   if ! err=$("$@" 2>&1 > /dev/null); then
     result "fail sandbox unavailable: $(printf '%s\n' "$err" | head -n 1)"
   fi
-}
-
-# codex_check: fails unless Codex is installed and signed in.
-codex_check() {
-  command -v codex > /dev/null 2>&1 || result 'fail codex not installed'
-  codex login status < /dev/null > /dev/null 2>&1 || result 'fail not signed in to codex: run codex login'
 }
 
 # one_object <json file>: whether it holds one JSON object, and nothing else.

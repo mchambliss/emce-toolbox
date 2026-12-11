@@ -7,6 +7,7 @@ set -u
 
 here=$(dirname -- "${BASH_SOURCE[0]}")
 . "$here/../lib/outside-review.sh" || exit 1
+. "$here/../lib/codex-check.sh" || exit 1
 
 case "$#:${1:-}" in
   1:claude) exec bash "$here/claude-review" --check ;;
