@@ -10,9 +10,11 @@
 #   anything else (a review)
 #       saves stdin in n.prompt, and makes .claude/.cc-writes in each folder on a
 #       line of $STUB_CLAUDE_LEAVES. With $STUB_CLAUDE_HANG set, saves its
-#       process id there and hangs. Otherwise prints $STUB_CLAUDE_STDERR to
-#       stderr, then $STUB_CLAUDE_JSON if set, else a result with session_id
-#       (the --resume value, or conv-1). Exits ${STUB_CLAUDE_EXIT:-0}.
+#       process id there and hangs. With $STUB_CLAUDE_UNTIL set, waits for that
+#       file to appear, then makes the folders again, as the real one does for
+#       each command. Prints $STUB_CLAUDE_STDERR to stderr, then
+#       $STUB_CLAUDE_JSON if set, else a result with session_id (the --resume
+#       value, or conv-1). Exits ${STUB_CLAUDE_EXIT:-0}.
 
 dir=${STUB_CLAUDE_DIR:?}
 mkdir -p "$dir"
@@ -42,13 +44,30 @@ if [ "$*" = 'auth status' ]; then
   exit "${STUB_CLAUDE_AUTH_EXIT:-0}"
 fi
 
+make_folders() {
+  local folder
+  while IFS= read -r folder; do
+    [ -z "$folder" ] || mkdir -p "$folder/.claude/.cc-writes"
+  done <<< "${STUB_CLAUDE_LEAVES:-}"
+}
+
 cat > "$dir/$n.prompt"
-while IFS= read -r folder; do
-  [ -z "$folder" ] || mkdir -p "$folder/.claude/.cc-writes"
-done <<< "${STUB_CLAUDE_LEAVES:-}"
+make_folders
 if [ -n "${STUB_CLAUDE_HANG:-}" ]; then
   printf '%s\n' "$$" > "$STUB_CLAUDE_HANG"
   exec sleep 600
+fi
+if [ -n "${STUB_CLAUDE_UNTIL:-}" ]; then
+  tries=0
+  until [ -e "$STUB_CLAUDE_UNTIL" ]; do
+    if [ "$tries" -ge 600 ]; then
+      printf '%s never appeared\n' "$STUB_CLAUDE_UNTIL" >&2
+      exit 1
+    fi
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+  make_folders
 fi
 [ -z "${STUB_CLAUDE_STDERR:-}" ] || printf '%s\n' "$STUB_CLAUDE_STDERR" >&2
 if [ -n "${STUB_CLAUDE_JSON+set}" ]; then

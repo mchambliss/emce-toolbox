@@ -58,31 +58,22 @@ reviewer_check() {
   claude_settings
 }
 
-# clean_up: stops Claude if it's still running, and removes what it left.
+# clean_up: stops Claude if it's still running, and removes the empty folders it
+# leaves. Reviews at once share the main checkout's, so the last to end gets them.
 clean_up() {
-  local path
+  local folder
   if [ -n "$CLAUDE" ]; then
     kill "$CLAUDE" 2> /dev/null
     wait "$CLAUDE" 2> /dev/null
   fi
-  for path in ${LEFT[@]+"${LEFT[@]}"}; do
-    case "$path" in
-      */.cc-writes) rm -rf "$path" ;;
-      *) rmdir "$path" 2> /dev/null ;;
-    esac
+  for folder in "$TOP" ${COMMON:+"${COMMON%/.git}"}; do
+    rmdir "$folder/.claude/.cc-writes" "$folder/.claude" 2> /dev/null
   done
 }
 
 reviewer_run() {
-  local folder code extra=()
+  local code extra=()
   CLAUDE=""
-  # LEFT: what Claude Code may leave in the working tree and the main checkout,
-  # each .cc-writes before the .claude/ that holds it.
-  LEFT=()
-  for folder in "$TOP" ${COMMON:+"${COMMON%/.git}"}; do
-    [ -e "$folder/.claude/.cc-writes" ] || LEFT+=("$folder/.claude/.cc-writes")
-    [ -e "$folder/.claude" ] || LEFT+=("$folder/.claude")
-  done
   trap clean_up EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM

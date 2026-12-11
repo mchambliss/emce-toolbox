@@ -38,6 +38,27 @@ cr_review() {
   cr_run --prompt "$CR_DIR/prompt-1.md" --out "$CR_DIR/claude-1.md" "$@"
 }
 
+# cr_wait <test expression>: waits until it holds, for up to 20 seconds.
+cr_wait() {
+  local tries=0
+  until test "$@" || [ "$tries" -ge 200 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+}
+
+# cr_start <working tree>: starts a review there in the background, CR_PID, and
+# returns once its claude runs, which goes on until <working tree>.go appears.
+# The review prints to <working tree>.out.
+cr_start() {
+  (
+    cd "$1" && STUB_CLAUDE_DIR="$1.claude" STUB_CLAUDE_UNTIL="$1.go" STUB_CLAUDE_LEAVES="$1"$'\n'"$CR_REPO" \
+      bash "$ANTIGRAVITY/bin/claude-review" --prompt "$CR_DIR/prompt-1.md" --out "$1.md"
+  ) > "$1.out" 2>&1 &
+  CR_PID=$!
+  cr_wait -e "$1/.claude/.cc-writes"
+}
+
 cr_expect_ok() {
   assert_eq "$1" "$CR_OUT"
   assert_exit 0 "$CR_RC"
@@ -262,12 +283,14 @@ test_claude_review_removes_what_claude_leaves() {
 test_claude_review_keeps_what_was_there() {
   cr_setup && cr_worktree || return 0
   mkdir -p "$CR_TREE/.claude" "$CR_REPO/.claude/.cc-writes"
+  : > "$CR_TREE/.claude/settings.json"
+  : > "$CR_REPO/.claude/.cc-writes/file"
   export STUB_CLAUDE_LEAVES="$CR_TREE"$'\n'"$CR_REPO"
   cr_review
   cr_expect_ok "ok conversation=conv-1"
-  assert_file "$CR_TREE/.claude"
+  assert_file "$CR_TREE/.claude/settings.json"
   assert_no_file "$CR_TREE/.claude/.cc-writes"
-  assert_file "$CR_REPO/.claude/.cc-writes"
+  assert_file "$CR_REPO/.claude/.cc-writes/file"
 }
 
 # A .claude/ that something else puts a file in during the review stays.
@@ -280,10 +303,33 @@ test_claude_review_keeps_a_folder_in_use() {
   assert_file "$CR_REPO/.claude/other"
 }
 
+# The second starts while the first's folders are in the main checkout, and makes
+# them there again once the first has ended.
+test_claude_review_two_at_once() {
+  cr_setup && cr_worktree || return 0
+  local other="$TEST_TMP/wt2" first second
+  git -C "$CR_REPO" worktree add -q -b wt2 "$other"
+  cr_start "$CR_TREE"
+  first=$CR_PID
+  cr_start "$other"
+  second=$CR_PID
+  : > "$CR_TREE.go"
+  wait "$first"
+  assert_exit 0 "$?"
+  : > "$other.go"
+  wait "$second"
+  assert_exit 0 "$?"
+  assert_eq "ok conversation=conv-1" "$(cat "$CR_TREE.out")" "the first review"
+  assert_eq "ok conversation=conv-1" "$(cat "$other.out")" "the second review"
+  assert_no_file "$CR_TREE/.claude"
+  assert_no_file "$other/.claude"
+  assert_no_file "$CR_REPO/.claude"
+}
+
 test_claude_review_interrupted() {
   cr_setup && cr_worktree || return 0
   export STUB_CLAUDE_HANG="$TEST_TMP/hanging" STUB_CLAUDE_LEAVES="$CR_TREE"$'\n'"$CR_REPO"
-  local signal pid tries
+  local signal pid
   for signal in INT TERM HUP; do
     rm -f "$STUB_CLAUDE_HANG"
     # A job in the background starts with INT ignored, so Perl restores it.
@@ -292,11 +338,7 @@ test_claude_review_interrupted() {
         bash "$ANTIGRAVITY/bin/claude-review" --prompt "$CR_DIR/prompt-1.md" --out "$CR_DIR/claude-1.md"
     ) > /dev/null 2>&1 &
     pid=$!
-    tries=0
-    until [ -s "$STUB_CLAUDE_HANG" ] || [ "$tries" -ge 200 ]; do
-      sleep 0.1
-      tries=$((tries + 1))
-    done
+    cr_wait -s "$STUB_CLAUDE_HANG"
     assert_file "$STUB_CLAUDE_HANG"
     kill -s "$signal" "$pid"
     wait "$pid"
