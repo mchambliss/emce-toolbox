@@ -13,7 +13,7 @@ LAYERS_ANTIGRAVITY=(flash flash_lite
   pro invoke_subagent send_message define_subagent manage_subagents manage_task
   run_command read_file edit_file write_file search_web ask_question
   BypassSandbox WaitMsBeforeAsync TypeName IsDaemon "Terminal Sandbox"
-  SUBAGENT-STOP always_on inheritCustomizations PreInvocation PLUGIN_ROOT
+  claude-review SUBAGENT-STOP always_on inheritCustomizations PreInvocation PLUGIN_ROOT
   conversationId rootConversationId "<plugin-root>")
 
 # layers_shared <shared folder>: each file that a build takes from it.
