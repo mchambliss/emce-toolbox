@@ -40,10 +40,14 @@ Grade each finding as the grades for a group or a branch say.
 3. **Integration.** Interfaces that disagree between tasks.
 4. **Marked risks.** Each risk the spec marks for the part built here, and
    whether the code handles it.
-5. **The standard.** Each break of it in code the range adds or changes, code
-   in the range that repeats code outside it, and any part of a copy the spec
-   removes that is still there.
-6. **Missing checks.** Requirements and real risks that nothing checks.
+5. **The standard.** Each break of it in code or tests the range adds or
+   changes, code or test helpers in the range that repeat what is outside it or
+   each other, and anything left of what the spec removes or merges, such as a
+   duplicate rule, an unused parameter or an old test.
+6. **Weak or missing checks.** Hold each test the range adds or changes against
+   "A good test" in the standard: whether it would fail for the fault it names,
+   pins a value someone chose, or copies a shared helper. Then look for
+   requirements and real risks that nothing checks.
 
 ## Your report
 
