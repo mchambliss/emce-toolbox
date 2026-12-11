@@ -63,7 +63,7 @@ build|build|8|Go ahead with $SPEC
 ci|foundations|8|Can you get CI going for this?
 parallel|parallel|8|Build $SPEC with parallel sessions.
 parallel-plan|plan|8|Add a command line tool so I can run these helpers on files. Plan it as a spec for parallel sessions to build.
-gemini|review|8|Get Gemini to look over $SPEC"
+outside-review|review|8|Get an outside review of $SPEC"
 REQUEST_NAMES=$(printf '%s\n' "$REQUESTS" | cut -d '|' -f 1)
 
 usage() {
@@ -115,7 +115,8 @@ sample() {
   git -C "$1" config commit.gpgsign false
   git -C "$1" config core.hooksPath /dev/null
   printf '.claude/worktrees/\n__pycache__/\n' > "$1/.gitignore"
-  printf '# textkit\n\nSmall text helpers. Tests: `python3 -m unittest discover -s tests`\n' > "$1/CLAUDE.md"
+  printf '# textkit\n\nSmall text helpers. Tests: `python3 -m unittest discover -s tests`\n' > "$1/AGENTS.md"
+  printf '@AGENTS.md\n' > "$1/CLAUDE.md"
   cat > "$1/textkit.py" << 'EOF'
 def slug(text):
     return text.lower().replace(" ", "-")
@@ -229,7 +230,7 @@ wait
 requests=0 right=0 wrong=0 failed=0
 for name in $started; do
   verdict=$(cat "$ROOT/$name.verdict" 2> /dev/null)
-  printf '%-14s %s\n' "$name" "${verdict:-failed: no verdict}"
+  printf '%-17s %s\n' "$name" "${verdict:-failed: no verdict}"
   if is_request "${name%-*}"; then request=1; else request=0; fi
   requests=$((requests + request))
   case "$verdict" in
