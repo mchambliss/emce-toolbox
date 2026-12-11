@@ -177,7 +177,8 @@ Codex's branch is released only after wave 2. Wave 1's text names
 - The live run settles what wave 1's parallel text could only design: how a
   stream asks the coordinator a question, how the owner reaches the coordinator
   while it waits, how git comes to ignore a stream's worktree, and which startup
-  text a stream gets.
+  text a stream gets. A stream needs the Subagents rule, which only SessionStart
+  prints in wave 1.
 - `tests/scenarios.sh --harness codex --scenario parallel`, and an agent run of a
   two-stream plan in Codex.
 - `codex/plugin/steps/gemini.md`, `review-check gemini`, and `agy-review` moved to
@@ -329,7 +330,7 @@ Status: draft
 |---|---|---|
 | 1.1 | `tools/build` takes files from `common/` | `tools/build`, `tests/test-build.sh` |
 | 1.2 | `tools/release` finds `.codex-plugin/plugin.json` | `tools/release`, `tests/test-release.sh` |
-| 2.1 | Text that two harnesses share moves to `common/`. Shared text gets its new gaps, and `templates/coordination.md` its worktree prefixes and its rewrapped line. Antigravity's subagents follow the new heading | `shared/`, `common/`, both `takes`, both `gaps/`, `antigravity/plugin/harness/shell.md`, `antigravity/plugin/rules/AGENTS.md`, `AGENTS.md`'s "Who gets what", `tests/test-names.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
+| 2.1 | Text that two harnesses share moves to `common/`. Shared text gets its new gaps, and `templates/coordination.md` its worktree prefixes and its rewrapped line. Antigravity's subagents follow the new heading | `shared/`, `common/`, both `takes`, both `gaps/`, `antigravity/plugin/harness/shell.md`, `antigravity/plugin/rules/AGENTS.md`, `AGENTS.md`'s "Who gets what", `tests/test-names.sh`, `tests/test-git-steps.sh` for Antigravity's stream commands, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
 | 2.2 | Scripts that two harnesses share move to `common/` | `common/`, both `takes`, both `plugin/bin/`, `claude-code/plugin/hooks/session-start`, `shared/lib/outside-review.sh`, the tests that run them |
 | 2.3 | Codex reviews run with `--sandbox read-only`, `-c approvals_reviewer="user"` and `--ignore-rules` | `common/steps/codex.md`, `tests/stub/codex`, `tests/test-git-steps.sh` |
 | 3.1 | Codex's plugin, but for its hooks. The runner builds it, and the names, commands, manifest and review-check tests cover it | `codex/`, `tests/emce-toolbox.test.sh`, `tests/test-names.sh`, `tests/test-commands.sh`, `tests/test-manifest.sh`, `tests/test-review-check.sh` |
@@ -401,8 +402,9 @@ words, so their built text doesn't change.
 
 **`templates/coordination.md`** puts `{{in-worktree}}` before each command a
 stream runs in its worktree: `git merge --ff-only main` and `git rebase main` at
-its start, both `review-prep` commands and the one inline, and `git status`,
-`git rebase --abort`, `git rebase main` and `git diff` in its report's steps. It
+its start; the inline `git rebase main` in its Files rule; the four lock commands;
+both `review-prep` commands and the one inline; and `git status`,
+`git rebase --abort`, `git rebase main` and `git diff` in its merge steps. It
 wraps "`emce-toolbox:reviewer` agent" onto one line, so that Codex's form finds
 it.
 
