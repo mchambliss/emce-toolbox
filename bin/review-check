@@ -1,0 +1,16 @@
+#!/bin/bash
+# review-check: checks that an outside reviewer can run.
+#   review-check claude|codex
+# Prints one line, "ok" (exit 0) or "fail <reason>" (exit 1).
+
+set -u
+
+here=$(dirname -- "${BASH_SOURCE[0]}")
+. "$here/../lib/outside-review.sh" || exit 1
+
+case "$#:${1:-}" in
+  1:claude) exec bash "$here/claude-review" --check ;;
+  1:codex) codex_check ;;
+  *) result 'fail usage: review-check claude|codex' ;;
+esac
+result ok

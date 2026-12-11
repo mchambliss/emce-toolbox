@@ -1,0 +1,188 @@
+---
+name: build
+description: Use to build an approved spec, or to resume a build that has a progress ledger.
+---
+
+# Build an approved spec
+
+`<name>` is the spec's file name without `.md`, plus `-wave-<n>` when you build a
+wave. A stream builds its outline as the spec, and adds no wave. The outline's
+`Spec:` line names the spec it builds on.
+
+## Start
+
+Read `../../contracts/ledger.md`. It gives the ledger's path and
+lines.
+
+1. Run `build-status`. If it shows this build, you're resuming it:
+   - work in `<worktree>`, the folder it names, but stay in your session's own: name
+     files in the worktree by their full paths;
+   - trust the ledger and `cd "<worktree>" && git log` over your memory;
+   - if a builder is still running, wait for its report;
+   - a group with a `Group` line and no `done` or `set aside` lines is open. Once
+     its builder has reported, review it, as in Build;
+   - uncommitted changes are unfinished work. Look at them and carry on from them;
+   - go on at the first task with no `done` or `set aside` line. With none left, go
+     on at Finish.
+2. Read the spec. Its status must be `approved` or `dive in`. For a wave, that is
+   the status of the wave's outline. Otherwise stop, and ask the owner whether it
+   is approved. For an outline, read the spec it builds on too.
+3. Make a worktree, unless the session is already in one. It gets only what is
+   committed, so if the spec has uncommitted changes, commit that file and no other.
+   Then, from the repository's top folder:
+
+   ```bash
+   git check-ignore ".worktrees/<name>"
+   ```
+
+   If that prints nothing, git doesn't ignore the folder yet:
+
+   ```bash
+   printf '\n.worktrees/\n' >> "$(git rev-parse --git-path info/exclude)"
+   ```
+
+   Then create it:
+
+   ```bash
+   git worktree add ".worktrees/<name>" -b "<name>" HEAD
+   ```
+
+   `<worktree>` is the new worktree's full path. Your session stays in its own
+   folder, so name every file in the worktree by its full path.
+
+   The new worktree has none of the ignored files, such as installed dependencies
+   or local settings. Set it up as the project's docs say. If the main checkout has
+   a `.worktreeinclude`, copy the ignored files it names.
+
+4. At the top of the working tree, make the ledger's folder and have git ignore it.
+   Then start the ledger.
+
+   ```bash
+   cd "<worktree>" && mkdir -p ".toolbox/<name>" && printf '*\n' > .toolbox/.gitignore
+   ```
+
+5. Run the project's full check, unless a passing run on this code is already in
+   this conversation. Send its output to a log, and read only what failed:
+
+   ```bash
+   cd "<worktree>" && <full check> > ".toolbox/<name>/checks.log" 2>&1
+   ```
+
+   Give each command of a longer check its own redirect, with `>>` after the
+   first.
+
+   For each failure that was already there, add a `Ruling:` line that says so.
+
+## Build
+
+A group gets one `Group` line, holding what `cd "<worktree>" && git rev-parse HEAD` prints, written
+when you start its first builder that commits, or before you commit its files
+yourself. Later builders that fix its findings add none.
+
+- Give each group, in order, to its own `builder` agent. You write
+  no code.
+- **The kind of work:** dispatch a group whose tasks are all routine as routine
+  work, and any other as judgment work, with the model and effort the Subagents
+  rule gives each.
+- **The prompt** holds the spec's path, the group, the rulings that touch it, and
+  what earlier builders said it must know. For an outline, it holds the path of the
+  spec it builds on too. It repeats nothing the spec says.
+  It names the worktree's full path as the working tree.
+- **Groups run at the same time** only when their files don't overlap. Tell those
+  builders not to commit. Commit each group's files by itself, by path, one group
+  after another, and review each group once all of them are committed. Commit
+  their fixes yourself too, by path. Add their `done` lines only after every one
+  of their reviews is over.
+- **After each report:**
+  1. Look at the diff and the commits to confirm the report.
+  2. Run `cd "<worktree>" && review-prep group --ledger "<ledger>" --group <n>`. When later commits
+     are already on the branch, add `--tip <commit>` with the group's last commit.
+  3. Start one `reviewer` agent with `Read <prompt> and follow it.`
+     Pass no model or effort.
+  4. Read `../../steps/findings.md`. Grade and fix the findings
+     by its "Group or branch" column, and check the risks as it says. For the
+     fixes and any later round:
+     - resume the group's builder with `send_message` when every fix is routine,
+       or when it ran as judgment work. Otherwise give the fixes to a new
+       builder, as judgment work;
+     - when another round runs, resume the reviewer with `send_message`, naming
+       the fixes' commits. If it is gone, start a fresh one with a new prompt
+       from the command that made the first.
+  5. Then add the `done` lines.
+
+  A build with one group skips steps 2 to 4: the branch review covers the same
+  commits.
+- **Run the real thing early,** as soon as there is something to run.
+
+## Don't wait for the owner
+
+- **A question:** decide it by the standard, the sound way, even when that costs
+  more, and add a `Ruling:` line. When the sound way needs files outside the
+  group, the ruling widens the group. A tangle in code the work doesn't change is
+  an `Idea:` line.
+- **A spec that asks for a shortcut** it doesn't record as the owner's decision:
+  rule for the sound way.
+- **Extra work or a better approach:** add it only if what the spec builds would be
+  broken without it. Otherwise add an `Idea:` line, and don't act on it.
+- **A task that still fails after three attempts:** set it aside, as below.
+- **Ledger lines:** add them with `edit_file`.
+
+Stop only for:
+
+- a destructive or irreversible operation;
+- a security-sensitive action;
+- a side effect outside the worktree that needs asking first;
+- a spec so broken that every path is a guess.
+
+## Set a task aside
+
+1. Let every other builder finish. Answer one that is `blocked` on a question, and
+   let it go on. Commit all finished work, or the stash takes it too.
+2. Stash what is left of the task:
+
+   ```bash
+   cd "<worktree>" && git stash push --include-untracked -m "set aside: Task <id>"
+   ```
+
+3. Find the stash's commit, on the line with this branch and task. There is none if
+   there was nothing to stash. Every worktree shares this list, so never pop, drop
+   or clear it.
+
+   ```bash
+   cd "<worktree>" && git stash list --format="%H %gs"
+   ```
+
+4. Revert the task's commits, if it has any, newest first:
+
+   ```bash
+   cd "<worktree>" && git revert --no-edit <commits>
+   ```
+
+   On a conflict, keep what later tasks need, `cd "<worktree>" && git add` the files, and run
+   `cd "<worktree>" && git revert --continue`.
+5. Run the tests for the code the revert touched, and confirm that they pass.
+6. Add the `set aside` line, with the stash's commit in its why. Do the same for
+   every task that depends on this one.
+
+## Finish
+
+1. Read `../../steps/review.md` and have the branch reviewed.
+2. When the review is over, with no round running or to come and its last fixes
+   committed, run the full check once, as at Start. If anything that passed at
+   Start fails, give the fix to a builder, as the kind of work it is. Have
+   the fix reviewed by one `reviewer` agent, with the prompt from
+   this command. Handle its findings as in step 4 of "After each report".
+   Then run the full check again.
+
+   ```bash
+   cd "<worktree>" && review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
+   ```
+
+   This prompt replaces the branch review's, whose review is over by then.
+3. If another wave follows, read `../../contracts/spec.md`, and
+   write the wave's outline into the spec on this branch in the form it gives.
+   Commit it and have it reviewed.
+4. Write the report that `../../steps/closing-report.md` describes.
+5. Add the `Finished:` line.
+6. Read `../../steps/landing.md`. Send the report and its question
+   as one message.

@@ -1,0 +1,107 @@
+#!/bin/bash
+# claude-review: runs one Claude review through Claude Code (claude), in its
+# read-only sandbox, from the top of the working tree under review.
+#   claude-review --check
+#   claude-review --prompt <file> --out <file>.md [--resume <conversation>]
+# Prints one line, "ok…" (exit 0) or "fail <reason>" (exit 1). A run writes
+# claude's JSON to <file>.json, the review to <file>.md, and claude's stderr and
+# the result line to <file>.log.
+
+set -u
+
+REVIEWER=claude
+
+. "$(dirname -- "${BASH_SOURCE[0]}")/../lib/outside-review.sh" || exit 1
+
+# With a key set, reviews would bill API credits.
+unset ANTHROPIC_API_KEY
+
+# claude_settings: sets SETTINGS to the run's settings, or fails. Commands may
+# read nothing in the home folder but the working tree and the git common
+# directory, and may write to neither, nor to the git directory.
+claude_settings() {
+  local own_git="" path
+  [ -z "$COMMON" ] || own_git=$(git rev-parse --path-format=absolute --git-dir 2> /dev/null)
+  for path in "$TOP" ${COMMON:+"$COMMON" "$own_git"}; do
+    # The sandbox reads these as wildcards, so a path with one allows others.
+    case "$path" in *[*?[]*) result "fail sandbox unavailable: a wildcard in $path" ;; esac
+    [ -d "$path" ] || result "fail cannot find the git directories of $TOP"
+  done
+  SETTINGS=$(jq -nc --arg top "$TOP" --arg common "$COMMON" --arg own_git "$own_git" '
+    def paths: map(select(. != "")) | unique;
+    {
+      autoMemoryEnabled: false,
+      sandbox: {
+        enabled: true, failIfUnavailable: true,
+        autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+        filesystem: {
+          denyWrite: ([$top, $common, $own_git] | paths),
+          denyRead: ["~"],
+          allowRead: ([$top, $common] | paths)
+        },
+        network: {allowedDomains: []}
+      },
+      env: {GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1"}
+    }') || result "fail cannot write claude's settings"
+}
+
+reviewer_check() {
+  command -v claude > /dev/null 2>&1 || result "fail claude not installed"
+  command -v jq > /dev/null 2>&1 || result "fail jq not installed"
+  claude auth status < /dev/null 2> /dev/null |
+    jq -e '.loggedIn == true and .authMethod == "claude.ai"' > /dev/null 2>&1 ||
+    result "fail not signed in to claude with a subscription: run claude auth login"
+  sandbox_check bwrap --ro-bind / / --unshare-net true
+  if [ "$(uname)" = Linux ]; then
+    command -v socat > /dev/null 2>&1 || result "fail sandbox unavailable: no socat"
+  fi
+  claude_settings
+}
+
+# clean_up: stops Claude if it's still running, and removes the empty folders it
+# leaves. Reviews at once share the main checkout's, so the last to end gets them.
+clean_up() {
+  local folder
+  if [ -n "$CLAUDE" ]; then
+    kill "$CLAUDE" 2> /dev/null
+    wait "$CLAUDE" 2> /dev/null
+  fi
+  for folder in "$TOP" ${COMMON:+"${COMMON%/.git}"}; do
+    rmdir "$folder/.claude/.cc-writes" "$folder/.claude" 2> /dev/null
+  done
+}
+
+reviewer_run() {
+  local code extra=()
+  CLAUDE=""
+  trap clean_up EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+
+  case "$COMMON" in
+    "" | "$TOP"/*) ;;
+    *) extra+=(--add-dir "$COMMON") ;;
+  esac
+  # With "=", an id that starts with a dash can't pass for another option.
+  [ -z "$2" ] || extra+=("--resume=$2")
+  # In the background, so that a signal ends the wait at once.
+  claude -p --model opus --effort xhigh --safe-mode --restricted --strict-mcp-config \
+    --permission-mode dontAsk --permission-prompts none --tools "Read,Glob,Grep,Bash" \
+    --output-format json --settings "$SETTINGS" ${extra[@]+"${extra[@]}"} < "$1" &
+  CLAUDE=$!
+  wait "$CLAUDE"
+  code=$?
+  CLAUDE=""
+  return "$code"
+}
+
+reviewer_reply() {
+  local error
+  error=$(reply_error "$1" '[.result, (.errors | arrays[])] | map(strings | select(test("\\S")))[0]')
+  reply_ran "$1" "$error"
+  jq -e '.is_error == false' "$1" > /dev/null || result "fail claude reported an error: $error"
+  reply_take "$1" session_id result '.permission_denials | arrays[] | objects | .tool_name'
+}
+
+outside_review "$@"

@@ -1,0 +1,79 @@
+# Landing
+
+Ask one question: merge into the base branch now, or keep the branch? If another
+wave follows, also ask whether its outline is approved.
+
+The ledger, `.toolbox/*/progress.md` in the worktree, has the base branch, and
+whether this build made the worktree.
+
+## Merge
+
+Only on the owner's yes. Run the commands one at a time, and go on only when each
+one worked. `<main checkout>` is the first path that `git worktree list` prints.
+
+1. In the worktree, `<worktree>`, the path that `git worktree list` gives for the build's branch, look for work
+   that a merge would leave behind:
+
+   ```bash
+   cd "<worktree>" && git status --short --branch --ignored --untracked-files=normal
+   ```
+
+   - The first line names `<branch>`. If there is none, make one:
+     `cd "<worktree>" && git switch -c "<branch>"`.
+   - Commit what belongs to the build. Ask the owner about the rest.
+   - `!!` marks an ignored file. Removing the worktree deletes it without a
+     warning. Ask about any that can't be made again, except in `.toolbox/`.
+
+2. Take in what is new on the base branch:
+
+   ```bash
+   cd "<worktree>" && git rebase "<base>"
+   ```
+
+   - If that or step 1 changed the branch, run the full check again.
+   - On a conflict you can't resolve with certainty, run `cd "<worktree>" && git rebase --abort` and
+     ask the owner.
+
+3. Go on from your session's own folder. It was never in the worktree, unless it
+   started there. Such a session stays in the worktree.
+
+4. Check that this prints the base branch. If it doesn't, ask the owner.
+
+   ```bash
+   git -C "<main checkout>" branch --show-current
+   ```
+
+5. Merge:
+
+   ```bash
+   git -C "<main checkout>" merge --ff-only --no-overwrite-ignore "<branch>"
+   ```
+
+6. Only when the merge worked, and the ledger says this build made the worktree,
+   remove it and its branch. If you're still in it, leave both, and give the owner
+   this command instead:
+
+   ```bash
+   git -C "<main checkout>" -c status.showUntrackedFiles=normal worktree remove "<worktree>" && git -C "<main checkout>" branch -d "<branch>"
+   ```
+
+**When git refuses**
+
+- The merge isn't a fast-forward: the base branch moved again. Your session needn't
+  move, since the commands go to the worktree by themselves. Start again from step 2.
+- Anything else: show the owner what would be lost, and ask. Never use
+  `git worktree remove --force` or `git branch -D`. Leave changes in the main
+  checkout as they are.
+
+**If another wave follows** and its outline is approved, build it once this one has
+landed. First change its status to `Status: approved <date>`, and commit only that.
+
+## Keep
+
+Say where the branch and the worktree are. If another wave follows, it waits until
+this one lands.
+
+## A pull request
+
+Only when the owner asks for one. Push the branch, open the pull request, and leave
+the worktree in place.
