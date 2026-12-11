@@ -17,9 +17,8 @@ streams.
 
 **Status lines.** A spec starts at `Status: draft`. It reads
 `Status: approved <date>` once the owner approves it, or `Status: dive in <date>`
-when the owner said "just dive in". A wave's outline has a status line of its
-own. Approving the spec approves the first wave's outline too, so both lines
-change.
+when the owner waived approval. A wave's outline has a status line of its own.
+Approving the spec approves the first wave's outline too, so both lines change.
 
 **Small:** status, what, why, the decisions, the outside facts and the build
 outline.
@@ -28,7 +27,7 @@ outline.
 
 - status, intent and why, goals, non-goals, anti-goals and constraints. An
   anti-goal is a way it would have failed even if it works;
-- the approaches, with the one picked and why;
+- the approach picked, and why;
 - the design. It says how the relevant code is divided today, and how the work
   changes it. On a new project, it lays out the initial architecture for the
   product. The units themselves, with their interfaces, go in the outline's
@@ -69,11 +68,12 @@ the section says so.
     one;
   - how tests control time, input and outside services, and where that lives;
 - the groups of tasks, in order, with the files each touches. Tasks are numbered
-  `<group>.<task>`. Every requirement reaches a task, and every task traces to a
-  requirement. A group is tasks that share code, not tasks of the same kind. Each
-  group fits one builder and one review, and builds and passes its checks
-  without needing a later group. A task with a marked risk stays out of a group
-  of routine tasks;
+  `<group>.<task>`. A task is one change that a reviewer could accept or reject
+  alone. A refactor and a behavior change are separate tasks. Every requirement
+  reaches a task, and every task traces to a requirement. A group is tasks that
+  share code, not tasks of the same kind. Each group fits one builder and one
+  review, and builds and passes its checks without needing a later group. A task
+  with a marked risk stays out of a group of routine tasks;
 - the marked risks, by task. A task is marked for a risk of data loss, a
   security hole or a concurrency bug, and for no other;
 - how each requirement is checked, by the cheapest check that proves it, and who

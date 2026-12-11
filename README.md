@@ -118,6 +118,7 @@ that says what is missing.
 |---|---|
 | A new feature or a big idea | The session asks questions, offers approaches and writes a spec for you to approve |
 | The same, ending "just dive in" | No questions and no approval: a short spec, then the build |
+| The same, as an autonomous run | No questions and no approval: a full spec and its reviews, then the build |
 | A small change | It makes it, runs the checks and commits |
 | Help with a bug or a failing test | It finds the cause before it fixes anything |
 | An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? |

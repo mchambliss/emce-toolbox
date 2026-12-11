@@ -5,7 +5,8 @@ description: Use for a large effort, a new feature or a high-level idea, before 
 
 # From an idea to an approved spec
 
-Build nothing before the owner approves the spec. Spikes are the exception.
+Build nothing until the owner approves the spec or waives approval. Spikes are
+the exception.
 
 Read `../../contracts/spec.md` first, after "just dive in" too.
 It gives the sizes and the form of a spec. When the owner asks for a parallel
@@ -56,3 +57,9 @@ plan, read `../../contracts/streams.md` beside it.
 
 **After "just dive in",** do only steps 1, 3 and 6, with the small form and the line
 `Status: dive in <date>`. Then load the `build` skill.
+
+**When the owner asks for an autonomous run,** don't wait for them. Make the
+choices in steps 2 and 4 yourself, and skip step 9: its list goes in the ledger
+as `Ruling:` lines. Once step 8 leaves no `critical` open, do step 10 with
+`Status: dive in <date>`. If you can't tell whose approval they mean, ask before
+you start.
