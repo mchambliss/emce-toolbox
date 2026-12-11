@@ -18,14 +18,26 @@ gs_use() {
 }
 
 # Claude Code's plugin, unless a test says otherwise. GS_CD is what starts each
-# command that runs in the worktree, GS_EDITOR is the GIT_EDITOR that the harness
-# sets, and GS_GIVEN starts the name of the branch that it gives a stream.
+# command that runs in the worktree, GS_BIN what starts a script's name in a
+# command, GS_EDITOR is the GIT_EDITOR that the harness sets, and GS_GIVEN starts
+# the name of the branch that it gives a stream. A harness that gives none
+# leaves its streams to make their own worktrees, and to archive them.
 gs_use "$PLUGIN"
 GS_CD=""
+GS_BIN=""
 GS_WORKTREES=.claude/worktrees
 GS_REVIEWER=agy
 GS_EDITOR=true
 GS_GIVEN=claude/
+
+# gs_owners_work: when the session stays in the main checkout, the owner's work
+# there is as it was.
+gs_owners_work() {
+  [ -z "${GS_OWNED:-}" ] || assert_eq "mine
+mine
+ M README.md
+?? owners" "$(cd "$GS_REPO" && cat README.md owners && git status --short --untracked-files=normal -- README.md owners)" "the owner's work"
+}
 
 # gs_antigravity <test>: that test, of Antigravity's plugin. Its session stays in
 # the main checkout, where the owner has uncommitted work that it must not touch.
@@ -37,10 +49,29 @@ gs_antigravity() {
   GS_EDITOR=false
   GS_GIVEN=subagent-
   "$1" || return
-  [ -z "${GS_OWNED:-}" ] || assert_eq "mine
-mine
- M README.md
-?? owners" "$(cd "$GS_REPO" && cat README.md owners && git status --short --untracked-files=normal -- README.md owners)" "the owner's work"
+  gs_owners_work
+}
+
+# gs_codex <test>: that test, of Codex's plugin, which runs each script by its
+# path, here one with a space and an &. Its session and its streams stay in the
+# main checkout, where the owner has uncommitted work that they must not touch.
+gs_codex() {
+  local plugin="$TEST_TMP/x & y/codex plugin"
+  mkdir -p "${plugin%/*}" && cp -R "$CODEX" "$plugin" || return 1
+  gs_use "$plugin"
+  GS_CD='cd "<worktree>" && '
+  GS_BIN='"<plugin>/bin/'
+  GS_WORKTREES=.worktrees
+  GS_REVIEWER=claude
+  GS_EDITOR=false
+  GS_GIVEN=""
+  "$1" || return
+  gs_owners_work
+}
+
+# gs_named <script>: how the text names the script in a command.
+gs_named() {
+  if [ -n "$GS_BIN" ]; then printf '%s%s"' "$GS_BIN" "$1"; else printf '%s' "$1"; fi
 }
 
 # gs_commands <file> <from> <to>: the lines of every bash block between the first
@@ -64,14 +95,15 @@ gs_command() {
 }
 
 # gs_run <folder> <commands> [<placeholder> <value>]...: runs the commands there,
-# one shell each as an agent would, up to the first that fails. Sets GS_OUT and
-# GS_RC.
+# one shell each as an agent would, up to the first that fails, with <plugin>
+# filled in. Sets GS_OUT and GS_RC.
 gs_run() {
   local dir="$1" commands="$2" line out
   shift 2
   GS_OUT="" GS_RC=0
   [ -n "$commands" ] || { _fail "no commands to run"; return 1; }
   shopt -u patsub_replacement 2> /dev/null
+  commands=${commands//"<plugin>"/$GS_PLUGIN}
   while [ "$#" -gt 0 ]; do
     commands=${commands//"<$1>"/$2}
     shift 2
@@ -267,7 +299,7 @@ test_review_prep_commands_in_the_text() {
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   PATH="$GS_PLUGIN/bin:$PATH"
-  rows=$(sed -n 's/^ *|.*| `\('"$GS_CD"'review-prep [^`]*\)`.*/\1/p' "$GS_REVIEW")
+  rows=$(sed -n 's#^ *|.*| `\('"$GS_CD$(gs_named review-prep)"' [^`]*\)`.*#\1#p' "$GS_REVIEW")
   option=$(sed -n 's/^ *|.*`\(--[^`]*\)` if it has one.*/\1/p' "$GS_REVIEW")
   [ -n "$option" ] || _fail "no option for a branch that has a spec"
   gs_work "$rows
@@ -302,8 +334,8 @@ test_review_commands_for_a_parallel_plan_and_an_outline() {
   printf '# Plan\n\nStatus: approved 2026-12-10\n\n## Parallel streams\n' > "$repo/$spec"
   printf '%s\n\n## Shape\n' "$header" > "$repo/$outline"
   gs_commit "$repo" "A parallel plan and an outline" || return 1
-  commands="$(sed -n 's/.*`\('"$GS_CD"'review-prep spec [^`]*\)`.*/\1/p' "$GS_COORDINATION" | sort -u)
-$(gs_command "$GS_PARALLEL" 'review-prep spec')" || return 1
+  commands="$(sed -n 's#.*`\('"$GS_CD$(gs_named review-prep)"' spec [^`]*\)`.*#\1#p' "$GS_COORDINATION" | sort -u)
+$(gs_command "$GS_PARALLEL" "$(gs_named review-prep) spec")" || return 1
   gs_run "$repo" "$commands" outline "$outline" spec "$spec" n 2 worktree "$repo"
   assert_eq "prompt=$repo/.toolbox/wave-1-api/review-spec.md
 prompt=$repo/.toolbox/plan-wave-2/review-spec.md
@@ -327,7 +359,7 @@ test_group_review_commands_in_the_text() {
   gs_start || return 1
   PATH="$GS_PLUGIN/bin:$PATH"
   folder="$GS_TREE/.toolbox/thing"
-  group=$(sed -n 's/.*`\('"$GS_CD"'review-prep group [^`]*\)`.*/\1/p' "$GS_BUILD")
+  group=$(sed -n 's#.*`\('"$GS_CD$(gs_named review-prep)"' group [^`]*\)`.*#\1#p' "$GS_BUILD")
   tip=$(sed -n 's/.*add `\(--tip [^`]*\)`.*/\1/p' "$GS_BUILD")
   [ -n "$tip" ] || _fail "no option for a group with later commits"
   gs_start_group 1 || return 1
@@ -352,7 +384,7 @@ test_review_command_for_a_fix_after_the_full_check() {
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   before=$(git -C "$GS_TREE" rev-parse HEAD)
   printf 'fixed\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "The fix"
-  command=$(gs_command "$GS_BUILD" "${GS_CD}review-prep branch") || return 1
+  command=$(gs_command "$GS_BUILD" "${GS_CD}$(gs_named review-prep) branch") || return 1
   part=$(printf '%s' "$command" | sed -n 's/.*--part "\([^"]*\)".*/\1/p')
   gs_work "$command" ledger "$GS_LEDGER" 'commit before the fix' "$before"
   assert_eq "prompt=$GS_TREE/.toolbox/thing/review-branch.md
@@ -365,7 +397,7 @@ test_review_command_for_a_streams_follow_up() {
   local command before
   gs_start || return 1
   PATH="$GS_PLUGIN/bin:$PATH"
-  command=$(gs_command "$GS_COORDINATION" "${GS_CD}review-prep branch --base") || return 1
+  command=$(gs_command "$GS_COORDINATION" "${GS_CD}$(gs_named review-prep) branch --base") || return 1
   before=$(git -C "$GS_TREE" rev-parse HEAD)
   printf 'more\n' > "$GS_TREE/more" && gs_commit "$GS_TREE" "A follow-up"
   gs_work "$command" \
@@ -699,24 +731,34 @@ test_detached_worktree_at_two_branches_or_none() {
 gs_streams() {
   export GIT_CONFIG_GLOBAL=/dev/null
   GS_REPO=$(new_repo "$TEST_TMP/a b") || return 1
-  GS_A="$GS_REPO/.claude/worktrees/a"
-  GS_B="$GS_REPO/.claude/worktrees/b"
-  printf '.claude/\nlocal.cfg\n' >> "$GS_REPO/.git/info/exclude"
+  printf '.claude/\n.worktrees/\nlocal.cfg\n' >> "$GS_REPO/.git/info/exclude"
   mkdir -p "$GS_REPO/docs/build"
   printf 'first\n' > "$GS_REPO/docs/build/coordination.md"
   printf 'entry\n' > "$GS_REPO/shared"
   gs_commit "$GS_REPO" "Kickoff" || return 1
-  gs_stream a "$GS_A" && gs_stream b "$GS_B"
+  gs_stream a && GS_A=$GS_STREAM && gs_stream b && GS_B=$GS_STREAM
 }
 
-# gs_stream <stream> <worktree> [<wave>]: a stream's worktree, on the branch that its
-# harness gives it, and then on any that the text has it make.
+# gs_stream <stream> [<wave>]: a stream's worktree. The text's command makes it
+# from the main checkout, or else the harness makes it, on the branch that it
+# gives the stream, and then the text has it make any other. Sets GS_STREAM to
+# its path.
 gs_stream() {
-  local switch
-  git -C "$GS_REPO" worktree add -q -b "$GS_GIVEN${2##*/}" "$2" || return 1
+  local add switch path
+  add=$(sed -n 's/.*`\(git worktree add [^`]*\)`.*/\1/p' "$GS_COORDINATION")
+  if [ -n "$add" ]; then
+    path=$(printf '%s\n' "$add" | sed -n 's/^git worktree add "\([^"]*\)".*/\1/p')
+    path=${path//<stream>/$1}
+    GS_STREAM="$GS_REPO/${path//<n>/${2:-1}}"
+    gs_run "$GS_REPO" "$add" stream "$1" n "${2:-1}"
+    assert_exit 0 "$GS_RC" && assert_file "$GS_STREAM"
+    return
+  fi
+  GS_STREAM="$GS_REPO/.claude/worktrees/$1-${2:-1}"
+  git -C "$GS_REPO" worktree add -q -b "$GS_GIVEN${GS_STREAM##*/}" "$GS_STREAM" || return 1
   switch=$(sed -n 's/.*`\(git switch -c [^`]*\)`.*/\1/p' "$GS_COORDINATION")
   [ -n "$switch" ] || return 0
-  gs_run "$2" "$switch" stream "$1" n "${3:-1}"
+  gs_run "$GS_STREAM" "$switch" stream "$1" n "${2:-1}"
   assert_exit 0 "$GS_RC"
 }
 
@@ -735,9 +777,16 @@ gs_archive_check() {
 
 # gs_end_stream <worktree>: ends its stream as Antigravity does, which deletes the
 # worktree's folder but not git's record of it, and then runs the text's commands
-# for its branch. Sets GS_BRANCH, the one it was on.
+# for its branch. Where the harness gave it no branch, runs the text's commands
+# that remove its worktree and branch. Sets GS_BRANCH, the one it was on.
 gs_end_stream() {
   GS_BRANCH=$(git -C "$1" branch --show-current)
+  if [ -z "$GS_GIVEN" ]; then
+    gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" |
+      grep -E '^git -C "<main checkout>" .*(worktree remove|branch -d) ')" \
+      'main checkout' "$GS_REPO" worktree "$1" branch "$GS_BRANCH"
+    return
+  fi
   rm -rf "$1" && git -C "$GS_REPO" branch -q -D "$GS_GIVEN${1##*/}" || return 1
   gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" | grep -E '^git (worktree prune|branch -d)')" branch "$GS_BRANCH"
 }
@@ -812,6 +861,7 @@ gs_merged_stream_ends() {
   assert_eq $'\n\n' "$GS_OUT" "what the two checks print"
   gs_end_stream "$GS_A" || return 1
   assert_exit 0 "$GS_RC"
+  assert_no_file "$GS_A"
   assert_eq "" "$(git -C "$GS_REPO" branch --list "$GS_BRANCH")" "the branch"
   assert_eq a "$(cat "$GS_REPO/a")" "the merged work"
 }
@@ -824,8 +874,8 @@ gs_later_stream_takes_the_name() {
   gs_streams || return 1
   printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
   earlier=$(git -C "$GS_A" rev-parse HEAD)
-  later="$GS_REPO/.claude/worktrees/later"
-  gs_stream a "$later" 2
+  gs_stream a 2 || return 1
+  later=$GS_STREAM
   printf 'later\n' > "$later/later" && gs_commit "$later" "Stream a, of wave 2"
   assert_eq "$earlier" "$(git -C "$GS_A" rev-parse HEAD)" "the earlier stream's work"
   gs_end_stream "$later" || return 1
@@ -845,6 +895,19 @@ gs_text_commands() {
     for (split /\n\s*\n/) {
       while (/`([^`]+)`/g) { (my $span = $1) =~ s/\s+/ /g; print "$span\n" }
     }' "$1"
+}
+
+# gs_strays <exceptions> <file>...: each command in the files that runs git, a
+# script or codex, and goes neither to the worktree nor to the main checkout by
+# its path, but the exceptions.
+gs_strays() {
+  local exceptions=$1 file commands=""
+  shift
+  for file in "$@"; do commands+=$(gs_text_commands "$file")$'\n'; done
+  printf '%s' "$commands" | grep -v '^cd "<worktree>" && ' |
+    sed 's/git -C "<main checkout>"/in-main-checkout/g' |
+    grep -E '(^|[;&|] *)([A-Z_]+=[^ ]* +)*(git|review-prep|review-check|claude-review|codex|"<plugin>/bin/[a-z-]+")( |$)' |
+    grep -vxF "$exceptions"
 }
 
 # A command that Antigravity runs from the main checkout could take the owner's work.
@@ -867,13 +930,106 @@ review-prep
 review-check
 review-check codex
 claude-review'
-  assert_eq "" "$(printf '%s' "$commands" | grep -v '^cd "<worktree>" && ' |
-    sed 's/git -C "<main checkout>"/in-main-checkout/g' |
-    grep -E '(^|[;&|] *)([A-Z_]+=[^ ]* +)*(git|review-prep|review-check|claude-review|codex)( |$)' |
-    grep -vxF "$exceptions")" "commands that don't go to the worktree"
+  assert_eq "" "$(gs_strays "$exceptions" "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW" "$GS_CODEX")" \
+    "commands that don't go to the worktree"
 }
 
-# Each of these runs for Antigravity too.
+# A Codex session and a Codex stream both stay in the main checkout, where a
+# command meant for the worktree could take the owner's work.
+test_codex_commands_go_to_the_worktree() {
+  local file commands="" exceptions
+  gs_use "$CODEX"
+  for file in "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW" "$GS_COORDINATION"; do
+    commands+=$(gs_text_commands "$file")$'\n'
+  done
+  assert_contains "$commands" $'\ncd "<worktree>" && git rebase "<base>"\n' "commands in blocks"
+  assert_contains "$commands" $'\ncd "<worktree>" && git switch -c "<branch>"\n' "commands in backticks"
+  assert_contains "$commands" $'\ncd "<worktree>" && "<plugin>/bin/review-prep" spec --doc "<outline>"\n' \
+    "a stream's commands"
+  assert_contains "$commands" $'\ncd "<worktree>" && git merge --ff-only main\n' "a stream's first command"
+  # Making and listing worktrees, what the text forbids, scripts it only names,
+  # build-status, which lists every worktree's builds from the main checkout, and
+  # what a stream reads from main, where its worktree's copy may be old.
+  exceptions='git check-ignore ".worktrees/<name>"
+git worktree add ".worktrees/<name>" -b "<name>" HEAD
+git worktree list
+git worktree remove --force
+git branch -D
+"<plugin>/bin/review-prep"
+"<plugin>/bin/review-check"
+"<plugin>/bin/claude-review"
+"<plugin>/bin/build-status"
+git show main:docs/build/coordination.md
+git worktree add ".worktrees/wave-<n>-<stream>" -b "wave-<n>-<stream>" main'
+  assert_eq "" "$(gs_strays "$exceptions" "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW" "$GS_COORDINATION")" \
+    "commands that don't go to the worktree"
+}
+
+# An ignored file in the worktree outlives every command of a build, from the
+# main checkout, until the landing removes the worktree.
+gs_build_keeps_an_ignored_file() {
+  gs_start || return 1
+  printf 'local.db\n' >> "$GS_REPO/.git/info/exclude"
+  printf 'data\n' > "$GS_TREE/local.db"
+  PATH="$GS_PLUGIN/bin:$PATH"
+  printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
+  printf 'half\n' > "$GS_TREE/half" && gs_commit "$GS_TREE" "Task 1.2"
+  gs_set_aside HEAD
+  assert_exit 0 "$GS_RC"
+  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}$(gs_named review-prep) branch")" ledger "$GS_LEDGER" \
+    'commit before the fix' main
+  assert_exit 0 "$GS_RC"
+  gs_move_base || return 1
+  gs_land_in_worktree
+  assert_exit 0 "$GS_RC"
+  assert_contains "$GS_OUT" "!! local.db" "what the landing shows"
+  assert_eq data "$(cat "$GS_TREE/local.db")" "the worktree's ignored file"
+  assert_eq "" "$(git -C "$GS_REPO" log --format=%s main | grep Task)" "main's history before the merge"
+}
+
+test_codex_build_keeps_an_ignored_file() { gs_codex gs_build_keeps_an_ignored_file; }
+
+# A stream's commands, from the main checkout, keep the worktree's ignored file
+# and the owner's uncommitted edit.
+gs_stream_keeps_an_ignored_file() {
+  gs_streams || return 1
+  printf 'cache.db\n' >> "$GS_REPO/.git/info/exclude"
+  printf 'data\n' > "$GS_A/cache.db"
+  printf 'mine\n' > "$GS_REPO/shared"
+  gs_stream_work "$GS_A" "$(gs_commands "$GS_COORDINATION" '**Start.**' '**Build**')"
+  assert_exit 0 "$GS_RC"
+  printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
+  gs_stream_merge "$GS_A" '**Merge,**' '**A shared interface'
+  assert_exit 0 "$GS_RC"
+  assert_eq a "$(cat "$GS_REPO/a")" "the merged work"
+  assert_eq data "$(cat "$GS_A/cache.db")" "the worktree's ignored file"
+  assert_eq mine "$(cat "$GS_REPO/shared")" "the owner's uncommitted edit"
+}
+
+test_codex_stream_keeps_an_ignored_file() { gs_codex gs_stream_keeps_an_ignored_file; }
+
+# With status.showUntrackedFiles=no, git would remove a worktree that holds a new
+# file, unless the command shows untracked files.
+gs_stream_archive_keeps_an_untracked_file() {
+  gs_streams || return 1
+  printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
+  gs_stream_merge "$GS_A" '**Merge,**' '**A shared interface'
+  assert_exit 0 "$GS_RC"
+  git -C "$GS_REPO" config status.showUntrackedFiles no
+  printf 'new\n' > "$GS_A/new"
+  gs_end_stream "$GS_A"
+  [ "$GS_RC" -ne 0 ] || _fail "git removed the worktree"
+  assert_eq new "$(cat "$GS_A/new")" "the untracked file"
+  assert_contains "$(git -C "$GS_REPO" branch --list "$GS_BRANCH")" "$GS_BRANCH" "the branch"
+}
+
+test_codex_stream_archive_keeps_an_untracked_file() { gs_codex gs_stream_archive_keeps_an_untracked_file; }
+
+test_codex_stream_ended_early_keeps_its_work() { gs_codex gs_unmerged_stream_ends; }
+test_codex_merged_stream_leaves_only_its_work() { gs_codex gs_merged_stream_ends; }
+test_codex_later_stream_takes_an_earlier_ones_name() { gs_codex gs_later_stream_takes_the_name; }
+
+# Each of these runs for Antigravity and Codex too.
 for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   worktree_never_replaces_a_branch full_check_runs_in_the_worktree \
   review_prep_commands_in_the_text group_review_commands_in_the_text \
@@ -889,4 +1045,7 @@ for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   stream_archive_check_shows_what_the_worktree_still_holds streams_merge_in_turn \
   stream_merge_never_overwrites_an_ignored_file waiting_stream_takes_main; do
   eval "test_antigravity_$gs_test() { gs_antigravity test_$gs_test; }"
+  # Codex's plugin has no steps/codex.md: its third reviewer is Gemini.
+  [ "$gs_test" = codex_review_commands_in_the_text ] ||
+    eval "test_codex_$gs_test() { gs_codex test_$gs_test; }"
 done
