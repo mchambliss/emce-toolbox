@@ -95,11 +95,13 @@ harness_agents() {
 
 harness_forget() { :; }
 
-# $steps is what the session did, in order, and $reads is each file it read.
+# $steps is what the session did, in order, and $reads is each file it read, with no
+# `..` in its path.
 JUDGE_JQ='
 [inputs | fromjson? | objects] as $ev
 | [$ev[] | select(.event == "step_update") | .step_update | select(.state == "DONE")] as $steps
-| [$steps[] | select(.tool_name == "read_file") | .tool_info.parameters.Path | strings] as $reads
+| [$steps[] | select(.tool_name == "read_file") | .tool_info.parameters.Path | strings
+   | until(test("/[^/]+/\\.\\./") | not; sub("/[^/]+/\\.\\./"; "/"))] as $reads
 | (last($ev[] | select(.event == "result") | .result) // {}) as $end
 | (first($ev[] | select(.event == "init") | .init) // {}) as $init
 | '

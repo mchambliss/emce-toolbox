@@ -360,6 +360,7 @@ test_antigravity_request_is_judged_by_the_files_it_read() {
   sa_harness
   assert_eq right "$({ sa_read /t/feature-1/textkit.py; sa_plugin skills/diagnose/SKILL.md; } | sa_judge diagnose)"
   assert_eq right "$(sa_plugin steps/review.md | sa_judge review)"
+  assert_eq right "$(sa_plugin skills/brainstorm/../../steps/review.md | sa_judge review)" "a path as a skill names it"
   assert_contains "$({ sa_plugin skills/brainstorm/SKILL.md; sa_plugin skills/diagnose/SKILL.md; } | sa_judge diagnose)" \
     "wrong: it started brainstorm"
   assert_contains "$({ sa_plugin skills/diagnose/SKILL.md ERROR; sa_end; } | sa_judge diagnose)" \
@@ -373,6 +374,8 @@ test_antigravity_request_is_judged_by_the_files_it_read() {
 test_antigravity_parallel_plan_must_read_the_streams_contract() {
   sa_harness
   assert_eq right "$({ sa_plugin skills/brainstorm/SKILL.md; sa_plugin contracts/streams.md; } | sa_judge plan)"
+  assert_eq right "$({ sa_plugin skills/brainstorm/SKILL.md; sa_plugin skills/brainstorm/../../contracts/streams.md
+    } | sa_judge plan)" "a path as a skill names it"
   assert_contains "$({ sa_plugin skills/brainstorm/SKILL.md; sa_end; } | sa_judge plan)" \
     "wrong: it did not read contracts/streams.md"
 }
