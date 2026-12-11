@@ -1,6 +1,6 @@
 # Codex as a third harness
 
-Status: draft
+Status: approved 2026-12-11
 
 ## Intent and why
 
@@ -335,7 +335,7 @@ Checked on 2026-12-11, with Codex 0.177.1. "Spike n" is a section of
 
 ## Wave 1 outline
 
-Status: draft
+Status: approved 2026-12-11
 
 **Size:** Medium, 11 tasks.
 
