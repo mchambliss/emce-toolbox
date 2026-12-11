@@ -31,13 +31,6 @@ nm_paths() {
   tr -s '\n ' ' ' | grep -oE "$1[A-Za-z0-9_./-]+$2" | sed -E "s#^$1##; s#$2\$##; s#[.]\$##"
 }
 
-# nm_file <plugin> <path>: the plugin has the file. Antigravity's gets this one in
-# wave 3.
-nm_file() {
-  case "$1/$2" in "$ANTIGRAVITY/steps/parallel.md") return 0 ;; esac
-  assert_file "$1/$2"
-}
-
 # nm_files <plugin> <rules pattern> <skills pattern>: every plugin file its text
 # names exists. The patterns are what a path starts with in its rules and in its
 # skills. Sets NM_STEPS, the files that its steps name.
@@ -45,11 +38,11 @@ nm_files() {
   local plugin=$1 named file path
   named=$(cat "$plugin"/{rules,habits}.md | nm_paths "$2" '')
   assert_contains "$named" "steps/parallel.md" "files the rules name"
-  for path in $named; do nm_file "$plugin" "$path"; done
+  for path in $named; do assert_file "$plugin/$path"; done
 
   named=$(cat "$plugin"/skills/*/SKILL.md | nm_paths "$3" '')
   assert_contains "$named" "steps/review.md" "files the skills name"
-  for path in $named; do nm_file "$plugin" "$path"; done
+  for path in $named; do assert_file "$plugin/$path"; done
 
   NM_STEPS=" "
   for file in "$plugin"/steps/*.md; do
@@ -60,15 +53,27 @@ nm_files() {
     done
   done
   assert_contains "$NM_STEPS" " ../contracts/findings.md " "files the steps name"
+  assert_contains "$NM_STEPS" " review.md " "files the steps name in their own folder"
+  assert_contains "$NM_STEPS" " ../templates/stream-start.md " "templates the steps name"
+  assert_contains "$NM_STEPS" " ../contracts/spec.md " "the first of two files the steps name together"
 }
 
 test_every_file_the_text_names_exists() {
   nm_files "$PLUGIN" '@ROOT@/' '[$][{]CLAUDE_PLUGIN_ROOT[}]/'
-  assert_contains "$NM_STEPS" " review.md " "files the steps name in their own folder"
-  assert_contains "$NM_STEPS" " ../templates/stream-start.md " "templates the steps name"
-  assert_contains "$NM_STEPS" " ../contracts/spec.md " "the first of two files the steps name together"
   nm_files "$ANTIGRAVITY" '[.][.]/' '[.][.]/[.][.]/'
-  assert_contains "$NM_STEPS" " findings.md " "files Antigravity's steps name in their own folder"
+}
+
+# A gap can hold a whole row of a table, and have an empty fill.
+test_no_row_of_the_parallel_tables_is_empty() {
+  local plugin
+  for plugin in "$PLUGIN" "$ANTIGRAVITY"; do
+    assert_eq "" "$(awk '
+      /^ *\|[ |]*$/ { print "line " NR " is an empty row" }
+      /^ *\|/ { if (row && blank) print "a blank line splits the table at line " NR; row = 1; blank = 0; rows++; next }
+      /^ *$/ { blank = 1; next }
+      { row = 0; blank = 0 }
+      END { if (!rows) print "no tables" }' "$plugin/steps/parallel.md")" "the tables in $plugin"
+  done
 }
 
 test_antigravity_includes_the_startup_text() {

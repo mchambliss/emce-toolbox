@@ -31,7 +31,7 @@ the owner made it. Where it differs from a skill or steps file, follow this file
 
 ## Rules for every stream
 
-**Start.** If your start message says to wait, end your turn. A message wakes you.
+**Start.**{{stream-branch}} If your start message says to wait, end your turn. A message wakes you.
 Then take what is new on `main`, with the first command, or with the second if you
 already have commits:
 
@@ -85,7 +85,7 @@ the work you're given:
 - Message the coordinator about anything that reaches another stream's files, a
   shared interface or the spec. First run
   `git show main:docs/build/coordination.md` again: your branch's copy is old. Then
-  use `SendMessage`, to the session id in the first row of Streams.
+  use `{{message}}`, to the session id in the first row of Streams.
 - Work on something else while you wait. With nothing else left, end your turn.
 
 **Files**
@@ -103,7 +103,7 @@ the work you're given:
 **Tests.** Use your own copy of what can be copied, and take the lock for the rest.
 Your builders and your reviewers don't see this file, so put both in their prompts.
 
-Take a lock with the Bash tool's `run_in_background`:
+Take a lock {{in-background}}:
 
 | To | macOS | Linux |
 |---|---|---|
@@ -137,9 +137,7 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
    git diff --name-only --no-renames main...HEAD
    ```
 
-4. Call `ExitWorktree` with `keep`. It does nothing in a session that didn't come in
-   with `EnterWorktree`. If it took you out, go back with `EnterWorktree` before any
-   more work on the branch, such as when `main` moved.
+4. {{leave-to-merge}}
 5. Check that this prints `main`:
 
    ```bash

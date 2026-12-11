@@ -28,12 +28,12 @@ Check each of these, and report it at kickoff.
 | Check | If not |
 |---|---|
 | The spec's status is approved, and it holds a full cut of the wave under `## Parallel streams` | Say so and stop. Fitting a spec to streams is the owner's call |
-| `start_session` is available | Streams can't run. Say so |
+{{start-check}}
 | `git worktree list` shows this folder first, on `main` | Ask the owner to start the coordinator there |
 | `git status --short --untracked-files=normal` prints nothing | Ask the owner to commit or move it. A stream's merge stops at a file it would overwrite |
-| `review-check agy` prints `ok`, and then `agy-review --check` does | Claude reviews alone. Quote the line |
-| `get_session` with `"self"` shows `remoteControlState` as `"on"` | Notifications don't reach the owner's phone |
-| `get_usage` shows under 80% of the weekly limit for all models | Start nothing, unless the owner says so |
+| `review-check {{outside}}` prints `ok`, and then `{{outside}}-review --check` does | Your own reviewer reviews alone. Quote the line |
+| {{notify-check}} | Notifications don't reach the owner's phone |
+| {{quota-check}} | Start nothing, unless the owner says so |
 
 ## Kickoff
 
@@ -54,28 +54,23 @@ Send the owner one message, and wait for their go:
 
 ## On the owner's go
 
-Do all of this in the same turn. The app refuses to start a session in a turn that
-the owner didn't start.
+Do all of this in the same turn. {{before-start}}
 
 1. Change the status line of each of the wave's seam outlines that isn't approved
    yet, by the streams contract.
 2. Copy `../templates/coordination.md`, from this file's folder, to
    `docs/build/coordination.md`. For a later wave, update the copy you have.
-   - Fill in everything above "Rules for every stream". `get_session` with `"self"`
-     gives your title and session id.
+   - Fill in everything above "Rules for every stream". {{own-id}}
    - In the rules, fill in only `<main checkout>` and the default branch's name.
    - If there are locks, run `mkdir -p ~/.local/state/emce-toolbox`.
 3. Commit them. A stream starts from what is committed.
-4. Call `start_session` for every stream in the wave, and for one spare:
+4. Call {{start-tool}} for every stream in the wave, and for one spare:
 
    | Parameter | Value |
    |---|---|
-   | `initiation` | `"user_asked"` |
-   | `use_worktree` | `true` |
-   | `source_branch` | `main` |
-   | `title` | The stream's name and what it builds, under 60 characters |
-   | `prompt` | The message in `../templates/stream-start.md`, from this file's folder. The contracts' full paths are those of the two files you read first |
-   | `background` | The project's goal and the spec's path, in at least 80 characters |
+   {{start-settings}}
+   | {{start-prompt}} | The message in `../templates/stream-start.md`, from this file's folder. The contracts' full paths are those of the two files you read first |
+   {{start-more}}
 
    Pass no model or effort. Start now the streams that waking allows, below. The
    others wait for your message.
@@ -91,11 +86,11 @@ the owner didn't start.
 - Any other writes its outline once woken, even when what it waits for hasn't
   merged. Once its outline and what it waits for have merged, wake it to build.
 - When one stops being busy, wake the next that can start. From 80% of the weekly
-  limit in `get_usage`, wake none and notify the owner.
+  limit in {{quota}}, wake none and notify the owner.
 
 ## While streams work
 
-- **Answer questions** with `SendMessage`, by the standard, the sound way. A ruling
+- **Answer questions** with `{{message}}`, by the standard, the sound way. A ruling
   that others need goes into the coordination doc first.
 - **Approve an outline** that stays in its stream's scope and has no `critical`
   finding open, without reading the whole of it. Decide a `critical` finding still
@@ -112,9 +107,8 @@ the owner didn't start.
   cut, and update the table.
 - **What only the owner can decide,** such as extra scope, a shortcut, a requirement
   changed or dropped, or anything destructive or security-sensitive, goes into the
-  checkpoint. Send one `PushNotification` under 200 characters that starts with the
-  decision. Streams carry on with whatever doesn't depend on it.
-- **If the app wakes you without a message,** look for a stream that stopped early.
+  checkpoint. {{notify}} Streams carry on with whatever doesn't depend on it.
+- {{woken}} look for a stream that stopped early.
   Message it. If it is dead, give the spare its work and the path of its worktree,
   which holds its branch, its ledger and any unfinished work.
 
@@ -123,7 +117,7 @@ the owner didn't start.
 1. In its report, read only what needs the owner's attention and the hand checks. Add
    both to the checkpoint.
 2. Update the table.
-3. Archive it with `archive_session`, if the owner allowed that, you have no more work
+3. {{archive}} the owner allowed that, you have no more work
    for it, its report is on `main`, and these print nothing but `!!` lines for
    ignored files that can be made again or are in `.toolbox/`. Archiving deletes
    them.
@@ -133,7 +127,7 @@ the owner didn't start.
    git -C "<worktree>" status --short --ignored --untracked-files=normal
    ```
 
-4. Call `get_usage`, then wake as many streams as waking allows: first those that
+4. Call {{quota}}, then wake as many streams as waking allows: first those that
    waited for this merge, then any other.
 
 ## At a pause

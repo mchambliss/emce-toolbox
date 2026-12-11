@@ -13,18 +13,19 @@ gs_use() {
   GS_LANDING="$1/steps/landing.md"
   GS_REVIEW="$1/steps/review.md"
   GS_CODEX="$1/steps/codex.md"
+  GS_PARALLEL="$1/steps/parallel.md"
+  GS_COORDINATION="$1/templates/coordination.md"
 }
 
 # Claude Code's plugin, unless a test says otherwise. GS_CD is what starts each
-# command that runs in the worktree, and GS_EDITOR is the GIT_EDITOR that the
-# harness sets.
+# command that runs in the worktree, GS_EDITOR is the GIT_EDITOR that the harness
+# sets, and GS_GIVEN starts the name of the branch that it gives a stream.
 gs_use "$PLUGIN"
 GS_CD=""
 GS_WORKTREES=.claude/worktrees
 GS_REVIEWER=agy
 GS_EDITOR=true
-GS_COORDINATION="$PLUGIN/templates/coordination.md"
-GS_PARALLEL="$PLUGIN/steps/parallel.md"
+GS_GIVEN=claude/
 
 # gs_antigravity <test>: that test, of Antigravity's plugin. Its session stays in
 # the main checkout, where the owner has uncommitted work that it must not touch.
@@ -34,6 +35,7 @@ gs_antigravity() {
   GS_WORKTREES=.worktrees
   GS_REVIEWER=claude
   GS_EDITOR=false
+  GS_GIVEN=subagent-
   "$1" || return
   [ -z "${GS_OWNED:-}" ] || assert_eq "mine
 mine
@@ -265,10 +267,10 @@ $range
 
 # The outline's path and first lines come from the streams contract.
 test_review_commands_for_a_parallel_plan_and_an_outline() {
-  local contract="$PLUGIN/contracts/streams.md" repo spec=docs/specs/plan.md outline header commands
+  local contract="$GS_PLUGIN/contracts/streams.md" repo spec=docs/specs/plan.md outline header commands
   export GIT_CONFIG_GLOBAL=/dev/null
   repo=$(new_repo "$TEST_TMP/a b") || return 1
-  PATH="$PLUGIN/bin:$PATH"
+  PATH="$GS_PLUGIN/bin:$PATH"
   outline=$(sed -n 's/^`\(docs\/build\/outlines\/[^`]*\)`.*/\1/p' "$contract")
   outline=${outline//<n>/1}
   outline=${outline//<stream>/api}
@@ -342,7 +344,7 @@ range=$before..$(git -C "$GS_TREE" rev-parse HEAD)
 test_review_command_for_a_streams_follow_up() {
   local command before
   gs_start || return 1
-  PATH="$PLUGIN/bin:$PATH"
+  PATH="$GS_PLUGIN/bin:$PATH"
   command=$(gs_command "$GS_COORDINATION" 'review-prep branch --base') || return 1
   before=$(git -C "$GS_TREE" rev-parse HEAD)
   printf 'more\n' > "$GS_TREE/more" && gs_commit "$GS_TREE" "A follow-up"
@@ -524,15 +526,14 @@ test_landing_never_removes_uncommitted_work() {
   assert_eq after "$(cat "$GS_TREE/after")" "the new file after step 1"
 }
 
-# Archiving a stream's session deletes its worktree, ignored files included.
+# Archiving a stream deletes its worktree, ignored files included.
 test_stream_archive_check_shows_what_the_worktree_still_holds() {
   gs_start || return 1
   git -C "$GS_REPO" config status.showUntrackedFiles no
   printf 'local.db\n' >> "$GS_REPO/.git/info/exclude"
   printf 'data\n' > "$GS_TREE/local.db"
   printf 'new\n' > "$GS_TREE/new"
-  gs_run "$GS_REPO" "$(gs_commands "$GS_PARALLEL" '3. Archive it' '4. Call')" \
-    branch thing worktree "$GS_TREE"
+  gs_archive_check thing "$GS_TREE"
   assert_exit 0 "$GS_RC"
   assert_contains "$GS_OUT" "?? new" "a new file"
   assert_contains "$GS_OUT" "!! local.db" "an ignored file"
@@ -614,8 +615,7 @@ test_landing_a_detached_worktree() {
   assert_eq built "$(cat "$GS_REPO/built")" "the merged file"
 }
 
-# gs_streams: two streams' worktrees, cut from the same commit. The app puts a slash
-# in a branch's name. Sets GS_A and GS_B.
+# gs_streams: two streams' worktrees, cut from the same commit. Sets GS_A and GS_B.
 gs_streams() {
   export GIT_CONFIG_GLOBAL=/dev/null
   GS_REPO=$(new_repo "$TEST_TMP/a b") || return 1
@@ -626,14 +626,38 @@ gs_streams() {
   printf 'first\n' > "$GS_REPO/docs/build/coordination.md"
   printf 'entry\n' > "$GS_REPO/shared"
   gs_commit "$GS_REPO" "Kickoff" || return 1
-  git -C "$GS_REPO" worktree add -q -b claude/a "$GS_A" &&
-    git -C "$GS_REPO" worktree add -q -b claude/b "$GS_B"
+  gs_stream a "$GS_A" && gs_stream b "$GS_B"
 }
 
-# gs_stream_merge <worktree> <branch> <from> <to>: the merge's commands between the
-# two lines.
+# gs_stream <stream> <worktree>: a stream's worktree, on the branch that its harness
+# gives it, and then on any that the text has it make.
+gs_stream() {
+  local switch
+  git -C "$GS_REPO" worktree add -q -b "$GS_GIVEN$1" "$2" || return 1
+  switch=$(sed -n 's/.*`\(git switch -c [^`]*\)`.*/\1/p' "$GS_COORDINATION")
+  [ -n "$switch" ] || return 0
+  gs_run "$2" "$switch" stream "$1"
+  assert_exit 0 "$GS_RC"
+}
+
+# gs_stream_merge <worktree> <from> <to>: the merge's commands between the two lines.
 gs_stream_merge() {
-  gs_run "$1" "$(gs_commands "$GS_COORDINATION" "$3" "$4")" 'main checkout' "$GS_REPO" branch "$2"
+  gs_run "$1" "$(gs_commands "$GS_COORDINATION" "$2" "$3")" \
+    'main checkout' "$GS_REPO" branch "$(git -C "$1" branch --show-current)"
+}
+
+# gs_archive_check <branch> <worktree>: what the coordinator runs before it ends a
+# stream.
+gs_archive_check() {
+  gs_run "$GS_REPO" "$(gs_commands "$GS_PARALLEL" '## When a stream finishes' '4. Call')" \
+    branch "$1" worktree "$2"
+}
+
+# gs_end_stream <stream> <worktree>: ends it as Antigravity does, and then runs the
+# text's command for its branch.
+gs_end_stream() {
+  git -C "$GS_REPO" worktree remove --force "$2" && git -C "$GS_REPO" branch -q -D "$GS_GIVEN$1" || return 1
+  gs_run "$GS_REPO" "$(sed -n 's/.*`\(git branch -d [^`]*\)`.*/\1/p' "$GS_PARALLEL")" stream "$1"
 }
 
 test_streams_merge_in_turn() {
@@ -642,16 +666,16 @@ test_streams_merge_in_turn() {
   git -C "$GS_B" mv README.md moved.md && gs_commit "$GS_B" "Stream b"
   printf 'mine\n' > "$GS_REPO/shared"
 
-  gs_stream_merge "$GS_B" claude/b '**Merge,**' '5. Check that'
+  gs_stream_merge "$GS_B" '**Merge,**' '5. Check that'
   assert_exit 0 "$GS_RC"
   assert_contains "$GS_OUT" $'README.md\nmoved.md' "the changed files, with both names of a moved one"
-  gs_stream_merge "$GS_A" claude/a '**Merge,**' '**A shared interface'
+  gs_stream_merge "$GS_A" '**Merge,**' '**A shared interface'
   assert_exit 0 "$GS_RC"
 
-  gs_stream_merge "$GS_B" claude/b '5. Check that' '**A shared interface'
+  gs_stream_merge "$GS_B" '5. Check that' '**A shared interface'
   [ "$GS_RC" -ne 0 ] || _fail "git merged a branch that main had moved past"
   assert_eq "Stream a" "$(git -C "$GS_REPO" log -1 --format=%s main)" "main after the refusal"
-  gs_stream_merge "$GS_B" claude/b '2. Take in' '**A shared interface'
+  gs_stream_merge "$GS_B" '2. Take in' '**A shared interface'
   assert_exit 0 "$GS_RC"
   assert_contains "$GS_OUT" $'\nREADME.md\nmoved.md\nmain\n' "only its own files, then the main checkout's branch"
   assert_eq $'Stream b\nStream a\nKickoff' "$(git -C "$GS_REPO" log -3 --format=%s main)" "main's history"
@@ -663,7 +687,7 @@ test_stream_merge_never_overwrites_an_ignored_file() {
   printf 'branch\n' > "$GS_A/local.cfg"
   git -C "$GS_A" add -f local.cfg && git -C "$GS_A" commit -q -m "Stream a"
   printf 'mine\n' > "$GS_REPO/local.cfg"
-  gs_stream_merge "$GS_A" claude/a '**Merge,**' '**A shared interface'
+  gs_stream_merge "$GS_A" '**Merge,**' '**A shared interface'
   [ "$GS_RC" -ne 0 ] || _fail "git didn't refuse"
   assert_eq mine "$(cat "$GS_REPO/local.cfg")" "the owner's ignored file"
 }
@@ -683,6 +707,35 @@ test_waiting_stream_takes_main() {
   gs_run "$GS_B" "${commands##*$'\n'}"
   assert_eq $'Stream b\nA ruling' "$(git -C "$GS_B" log -2 --format=%s)" "a stream with commits"
 }
+
+# In Antigravity, ending a stream deletes its worktree and the branch it was given.
+gs_unmerged_stream_ends() {
+  gs_streams || return 1
+  printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
+  gs_archive_check a "$GS_A"
+  assert_contains "$GS_OUT" " Stream a" "what the check shows of the work"
+  gs_end_stream a "$GS_A" || return 1
+  [ "$GS_RC" -ne 0 ] || _fail "git didn't refuse to delete the branch"
+  assert_eq a "$(git -C "$GS_REPO" show a:a)" "the unmerged work"
+}
+
+test_antigravity_stream_ended_early_keeps_its_work() { gs_antigravity gs_unmerged_stream_ends; }
+
+gs_later_stream_takes_the_name() {
+  gs_streams || return 1
+  printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
+  gs_stream_merge "$GS_A" '**Merge,**' '**A shared interface'
+  gs_archive_check a "$GS_A"
+  assert_exit 0 "$GS_RC"
+  assert_eq $'\n\n' "$GS_OUT" "what the two checks print"
+  gs_end_stream a "$GS_A" || return 1
+  assert_exit 0 "$GS_RC"
+  assert_eq a "$(cat "$GS_REPO/a")" "the merged work"
+  gs_stream a "$GS_A"
+  assert_eq a "$(git -C "$GS_A" branch --show-current)" "the later stream's branch"
+}
+
+test_antigravity_later_stream_takes_an_earlier_ones_name() { gs_antigravity gs_later_stream_takes_the_name; }
 
 # gs_text_commands <file>: what its text holds in bash blocks, line by line, and in
 # backticks, each on a line.
@@ -723,16 +776,19 @@ claude-review'
     grep -vxF "$exceptions")" "commands that don't go to the worktree"
 }
 
-# Each of these runs for Antigravity too, whose plugin has no parallel sessions yet.
+# Each of these runs for Antigravity too.
 for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   worktree_never_replaces_a_branch full_check_runs_in_the_worktree \
   review_prep_commands_in_the_text group_review_commands_in_the_text \
   review_command_for_a_fix_after_the_full_check outside_review_commands_in_the_text \
   codex_review_commands_in_the_text \
+  review_commands_for_a_parallel_plan_and_an_outline review_command_for_a_streams_follow_up \
   set_aside_keeps_all_work set_aside_with_nothing_to_stash set_aside_when_the_revert_conflicts \
   landing_on_a_moved_base landing_shows_what_the_worktree_still_holds landing_never_removes_uncommitted_work \
   landing_never_overwrites_the_main_checkout landing_when_the_base_moves_again \
   landing_checks_the_main_checkouts_branch landing_never_deletes_an_unmerged_branch \
-  landing_from_inside_the_worktree landing_a_detached_worktree; do
+  landing_from_inside_the_worktree landing_a_detached_worktree \
+  stream_archive_check_shows_what_the_worktree_still_holds streams_merge_in_turn \
+  stream_merge_never_overwrites_an_ignored_file waiting_stream_takes_main; do
   eval "test_antigravity_$gs_test() { gs_antigravity test_$gs_test; }"
 done

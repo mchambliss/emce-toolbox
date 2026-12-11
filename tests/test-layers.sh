@@ -6,13 +6,14 @@
 LAYERS_CLAUDE_CODE_PRODUCTS=(Claude claude)
 LAYERS_CLAUDE_CODE=(Opus opus Sonnet sonnet Haiku Fable
   EnterWorktree ExitWorktree SendMessage start_session run_in_background
+  get_session get_usage archive_session PushNotification remoteControlState
   agy-review "Bash tool" "Edit tool" CLAUDE_PLUGIN_DATA CLAUDE_PROJECT_DIR
   user_config)
 LAYERS_ANTIGRAVITY_PRODUCTS=(Antigravity antigravity agy Gemini gemini)
 LAYERS_ANTIGRAVITY=(flash flash_lite
   pro invoke_subagent send_message define_subagent manage_subagents manage_task
   run_command read_file edit_file write_file search_web ask_question
-  BypassSandbox WaitMsBeforeAsync TypeName IsDaemon "Terminal Sandbox"
+  BypassSandbox WaitMsBeforeAsync TypeName TimerCondition IsDaemon "Terminal Sandbox"
   claude-review SUBAGENT-STOP always_on inheritCustomizations PreInvocation PLUGIN_ROOT
   conversationId rootConversationId "<plugin-root>")
 
