@@ -656,6 +656,43 @@ test_waiting_stream_takes_main() {
   assert_eq $'Stream b\nA ruling' "$(git -C "$GS_B" log -2 --format=%s)" "a stream with commits"
 }
 
+# gs_text_commands <file>: what its text holds in bash blocks, line by line, and in
+# backticks, each on a line.
+gs_text_commands() {
+  perl -0777 -ne '
+    s{^ *```(\w*)\n(.*?)^ *```$}{
+      if ($1 eq "bash") { (my $block = $2) =~ s/^ +//gm; print $block }
+      "\n\n";
+    }gmse;
+    for (split /\n\s*\n/) {
+      while (/`([^`]+)`/g) { (my $span = $1) =~ s/\s+/ /g; print "$span\n" }
+    }' "$1"
+}
+
+# A command that Antigravity runs from the main checkout could take the owner's work.
+test_antigravity_commands_go_to_the_worktree() {
+  local file commands="" exceptions
+  gs_use "$ANTIGRAVITY"
+  for file in "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW"; do
+    commands+=$(gs_text_commands "$file")$'\n'
+  done
+  assert_contains "$commands" $'\ncd "<worktree>" && git rebase "<base>"\n' "commands in blocks"
+  assert_contains "$commands" $'\ncd "<worktree>" && git switch -c "<branch>"\n' "commands in backticks"
+  # Making and listing worktrees, what the text forbids, and scripts it only names.
+  exceptions='git check-ignore ".worktrees/<name>"
+git worktree add ".worktrees/<name>" -b "<name>" HEAD
+git worktree list
+git worktree remove --force
+git branch -D
+review-prep
+review-check
+claude-review'
+  assert_eq "" "$(printf '%s' "$commands" | grep -v '^cd "<worktree>" && ' |
+    sed 's/git -C "<main checkout>"/in-main-checkout/g' |
+    grep -E '(^|[;&|] *)([A-Z_]+=[^ ]* +)*(git|review-prep|review-check|claude-review)( |$)' |
+    grep -vxF "$exceptions")" "commands that don't go to the worktree"
+}
+
 # Each of these runs for Antigravity too, whose plugin has no parallel sessions yet.
 for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   worktree_never_replaces_a_branch full_check_runs_in_the_worktree \
