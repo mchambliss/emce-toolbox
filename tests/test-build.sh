@@ -318,6 +318,7 @@ test_build_takes_files_from_common() {
 ./LICENSE
 ./README.md
 ./rules.md" "$(bd_tree "$TEST_TMP/two-out")" "the files of a harness with no takes"
+  assert_eq 'Use its own tool.' "$(cat "$TEST_TMP/two-out/rules.md")" "rules.md of a harness with no takes"
 }
 
 test_build_refuses_a_taken_file_common_lacks() {
