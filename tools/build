@@ -1,9 +1,11 @@
 #!/bin/bash
 # build <harness> [<out>]: puts the harness's plugin in <out>, or in
 # .build/<harness> at the top of the repository. The plugin is everything in
-# shared/ and <harness>/plugin/, plus README.md and LICENSE. In shared Markdown,
-# it writes the forms in <harness>/forms, each line a form, a tab and what replaces
-# it. Then <harness>/gaps/<name>.md fills each gap, {{<name>}}.
+# shared/ and <harness>/plugin/, each file of common/ that a line of
+# <harness>/takes names, plus README.md and LICENSE. A taken gaps/<name>.md
+# fills a gap instead. In shared and taken Markdown, it writes the forms in
+# <harness>/forms, each line a form, a tab and what replaces it. Then
+# <harness>/gaps/<name>.md, or a taken fill, fills each gap, {{<name>}}.
 # Prints plugin=<full path>. On failure it prints a "fail <reason>" line for each
 # problem, exits 1 and leaves no new files.
 
@@ -45,14 +47,14 @@ stray() {
   perl -ne 'print if /(?!$ENV{GAP})\{\{/' "$1"
 }
 
-# fill <file> <harness folder>: prints the file with the harness's forms written,
-# and its gaps filled.
+# fill <file> <harness folder> <gaps folder>: prints the file with the harness's
+# forms written, and its gaps filled from the gaps folder.
 fill() {
   perl -e '
-    my ($file, $harness) = @ARGV;
+    my ($file, $harness, $gaps) = @ARGV;
     my $gap = qr/$ENV{GAP}/;
     sub text {
-      my $path = "$harness/gaps/$_[0].md";
+      my $path = "$gaps/$_[0].md";
       open my $in, "<", $path or die "$path: $!\n";
       my $text = join "", <$in>;
       $text =~ s/\n\z//;
@@ -80,7 +82,7 @@ fill() {
       print $line;
     }
     close STDOUT or die "$!\n";
-  ' "$1" "$2"
+  ' "$1" "$2" "$3"
 }
 
 root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || fail "cannot find the repository"
@@ -93,6 +95,15 @@ case "$harness" in '' | .* | */*) fail "$usage" ;; esac
 
 shared=$(files "$root/shared") || fail "cannot read shared/"
 own=$(files "$root/$harness/plugin") || fail "cannot read $harness/plugin/"
+common=
+if [ -d "$root/common" ]; then
+  common=$(files "$root/common") || fail "cannot read common/"
+fi
+takes=
+if [ -e "$root/$harness/takes" ]; then
+  takes=$(grep -v '^[[:space:]]*$' "$root/$harness/takes" | LC_ALL=C sort -u) || [ "$?" -eq 1 ] ||
+    fail "cannot read $harness/takes"
+fi
 
 if [ -e "$out" ] || [ -e "${out%/}" ] || [ -L "${out%/}" ]; then
   problem "$out exists"
@@ -100,6 +111,24 @@ fi
 while IFS= read -r path; do
   [ -z "$path" ] || [ ! -e "$root/shared/$path" ] || problem "$path is in shared/ and $harness/plugin/"
 done <<< "$own"
+
+taken=
+taken_fills=
+while IFS= read -r path; do
+  [ -n "$path" ] || continue
+  if ! printf '%s\n' "$common" | grep -Fqx -- "$path"; then
+    problem "$harness/takes names $path, which common/ doesn't hold"
+    continue
+  fi
+  case "$path" in
+    gaps/*) taken_fills+="$path"$'\n' ;;
+    *)
+      taken+="$path"$'\n'
+      [ ! -e "$root/shared/$path" ] || problem "$path is in common/ and shared/"
+      [ ! -e "$root/$harness/plugin/$path" ] || problem "$path is in common/ and $harness/plugin/"
+      ;;
+  esac
+done <<< "$takes"
 
 forms="$root/$harness/forms"
 if [ -e "$forms" ]; then
@@ -110,19 +139,34 @@ fi
 
 gaps="$root/$harness/gaps"
 named=" "
-while IFS= read -r path; do
-  case "$path" in *.md) ;; *) continue ;; esac
-  for name in $(gaps_in "$root/shared/$path"); do
-    named+="$name "
-    [ -f "$gaps/$name.md" ] || problem "$harness doesn't fill {{$name}}, in shared/$path"
-  done
-  [ -z "$(stray "$root/shared/$path")" ] || problem "{{ starts no gap, in shared/$path"
-done <<< "$shared"
+# check_gaps <folder> <paths>: a problem for each gap in the folder's Markdown
+# that the harness doesn't fill, and each {{ that starts no gap.
+check_gaps() {
+  local folder=$1 path name
+  while IFS= read -r path; do
+    case "$path" in *.md) ;; *) continue ;; esac
+    for name in $(gaps_in "$root/$folder/$path"); do
+      named+="$name "
+      [ -f "$gaps/$name.md" ] || printf '%s' "$taken_fills" | grep -Fqx -- "gaps/$name.md" ||
+        problem "$harness doesn't fill {{$name}}, in $folder/$path"
+    done
+    [ -z "$(stray "$root/$folder/$path")" ] || problem "{{ starts no gap, in $folder/$path"
+  done <<< "$2"
+}
+check_gaps shared "$shared"
+check_gaps common "$taken"
 for path in "$gaps"/*.md; do
   [ -e "$path" ] || continue
   name=$(basename -- "$path" .md)
   case "$named" in *" $name "*) ;; *) problem "$harness/gaps/$name.md fills no gap" ;; esac
 done
+while IFS= read -r path; do
+  [ -n "$path" ] || continue
+  name=${path#gaps/}
+  name=${name%.md}
+  case "$named" in *" $name "*) ;; *) problem "common/$path fills no gap" ;; esac
+  [ ! -e "$gaps/$name.md" ] || problem "$harness fills {{$name}} twice"
+done <<< "$taken_fills"
 [ "$failed" = no ] || exit 1
 
 to=${out:-$root/.build/$harness}
@@ -131,13 +175,28 @@ mkdir -p -- "$parent" && parent=$(CDPATH= cd -- "$parent" && pwd -P) &&
   work=$(mktemp -d "$parent/.build.XXXXXX") || fail "cannot write $to"
 trap 'rm -rf "$work"' EXIT
 plugin="$work/plugin"
-
+fills="$work/gaps"
+mkdir "$fills" || fail "cannot write $to"
+for path in "$gaps"/*.md; do
+  [ ! -e "$path" ] || cp "$path" "$fills/" || fail "cannot read $path"
+done
 while IFS= read -r path; do
-  [ -z "$path" ] || add "$root/shared" "$path"
-  case "$path" in
-    *.md) fill "$root/shared/$path" "$root/$harness" > "$plugin/$path" || fail "cannot fill the gaps in shared/$path" ;;
-  esac
-done <<< "$shared"
+  [ -z "$path" ] || cp "$root/common/$path" "$fills/" || fail "cannot read common/$path"
+done <<< "$taken_fills"
+
+# add_filled <folder> <paths>: adds each, with its Markdown filled.
+add_filled() {
+  local folder=$1 path
+  while IFS= read -r path; do
+    [ -z "$path" ] || add "$root/$folder" "$path"
+    case "$path" in
+      *.md) fill "$root/$folder/$path" "$root/$harness" "$fills" > "$plugin/$path" ||
+        fail "cannot fill the gaps in $folder/$path" ;;
+    esac
+  done <<< "$2"
+}
+add_filled shared "$shared"
+add_filled common "$taken"
 while IFS= read -r path; do
   [ -z "$path" ] || add "$root/$harness/plugin" "$path"
 done <<< "$own"

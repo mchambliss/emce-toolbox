@@ -279,3 +279,95 @@ test_build_refuses_a_second_readme() {
   bd_write shared/README.md 'About shared/.\n'
   bd_refuses 'fail cannot add README.md' one out
 }
+
+test_build_takes_files_from_common() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'Use {{tool}}.\n'
+  bd_write common/bin/run 'echo {{tool}} $1\n'
+  bd_write common/steps/a.md 'Read ${ROOT}/a with {{tool}} and {{own}}.\n'
+  bd_write common/gaps/tool.md 'the common tool\n'
+  bd_write common/gaps/unused.md 'Taken by no one.\n'
+  bd_write common/steps/b.md 'Taken by no one, so {{never}} fails no build.\n'
+  bd_write one/gaps/own.md 'its own fill\n'
+  bd_write two/gaps/tool.md 'its own tool\n'
+  chmod +x "$BD_SRC/common/bin/run"
+  printf '%s\t%s\n' '${ROOT}/' '../../' > "$BD_SRC/one/forms"
+  printf 'steps/a.md\n\ngaps/tool.md\nbin/run' > "$BD_SRC/one/takes"
+  bd_run one out
+  assert_eq "plugin=$TEST_TMP/out" "$BD_OUT" "the output"
+  assert_exit 0 "$BD_RC"
+  assert_eq ".
+./LICENSE
+./README.md
+./bin
+./bin/run
+./hooks
+./hooks/hooks.json
+./rules.md
+./steps
+./steps/a.md" "$(bd_tree "$TEST_TMP/out")" "the plugin's files"
+  assert_eq 'Use the common tool.
+.' "$(bd_built rules.md)" "rules.md"
+  assert_eq 'Read ../../a with the common tool and its own fill.
+.' "$(bd_built steps/a.md)" "steps/a.md"
+  assert_eq 'echo {{tool}} $1' "$(cat "$TEST_TMP/out/bin/run")" "a taken file that isn't Markdown"
+  [ -x "$TEST_TMP/out/bin/run" ] || _fail "bin/run isn't executable"
+  bd_run two two-out
+  assert_exit 0 "$BD_RC"
+  assert_eq ".
+./LICENSE
+./README.md
+./rules.md" "$(bd_tree "$TEST_TMP/two-out")" "the files of a harness with no takes"
+}
+
+test_build_refuses_a_taken_file_common_lacks() {
+  bd_setup || return 1
+  bd_write common/bin/run 'echo\n'
+  bd_write common/steps/a.md 'A step.\n'
+  printf 'steps/a.md\nbin\nsteps/gone.md\n../shared/rules.md\ngaps/gone.md\n' > "$BD_SRC/one/takes"
+  bd_refuses "fail one/takes names ../shared/rules.md, which common/ doesn't hold
+fail one/takes names bin, which common/ doesn't hold
+fail one/takes names gaps/gone.md, which common/ doesn't hold
+fail one/takes names steps/gone.md, which common/ doesn't hold" one out
+  rm -r "$BD_SRC/common" || return 1
+  printf 'steps/a.md\n' > "$BD_SRC/one/takes"
+  bd_refuses "fail one/takes names steps/a.md, which common/ doesn't hold" one out
+}
+
+test_build_refuses_a_taken_file_that_is_also_elsewhere() {
+  bd_setup || return 1
+  bd_write common/rules.md 'Common rules.\n'
+  bd_write common/hooks/hooks.json '{}\n'
+  bd_write common/steps/a.md 'A step.\n'
+  bd_write two/plugin/steps/a.md 'Another harness.\n'
+  printf 'rules.md\nhooks/hooks.json\nsteps/a.md\n' > "$BD_SRC/one/takes"
+  bd_refuses 'fail hooks/hooks.json is in common/ and one/plugin/
+fail rules.md is in common/ and shared/' one out
+}
+
+test_build_refuses_taken_fills_that_do_not_match() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'Use {{tool}} and {{path}}.\n'
+  bd_write common/gaps/tool.md 'the common tool\n'
+  bd_write common/gaps/path.md 'the common path\n'
+  bd_write common/gaps/extra.md 'No gap.\n'
+  bd_write common/gaps/unused.md 'Taken by no one.\n'
+  bd_write common/gaps/deep/path.md 'A folder down.\n'
+  bd_write one/gaps/tool.md 'its own tool\n'
+  printf 'gaps/tool.md\ngaps/path.md\ngaps/extra.md\ngaps/deep/path.md\n' > "$BD_SRC/one/takes"
+  bd_refuses 'fail common/gaps/deep/path.md fills no gap
+fail common/gaps/extra.md fills no gap
+fail one fills {{tool}} twice' one out
+}
+
+test_build_refuses_gaps_in_taken_markdown_that_do_not_match() {
+  bd_setup || return 1
+  bd_write common/steps/a.md 'Use {{tool}} and {{ x }}.\n'
+  bd_write common/steps/b.md 'Use {{tool}}, then {{path}}.\n'
+  bd_write common/bin/run 'echo {{ x }}\n'
+  bd_write one/gaps/path.md 'the path\n'
+  printf 'steps/a.md\nsteps/b.md\nbin/run\n' > "$BD_SRC/one/takes"
+  bd_refuses "fail one doesn't fill {{tool}}, in common/steps/a.md
+fail {{ starts no gap, in common/steps/a.md
+fail one doesn't fill {{tool}}, in common/steps/b.md" one out
+}
