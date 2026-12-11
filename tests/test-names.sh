@@ -31,10 +31,10 @@ nm_paths() {
   tr -s '\n ' ' ' | grep -oE "$1[A-Za-z0-9_./-]+$2" | sed -E "s#^$1##; s#$2\$##; s#[.]\$##"
 }
 
-# nm_file <plugin> <path>: the plugin has the file. Antigravity's gets these two
-# in wave 3.
+# nm_file <plugin> <path>: the plugin has the file. Antigravity's gets this one in
+# wave 3.
 nm_file() {
-  case "$1/$2" in "$ANTIGRAVITY/steps/parallel.md" | "$ANTIGRAVITY/steps/codex.md") return 0 ;; esac
+  case "$1/$2" in "$ANTIGRAVITY/steps/parallel.md") return 0 ;; esac
   assert_file "$1/$2"
 }
 

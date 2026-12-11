@@ -5,6 +5,9 @@
 #
 #   login status
 #       exits ${STUB_CODEX_LOGIN_EXIT:-0}.
+#   exec ... (a review)
+#       saves stdin in n.prompt, prints a "session id: session-1" line to stderr,
+#       and writes "Verdict: approved" to the -o file.
 
 dir=${STUB_CODEX_DIR:?}
 mkdir -p "$dir"
@@ -16,4 +19,13 @@ printf '%s\n' "$@" > "$dir/$n.args"
 if [ "$*" = 'login status' ]; then
   exit "${STUB_CODEX_LOGIN_EXIT:-0}"
 fi
-exit 64
+
+out="" prev=""
+for arg in "$@"; do
+  [ "$prev" != -o ] || out=$arg
+  prev=$arg
+done
+[ "$1" = exec ] && [ -n "$out" ] || exit 64
+cat > "$dir/$n.prompt"
+printf 'session id: session-1\n' >&2
+printf 'Verdict: approved\n' > "$out"

@@ -1,8 +1,8 @@
 # Tests that run the git commands written in skills/build/SKILL.md,
 # steps/landing.md, steps/parallel.md and templates/coordination.md, to show that
 # they lose no work,
-# and the review commands written in steps/review.md, skills/build/SKILL.md,
-# steps/parallel.md and templates/coordination.md.
+# and the review commands written in steps/review.md, steps/codex.md,
+# skills/build/SKILL.md, steps/parallel.md and templates/coordination.md.
 # Sourced by tests/emce-toolbox.test.sh.
 
 # gs_use <plugin>: the plugin whose text the test runs.
@@ -12,6 +12,7 @@ gs_use() {
   GS_LEDGER_CONTRACT="$1/contracts/ledger.md"
   GS_LANDING="$1/steps/landing.md"
   GS_REVIEW="$1/steps/review.md"
+  GS_CODEX="$1/steps/codex.md"
 }
 
 # Claude Code's plugin, unless a test says otherwise. GS_CD is what starts each
@@ -376,6 +377,33 @@ test_outside_review_commands_in_the_text() {
   assert_file "$folder/outside-2.md"
 }
 
+test_codex_review_commands_in_the_text() {
+  local folder first later
+  gs_start || return 1
+  folder=$(dirname "$GS_LEDGER")
+  printf 'Review this.\n' > "$folder/review-branch.md"
+  printf 'Confirm the fixes.\n' > "$folder/review-2.md"
+  mkdir "$TEST_TMP/stubbin" && ln -s "$STUB_DIR/codex" "$TEST_TMP/stubbin/" || return 1
+  export STUB_CODEX_DIR="$TEST_TMP/codex"
+  PATH="$TEST_TMP/stubbin:$PATH"
+  first=$(gs_command "$GS_CODEX" "${GS_CD}codex exec -c") &&
+    later=$(gs_command "$GS_CODEX" "${GS_CD}codex exec resume") || return 1
+  gs_work "$first" prompt "$folder/review-branch.md" folder "$folder"
+  assert_exit 0 "$GS_RC"
+  assert_eq "Verdict: approved" "$(cat "$folder/codex-1.md")" "the first round's review"
+  assert_contains "$(cat "$folder/codex-1.log")" "session id: session-1" "the first round's log"
+  gs_work "$later" folder "$folder" round 2 'session id' session-1
+  assert_exit 0 "$GS_RC"
+  assert_eq "Verdict: approved" "$(cat "$folder/codex-2.md")" "a later round's review"
+  assert_eq "$GS_TREE
+Review this.
+$GS_TREE
+Confirm the fixes." "$(cd "$STUB_CODEX_DIR" && cat 1.cwd 1.prompt 2.cwd 2.prompt)" "where each round ran, and its prompt"
+  assert_contains "$(cat "$STUB_CODEX_DIR/1.args")" $'-c\nsandbox_mode=read-only' "the first round's sandbox"
+  assert_contains "$(cat "$STUB_CODEX_DIR/2.args")" $'-c\nsandbox_mode=read-only' "a later round's sandbox"
+  assert_contains "$(cat "$STUB_CODEX_DIR/2.args")" $'\nsession-1\n' "the session resumed"
+}
+
 test_set_aside_keeps_all_work() {
   local stash
   gs_start && gs_other_build || return 1
@@ -673,11 +701,12 @@ gs_text_commands() {
 test_antigravity_commands_go_to_the_worktree() {
   local file commands="" exceptions
   gs_use "$ANTIGRAVITY"
-  for file in "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW"; do
+  for file in "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW" "$GS_CODEX"; do
     commands+=$(gs_text_commands "$file")$'\n'
   done
   assert_contains "$commands" $'\ncd "<worktree>" && git rebase "<base>"\n' "commands in blocks"
   assert_contains "$commands" $'\ncd "<worktree>" && git switch -c "<branch>"\n' "commands in backticks"
+  assert_contains "$commands" $'\ncd "<worktree>" && review-check codex\n' "Codex's commands"
   # Making and listing worktrees, what the text forbids, and scripts it only names.
   exceptions='git check-ignore ".worktrees/<name>"
 git worktree add ".worktrees/<name>" -b "<name>" HEAD
@@ -686,10 +715,11 @@ git worktree remove --force
 git branch -D
 review-prep
 review-check
+review-check codex
 claude-review'
   assert_eq "" "$(printf '%s' "$commands" | grep -v '^cd "<worktree>" && ' |
     sed 's/git -C "<main checkout>"/in-main-checkout/g' |
-    grep -E '(^|[;&|] *)([A-Z_]+=[^ ]* +)*(git|review-prep|review-check|claude-review)( |$)' |
+    grep -E '(^|[;&|] *)([A-Z_]+=[^ ]* +)*(git|review-prep|review-check|claude-review|codex)( |$)' |
     grep -vxF "$exceptions")" "commands that don't go to the worktree"
 }
 
@@ -698,6 +728,7 @@ for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   worktree_never_replaces_a_branch full_check_runs_in_the_worktree \
   review_prep_commands_in_the_text group_review_commands_in_the_text \
   review_command_for_a_fix_after_the_full_check outside_review_commands_in_the_text \
+  codex_review_commands_in_the_text \
   set_aside_keeps_all_work set_aside_with_nothing_to_stash set_aside_when_the_revert_conflicts \
   landing_on_a_moved_base landing_shows_what_the_worktree_still_holds landing_never_removes_uncommitted_work \
   landing_never_overwrites_the_main_checkout landing_when_the_base_moves_again \
