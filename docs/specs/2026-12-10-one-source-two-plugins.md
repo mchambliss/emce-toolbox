@@ -252,7 +252,7 @@ fetched them from a local repository.
 | A message wakes an idle subagent, and subagents nest 10 deep | https://antigravity.google/docs/subagents.md |
 | A `schedule` timer wakes a session whose turn has ended. With `TimerCondition` `"any"`, a message cancels it | https://antigravity.google/docs/commands/schedule.md, and a live session's tool definitions |
 | `agy usage` needs the network, so it can't run in Antigravity's sandbox | Ran it with the network denied |
-| Codex 0.175.0 has `exec`, `exec resume`, `-o` and `login status`. `-c` is deprecated, and still works | `codex --help` |
+| Codex 0.175.0 has `exec`, `exec resume`, `-o` and `login status`. `-c sandbox_mode="read-only"` is deprecated, and still works | `codex --help`, and ran it with the network denied |
 | `.claude/.cc-writes` is an empty folder that Claude Code makes again for each sandboxed command. Removing it mid-run did no harm | Tried |
 | On Linux, Claude Code's sandbox blocks Unix sockets only with an optional filter, from `npm install -g @anthropic-ai/sandbox-runtime` | https://code.claude.com/docs/en/sandboxing.md |
 | `git push --atomic` pushes every branch or none, and fails where the server can't | https://git-scm.com/docs/git-push |
@@ -757,7 +757,7 @@ The words around a gap stay shared, the "If not" column of the checks included.
 | `notify-check` | Parallel, the check for notifications | The owner says that Remote Control is on |
 | `quota-check` | Parallel, the check of the weekly limit | `agy usage --json` shows a `remaining_fraction` over 0.2 for every weekly limit |
 | `quota` | Parallel, where waking and the end of a stream read it | `agy usage --json`. Where a share of the limit is named, 80% used is a `remaining_fraction` of 0.2 |
-| `before-start` | Parallel, on the owner's go | Just before step 4, `git status --short --untracked-files=normal` prints nothing again: a stream's worktree would get the owner's changes |
+| `before-start` | Parallel, on the owner's go, in place of "The app refuses to start a session in a turn that the owner didn't start." | Just before step 4, `git status --short --untracked-files=normal` prints nothing again: a stream's worktree would get the owner's changes |
 | `own-id` | Parallel, on the owner's go | Its own conversation id is its session id |
 | `start-tool`, `start-settings`, `start-prompt`, `start-more` | Parallel, the step that starts streams, its table's first rows, the name of its prompt row, and its last row | `invoke_subagent`; `TypeName` `"self"`, `Role` `"Stream <stream>"`, `Workspace` `"share"`; `Prompt`; nothing |
 | `woken` | Parallel, before "look for a stream that stopped early" | While a stream is busy, keep one `schedule` timer, with `DurationSeconds` 1800 and `TimerCondition` `"any"`. When it fires, |
