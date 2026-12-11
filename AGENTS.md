@@ -53,10 +53,15 @@ only one harness has, the others would miss it.
 
 ### Forms
 
-A form is how shared Markdown names a plugin's file, skill or agent. Claude Code
-reads each as it stands. Each line of `<harness>/forms` is a form, a tab, and what
-the build writes instead. It leaves the words in a gap's file alone. Only a skill
-may hold `${CLAUDE_PLUGIN_ROOT}/`, since Antigravity counts folders up from there.
+A form is how shared Markdown names a plugin's file, skill or agent. Claude Code's
+build leaves forms alone. Each line of another harness's `<harness>/forms` is a
+form, a tab, and what the build writes instead. It leaves the words in a gap's
+file alone.
+
+| Form | Only in | Since |
+|---|---|---|
+| `${CLAUDE_PLUGIN_ROOT}/` | Skills | Antigravity counts folders up from there |
+| `@ROOT@/` | `rules.md` and `habits.md` | Claude Code's `hooks/session-start` fills it in, only in the startup text |
 
 ## Architecture
 
