@@ -19,6 +19,8 @@ unset ANTHROPIC_API_KEY
 # claude_settings: sets SETTINGS to the run's settings, or fails. Commands may
 # read nothing in the home folder but the working tree and the git common
 # directory, and may write to neither, nor to the git directory.
+# The ask rule refuses only what runs outside the sandbox, such as a command that
+# managed settings exclude from it.
 claude_settings() {
   local own_git="" path
   [ -z "$COMMON" ] || own_git=$(git rev-parse --path-format=absolute --git-dir 2> /dev/null)
@@ -31,6 +33,7 @@ claude_settings() {
     def paths: map(select(. != "")) | unique;
     {
       autoMemoryEnabled: false,
+      permissions: {allow: ["Bash"], ask: ["Bash"]},
       sandbox: {
         enabled: true, failIfUnavailable: true,
         autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
