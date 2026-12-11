@@ -17,9 +17,8 @@ streams.
 
 **Status lines.** A spec starts at `Status: draft`. It reads
 `Status: approved <date>` once the owner approves it, or `Status: dive in <date>`
-when the owner said "just dive in". A wave's outline has a status line of its
-own. Approving the spec approves the first wave's outline too, so both lines
-change.
+when the owner waived approval. A wave's outline has a status line of its own.
+Approving the spec approves the first wave's outline too, so both lines change.
 
 **Small:** status, what, why, the decisions, the outside facts and the build
 outline.
