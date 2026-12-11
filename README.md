@@ -1,24 +1,32 @@
 # emce-toolbox
 
-A Claude Code plugin for design, build and review.
+A plugin for design, build and review, for Claude Code and for Antigravity.
 
 - You approve one document, the spec. The build then runs without waiting for you.
 - Plain requests start the right skill. You don't have to name one.
-- Gemini and Claude both review each larger spec and every built branch.
+- Gemini and Claude both review each larger spec and every built branch. Codex can
+  join in both.
 - Small changes skip all of that.
 
-## What it needs
+Both plugins work the same way, and are built from one source. Don't run either
+alongside another plugin with its own workflow skills or startup rules: they conflict.
+The sections that name a harness say only what differs.
+
+## Claude Code
+
+### What it needs
 
 - Claude Code 2.1.339 or later, on macOS or Linux, with `git` and `jq`.
 - Auto mode. In other modes, Claude asks before it opens the plugin's files.
 - For Gemini's reviews, the Antigravity CLI, signed in once by running `agy`. On
   Linux they also need `unshare`, with unprivileged user namespaces allowed. Without
-  Gemini, Claude reviews alone and says so.
+  Gemini, Claude reviews alone and says so. In Claude Code, Claude is the session's
+  own reviewer and Gemini the outside one.
+- For parallel sessions, the Claude desktop app.
 
-## Install
+### Install
 
-Don't run it alongside another plugin with its own workflow skills or startup rules:
-they conflict. In a shell:
+In a shell:
 
 ```sh
 claude plugin install emce-toolbox --marketplace mchambliss/emce-toolbox
@@ -42,7 +50,7 @@ To try a checkout for one session:
 claude --plugin-dir /path/to/emce-toolbox/.build/claude-code
 ```
 
-## Auto mode rules
+### Auto mode rules
 
 Gemini and Codex reviews need these rules in `~/.claude/settings.json`. Claude
 Code ignores them in a project's settings. Each list keeps `"$defaults"`, or it
@@ -63,23 +71,64 @@ loses Claude Code's built-in rules.
 }
 ```
 
+## Antigravity
+
+### What it needs
+
+- The Antigravity CLI, `agy`, signed in, on macOS or Linux, with `git` and `jq`.
+- In Antigravity, Gemini is the session's own reviewer and Claude the outside one.
+  For Claude's reviews, `claude`, signed in with a subscription. Without it, Gemini
+  reviews alone and says so.
+- On Linux, Claude's reviews also need `bubblewrap` and `socat`, or they don't run.
+  The filter from `npm install -g @anthropic-ai/sandbox-runtime` is needed too: without
+  it, a review can reach programs outside its sandbox.
+- A parallel stream is a subagent, so parallel sessions need no desktop app.
+
+### Install
+
+```sh
+agy plugin install https://github.com/mchambliss/emce-toolbox/tree/antigravity
+```
+
+Run it again to update. It replaces `emce-toolbox-agy`. Then start a new session. To
+check the reviews, ask it to run `review-check claude`. It prints `ok`, or a line
+that says what is missing.
+
+To try a checkout, which replaces the installed plugin:
+
+```sh
+/path/to/emce-toolbox/tools/build antigravity
+agy plugin install /path/to/emce-toolbox/.build/antigravity
+```
+
+### Permissions
+
+- Use auto mode for a build, and always for parallel sessions and Codex. In other
+  modes it asks before it runs a command outside the sandbox.
+
+## Codex, in both
+
+Codex reviews need the Codex CLI, signed in with `codex login`. Ask for them, and
+they run for the rest of the session. `review-check codex` prints `ok`, or a line
+that says what is missing.
+
 ## How to use it
 
 | You ask for | What happens |
 |---|---|
-| A new feature or a big idea | Claude asks questions, offers approaches and writes a spec for you to approve |
+| A new feature or a big idea | The session asks questions, offers approaches and writes a spec for you to approve |
 | The same, ending "just dive in" | No questions and no approval: a short spec, then the build |
-| A small change | Claude makes it, runs the checks and commits |
-| Help with a bug or a failing test | Claude finds the cause before it fixes anything |
+| A small change | It makes it, runs the checks and commits |
+| Help with a bug or a failing test | It finds the cause before it fixes anything |
 | An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? |
-| Tests or CI | Claude surveys the project and proposes what it needs |
+| Tests or CI | It surveys the project and proposes what it needs |
 | A review by Gemini or Claude | The review, with each finding checked |
-| A plan for parallel sessions | Claude writes a spec cut into streams, for you to approve, and ends the session there |
-| An approved plan run in parallel sessions | The session coordinates others that build it at the same time. Most streams write their own outline first, then build it. This needs the Claude desktop app |
+| A plan for parallel sessions | It writes a spec cut into streams, for you to approve, and ends the session there |
+| An approved plan run in parallel sessions | The session coordinates others that build it at the same time. Most streams write their own outline first, then build it. In Claude Code this needs the Claude desktop app. In Antigravity your phone hears nothing until every stream has stopped |
 | Codex reviews | Codex reviews specs too, for the rest of the session. This needs the Codex CLI, signed in |
 
-- The last three happen only when you ask. Claude never offers them.
-- Claude commits without asking. It asks before it merges into the main branch or
+- The last three happen only when you ask. They are never offered.
+- It commits without asking. It asks before it merges into the main branch or
   pushes, and opens a pull request only when you ask. In parallel sessions, your go at
   the start of each wave covers the merges, and lets the coordinator approve the
   outlines that streams write.
@@ -89,7 +138,7 @@ loses Claude Code's built-in rules.
 
 ## What each part does
 
-The paths are those in the plugin as it's installed.
+The paths are those in a plugin as it's installed.
 
 | Part | Does |
 |---|---|
@@ -98,23 +147,23 @@ The paths are those in the plugin as it's installed.
 | `harness/` | Models, plain shell commands, and the reviewers' sandbox |
 | `hooks/` | Gives sessions and agents the text they start with, and shows an unfinished build after a compaction |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
-| `steps/` | Later stages, read when Claude gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
+| `steps/` | Later stages, read when the session gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
 | `templates/` | The review prompts, and the documents for parallel sessions |
-| `agents/` | The builder and the reviewer, each with its own model, effort and tools |
-| `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules, and `agy-review` runs Gemini in a read-only sandbox |
-| `lib/` | What `agy-review` shares with the Antigravity plugin's script for Claude reviews |
+| `agents/` | The builder and the reviewer. In Claude Code each has its own model, effort and tools. In Antigravity, only its tools |
+| `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks that a reviewer can run, and `agy-review` or `claude-review` runs one in a read-only sandbox |
+| `lib/` | What those scripts share |
 
 ## Changing it
 
-The plugin is built from the source at https://github.com/mchambliss/emce-toolbox.
+The plugins are built from the source at https://github.com/mchambliss/emce-toolbox.
 Change it there, since an update replaces what is installed.
 
 | Folder of the source | Holds |
 |---|---|
 | `shared/` | What every harness's plugin holds |
 | `claude-code/` | What only Claude Code's plugin holds |
-| `antigravity/` | What only Antigravity's plugin holds. That plugin isn't released yet |
-| `tools/` | `build` makes a plugin in `.build/`, and `release` commits one to the branch that it's installed from |
+| `antigravity/` | What only Antigravity's plugin holds |
+| `tools/` | `build` makes a plugin in `.build/`, and `release` commits one to the branch it's installed from |
 | `tests/` | The tests |
 
 ```sh

@@ -176,10 +176,11 @@ have the same one, in `claude-code/plugin/.claude-plugin/plugin.json` and
 
 Once that is on `main`, and only on the owner's word:
 
-1. `tools/release claude-code` commits the plugin, built from `HEAD`, to the local
-   branch `claude-code`. Nothing else ever goes on that branch.
-2. Push both. Both land or neither does:
+1. `tools/release <harness>` commits that harness's plugin, built from `HEAD`, to the
+   local branch of its name. Run it for `claude-code` and for `antigravity`. Nothing
+   else ever goes on those branches.
+2. Push all three. They land together or not at all:
 
    ```bash
-   git push --atomic origin main claude-code
+   git push --atomic origin main claude-code antigravity
    ```
