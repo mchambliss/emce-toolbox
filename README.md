@@ -95,13 +95,14 @@ The paths are those in the plugin as it's installed.
 |---|---|
 | `rules.md`, `habits.md` | The rules and the testing habits. Every session starts with these, the standard, and the rules on models and shell commands |
 | `contracts/` | What each output must be: the standard for design and tests, specs, review findings and the build's ledger. `contracts/streams.md` covers parallel plans and stream outlines |
-| `harness/` | What only Claude Code needs: models, plain shell commands, and the reviewers' sandbox |
+| `harness/` | Models, plain shell commands, and the reviewers' sandbox |
 | `hooks/` | Gives sessions and agents the text they start with, and shows an unfinished build after a compaction |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
 | `steps/` | Later stages, read when Claude gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
 | `templates/` | The review prompts, and the documents for parallel sessions |
 | `agents/` | The builder and the reviewer, each with its own model, effort and tools |
 | `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules, and `agy-review` runs Gemini in a read-only sandbox |
+| `lib/` | What `agy-review` shares with the Antigravity plugin's script for Claude reviews |
 
 ## Changing it
 
@@ -112,6 +113,7 @@ Change it there, since an update replaces what is installed.
 |---|---|
 | `shared/` | What every harness's plugin holds |
 | `claude-code/` | What only Claude Code's plugin holds |
+| `antigravity/` | What only Antigravity's plugin holds. That plugin isn't released yet |
 | `tools/` | `build` makes a plugin in `.build/`, and `release` commits one to the branch that it's installed from |
 | `tests/` | The tests |
 
@@ -121,9 +123,11 @@ bash tests/emce-toolbox.test.sh
 
 runs the offline tests. Two more scripts use your accounts, so run them by hand:
 
-- `tests/live-smoke.sh` checks on your Antigravity account that Gemini's sandbox holds.
+- `tests/live-smoke.sh` checks that the sandboxes of both outside reviewers hold:
+  Gemini's on your Antigravity account, and Claude's on your Claude account.
 - `tests/scenarios.sh` checks in real Claude Code sessions that requests start the right
   skill, that the agents get their settings, and that a build survives a compaction.
+  With `--harness antigravity`, it checks the first two there.
 
 `AGENTS.md` says where each file goes and how to release. It has every test command,
 and the rules for changing the plugin's text.

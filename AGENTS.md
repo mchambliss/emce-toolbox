@@ -11,8 +11,9 @@ that loads it.
 | `shared/` | What every harness's plugin holds, laid out as in a built plugin |
 | `<harness>/plugin/` | What only that harness's plugin holds, laid out the same way |
 | `<harness>/gaps/` | That harness's words for each gap in the shared text |
+| `<harness>/forms` | What that harness's plugin says in place of each shared form |
 | `tools/` | The scripts that build and release |
-| `tests/` | The tests, which check a built plugin |
+| `tests/` | The tests, which check the built plugins |
 | `docs/` | Specs, which no built plugin holds |
 | `.claude-plugin/` | The marketplace file, which points Claude Code at the branch `claude-code` |
 
@@ -20,8 +21,8 @@ that loads it.
   branch and the scripts' argument. Its files stay two folders down, since
   Antigravity would take folders at the first level for a set of plugins.
 - `tools/build` makes a harness's plugin from `shared/` and `<harness>/plugin/`,
-  with the gaps filled in, plus `README.md` and `LICENSE`. It fails when both
-  folders hold the same file.
+  with the forms written and the gaps filled in, plus `README.md` and `LICENSE`.
+  It fails when both folders hold the same file.
 - Never edit a built plugin. Change its source, and build again.
 - In the sections after this one, a plugin's file goes by its path in a built
   plugin.
@@ -33,6 +34,7 @@ that loads it.
 | Says the same in every harness | `shared/` |
 | Differs only in words that a harness forces | `shared/`, with a gap for those words |
 | Has a format or a job that only one harness has, such as its hooks | `<harness>/plugin/` |
+| Holds code that a script of each harness needs | `shared/lib/`, which those scripts source |
 
 A rule that every harness needs is in `shared/`. In a gap's words, or a file that
 only one harness has, the others would miss it.
@@ -43,10 +45,18 @@ only one harness has, the others would miss it.
   letters, digits and hyphens.
 - In every harness, `<harness>/gaps/<name>.md` holds the words that fill it. The
   build fails when a gap has no such file, or a file has no gap.
+- Any other `{{` in that Markdown fails the build too.
 - A gap holds only what a harness forces: a tool, a command, a path or a setting.
   The rule around it stays in the shared text.
 - Add one only when no wording suits every harness. Many make the text hard to
   read.
+
+### Forms
+
+A form is how shared Markdown names a plugin's file, skill or agent. Claude Code
+reads each as it stands. Each line of `<harness>/forms` is a form, a tab, and what
+the build writes instead. It leaves the words in a gap's file alone. Only a skill
+may hold `${CLAUDE_PLUGIN_ROOT}/`, since Antigravity counts folders up from there.
 
 ## Architecture
 
@@ -56,7 +66,7 @@ Every change follows this, because the harnesses share the neutral layers.
 |---|---|---|
 | Contracts | What each output must be | `contracts/` |
 | Shared rules | How the owner's session works, and how any agent works | `rules.md`, `habits.md` |
-| Harness rules | What only one harness needs, in sessions, agents and review prompts | `harness/` |
+| Harness rules | What the harness needs, in sessions, agents and review prompts | `harness/` |
 | Procedures | The steps one role follows | `skills/`, `steps/`, `agents/`, `templates/` |
 
 - Every file in `shared/` is harness-neutral. It names actions and kinds of work,
@@ -69,8 +79,8 @@ Every change follows this, because the harnesses share the neutral layers.
 - Neutral rules, habits and contracts stay plain Markdown, with no frontmatter
   or harness markers.
 - **Native forms stay native.** Shared text uses only the forms above, which the
-  build will map for a harness that has its own. It is never flattened to a form
-  no harness prefers.
+  build writes as a harness's own where it has them. It is never flattened to a
+  form no harness prefers.
 - **Push before pull.** Shared text reaches a role by a hook or a fill where it
   can, and by a read only when a task starts, never partway through.
 - **Name actions, not tools.** Neutral text names actions and kinds of work.
@@ -88,9 +98,12 @@ Every change follows this, because the harnesses share the neutral layers.
 
 ### Who gets what
 
-Who gets each text holds for every harness. How it gets there belongs to the
-harness: in Claude Code, `hooks/session-start`, `hooks/hooks.json`, the fills in
-`bin/review-prep`, and the reads in procedures.
+Who gets each text holds for every harness. The fills in `bin/review-prep` and the
+reads in procedures are the same in each. The rest belongs to the harness:
+
+- in Claude Code, `hooks/session-start` and `hooks/hooks.json`;
+- in Antigravity, `rules/AGENTS.md`, which includes the text. Agents get all of it
+  too, so it says which parts they follow.
 
 | Text | Reaches |
 |---|---|
@@ -129,10 +142,13 @@ harness: in Claude Code, `hooks/session-start`, `hooks/hooks.json`, the fills in
 | Build a plugin, in `.build/<harness>` | `tools/build <harness>` |
 | Run the offline tests | `bash tests/emce-toolbox.test.sh` |
 | Run one area, such as `manifest` | `bash tests/emce-toolbox.test.sh <area>` |
-| Check the manifests, after a build | `claude plugin validate .` and `claude plugin validate .build/claude-code` |
-| Check that Gemini's sandbox holds, on the owner's Antigravity account | `tests/live-smoke.sh` |
+| Check Claude Code's manifests, after a build | `claude plugin validate .` and `claude plugin validate .build/claude-code` |
+| Check Antigravity's plugin, after a build | `agy plugin validate --strict .build/antigravity` |
+| Check that the sandboxes of both outside reviewers hold, on the owner's accounts | `tests/live-smoke.sh` |
+| Check one of them: `gemini` or `claude` | `tests/live-smoke.sh <reviewer>` |
 | Check requests, agents and compaction in real sessions, on the owner's Claude account | `tests/scenarios.sh` |
-| Run part of that: `requests`, one request such as `bug`, `agents` or `compaction` | `tests/scenarios.sh --scenario <name>` |
+| Check requests and agents in Antigravity, on the owner's account there | `tests/scenarios.sh --harness antigravity` |
+| Run part of either: `requests`, one request such as `bug`, `agents`, or `compaction` in Claude Code | `tests/scenarios.sh --scenario <name>` |
 | Change how often each runs, or how many sessions run at once | `tests/scenarios.sh --runs <n> --jobs <n>` |
 
 Only the owner, or a session running a build that calls for them, runs
@@ -141,16 +157,17 @@ Only the owner, or a session running a build that calls for them, runs
 Scripts must run on macOS bash 3.2 and on Linux. Run the tests on both. On
 Linux they need `git`, `jq` and `perl`.
 
-Every test shares one built plugin, in `PLUGIN`. A test copies it before it
-changes anything there.
+Every test shares two built plugins: Claude Code's, in `PLUGIN`, and Antigravity's,
+in `ANTIGRAVITY`. A test copies one before it changes anything there.
 
 Tests pin interface text: commands, paths, file names and ledger lines. They
 don't pin prose.
 
 ## Releases
 
-Raise `version` in `claude-code/plugin/.claude-plugin/plugin.json` with each
-release, or installed copies don't update.
+Raise `version` with each release, or installed copies don't update. Both plugins
+have the same one, in `claude-code/plugin/.claude-plugin/plugin.json` and
+`antigravity/plugin/plugin.json`.
 
 Once that is on `main`, and only on the owner's word:
 
