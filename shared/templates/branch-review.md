@@ -20,6 +20,9 @@ built elsewhere: don't report it as missing, but check the interfaces with it.
 Read the code that the change touches and builds on. The code is the
 architecture.
 
+Read every test file the range adds or changes in full, not only its diff. When
+output is cut off, the rest is unread: open it.
+
 Read the ledger, the record of the build. For a `Ruling:` line that looks
 wrong, quote it and say what it costs.
 
@@ -63,3 +66,5 @@ Write it in this order and nothing else, in plain words:
    a sandbox can't do, and the full check, which runs after review.
 5. **Approach:** a clearly simpler or sounder approach than the spec's, or `None`.
    It never changes the verdict.
+6. **Tests read:** each test file the range adds or changes, and whether you read
+   it in full.
