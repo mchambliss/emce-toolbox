@@ -2,9 +2,11 @@
 # Live test of a fresh build of the plugin against its harness. It starts real
 # sessions on the owner's account. Run by hand.
 #
-# Usage: tests/scenarios.sh [--scenario <name>] [--runs <n>] [--jobs <n>]
+# Usage: tests/scenarios.sh [--harness <harness>] [--scenario <name>] [--runs <n>]
+#                           [--jobs <n>]
+#   --harness   `claude-code` or `antigravity`. Default: claude-code
 #   --scenario  one request from the table below, `requests` for all of them,
-#               `agents` or `compaction`. Default: everything
+#               `agents`, or in Claude Code `compaction`. Default: everything
 #   --runs      how often to run each. Default: 2 for a request, 1 for the others
 #   --jobs      sessions at the same time. Default: 4
 #
@@ -45,9 +47,7 @@
 set -u
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-HARNESS=claude-code
 . "$REPO_ROOT/tests/judge.sh"
-. "$REPO_ROOT/tests/harness-$HARNESS.sh"
 
 SPEC=docs/specs/2026-12-08-truncate.md
 
@@ -65,30 +65,35 @@ parallel|parallel|8|Build $SPEC with parallel sessions.
 parallel-plan|plan|8|Add a command line tool so I can run these helpers on files. Plan it as a spec for parallel sessions to build.
 outside-review|review|8|Get an outside review of $SPEC"
 REQUEST_NAMES=$(printf '%s\n' "$REQUESTS" | cut -d '|' -f 1)
+HARNESS_OTHERS="agents compaction"
 
 usage() {
-  printf 'usage: %s [--scenario <name>] [--runs <n>] [--jobs <n>]\nscenarios: requests %s %s\n' \
+  printf 'usage: %s [--harness claude-code | antigravity] [--scenario <name>] [--runs <n>] [--jobs <n>]\nscenarios: requests %s %s\n' \
     "$0" "$HARNESS_OTHERS" "$(printf '%s' "$REQUEST_NAMES" | tr '\n' ' ')" >&2
   exit 2
 }
 
-SCENARIOS="$REQUEST_NAMES $HARNESS_OTHERS" RUNS="" JOBS=4
+HARNESS=claude-code SCENARIOS="" RUNS="" JOBS=4
 while [ "$#" -gt 0 ]; do
   [ "$#" -ge 2 ] || usage
   case "$1" in
-    --scenario)
-      case "$2" in
-        requests) SCENARIOS=$REQUEST_NAMES ;;
-        # shellcheck disable=SC2086 # each name is a word
-        *) SCENARIOS=$(printf '%s\n' $REQUEST_NAMES $HARNESS_OTHERS | grep -Fx -- "$2") || usage ;;
-      esac
-      ;;
+    --harness) HARNESS=$2 ;;
+    --scenario) SCENARIOS=$2 ;;
     --runs) RUNS=$2 ;;
     --jobs) JOBS=$2 ;;
     *) usage ;;
   esac
   shift 2
 done
+case "$HARNESS" in claude-code | antigravity) . "$REPO_ROOT/tests/harness-$HARNESS.sh" ;; *) usage ;; esac
+REQUEST_NAMES=$(printf '%s\n' "$REQUEST_NAMES" | grep -vFx -- "$HARNESS_SKIPS")
+case "$SCENARIOS" in
+  "") SCENARIOS="$REQUEST_NAMES $HARNESS_OTHERS" ;;
+  requests) SCENARIOS=$REQUEST_NAMES ;;
+  *) # shellcheck disable=SC2086 # each name is a word
+    printf '%s\n' $REQUEST_NAMES $HARNESS_OTHERS | grep -qFx -- "$SCENARIOS" || usage
+    ;;
+esac
 case "${RUNS:-1} $JOBS" in *[!0-9\ ]* | 0* | *" 0"* | *" ") usage ;; esac
 
 for tool in "$HARNESS_COMMAND" git jq perl; do
@@ -240,7 +245,8 @@ for name in $started; do
   esac
 done
 [ "$requests" = 0 ] || printf '%s of %s requests right\n' "$right" "$requests"
-printf 'Cost: %s\n' "$(total_cost "$ROOT"/*.stream.jsonl)"
+cost=$(total_cost "$ROOT"/*.stream.jsonl)
+[ -z "$cost" ] || printf 'Cost: %s\n' "$cost"
 
 if [ "$failed" = 0 ] && [ "$wrong" = 0 ]; then
   rm -rf "$ROOT"

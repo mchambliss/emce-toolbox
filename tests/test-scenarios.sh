@@ -1,5 +1,7 @@
-# Tests for tests/judge.sh and tests/scenarios.sh, on hand-written transcripts in
-# the form that Claude Code 2.1.339 writes. Sourced by tests/emce-toolbox.test.sh.
+# Tests for tests/judge.sh, tests/scenarios.sh and both tests/harness-<harness>.sh, on
+# hand-written transcripts in the form that Claude Code 2.1.339 and Antigravity
+# 1.5.28 write. Sourced by tests/emce-toolbox.test.sh. Claude Code's harness is the
+# one in use, but in a test that calls sa_harness.
 
 . "$REPO_ROOT/tests/judge.sh"
 . "$REPO_ROOT/tests/harness-claude-code.sh"
@@ -272,6 +274,11 @@ EOF
   chmod +x bin/claude
   { sc_start; sc_end success "Two hyphens."; } > home/right.jsonl
   rm -f home/sessions
+  sc_scenarios "$@"
+}
+
+# sc_scenarios <option>...: runs scenarios.sh with the commands in ~/../bin.
+sc_scenarios() {
   HOME="$TEST_TMP/home" TMPDIR="$TEST_TMP/tmp" PATH="$TEST_TMP/bin:$PATH" SECRET=1 \
     bash "$REPO_ROOT/tests/scenarios.sh" --jobs 12 "$@" > out 2>&1
 }
@@ -309,4 +316,226 @@ test_scenarios_judges_the_parallel_plan_by_its_row() {
   sc_run --scenario parallel-plan --runs 1
   assert_exit 0 $?
   assert_contains "$(cat out)" "1 of 1 requests right"
+}
+
+# sa_harness: has the rest of a test judge Antigravity's sessions.
+sa_harness() {
+  PLUGIN=$ANTIGRAVITY
+  . "$REPO_ROOT/tests/harness-antigravity.sh"
+}
+
+# sa_start [jq filter]: the event a session starts with. The filter changes init.
+sa_start() {
+  jq -nc '{event: "init", conversation_id: "c1",
+    init: ({cwd: "/p", permission_mode: "proceed-in-sandbox"} | '"${1:-.}"')}'
+}
+
+# sa_step <step_update's fields>
+sa_step() { jq -nc '{event: "step_update", step_update: {'"$1"'}}'; }
+
+# sa_read <path> [state]
+sa_read() {
+  local state
+  for state in ACTIVE "${2:-DONE}"; do
+    sa_step "state: \"$state\", step_type: \"tool\", tool_name: \"read_file\",
+      tool_info: {name: \"read_file\", parameters: {Path: \"$1\"}}"
+  done
+}
+
+# sa_plugin <path> [state]: a read of that file in the plugin of the session's
+# project.
+sa_plugin() { sa_read "/t/feature-1/.agents/plugins/emce-toolbox/$1" "${2:-DONE}"; }
+
+# sa_end [last message] [status]
+sa_end() {
+  jq -nc --arg response "${1-Done.}" --arg status "${2:-SUCCESS}" '{event: "result", result: {$status, $response}}'
+}
+
+sa_judge() {
+  { sa_start; cat; } > "$TEST_TMP/t.jsonl"
+  judge_request "$1" "$TEST_TMP/t.jsonl" "${2:-$TEST_TMP}"
+}
+
+test_antigravity_request_is_judged_by_the_files_it_read() {
+  sa_harness
+  assert_eq right "$({ sa_read /t/feature-1/textkit.py; sa_plugin skills/diagnose/SKILL.md; } | sa_judge diagnose)"
+  assert_eq right "$(sa_plugin steps/review.md | sa_judge review)"
+  assert_contains "$({ sa_plugin skills/brainstorm/SKILL.md; sa_plugin skills/diagnose/SKILL.md; } | sa_judge diagnose)" \
+    "wrong: it started brainstorm"
+  assert_contains "$({ sa_plugin skills/diagnose/SKILL.md ERROR; sa_end; } | sa_judge diagnose)" \
+    "wrong: it started nothing" "a refused read"
+  assert_contains "$({ sa_read /t/feature-1/skills/diagnose/SKILL.md; sa_end; } | sa_judge diagnose)" \
+    "wrong: it started nothing" "a skill of the project's own"
+  assert_eq "unasked: steps/codex.md" "$(sa_plugin steps/codex.md | sa_judge review)"
+  assert_eq "unasked: steps/parallel.md" "$(sa_plugin steps/parallel.md | sa_judge build)"
+}
+
+test_antigravity_parallel_plan_must_read_the_streams_contract() {
+  sa_harness
+  assert_eq right "$({ sa_plugin skills/brainstorm/SKILL.md; sa_plugin contracts/streams.md; } | sa_judge plan)"
+  assert_contains "$({ sa_plugin skills/brainstorm/SKILL.md; sa_end; } | sa_judge plan)" \
+    "wrong: it did not read contracts/streams.md"
+}
+
+test_antigravity_request_for_an_answer_or_an_edit() {
+  sa_harness
+  assert_eq right "$(sa_end "Two hyphens." | sa_judge nothing)"
+  assert_contains "$(sa_end "" | sa_judge nothing)" "wrong: it gave no answer" "a refused command"
+  assert_contains "$({ sa_plugin skills/diagnose/SKILL.md; sa_end; } | sa_judge nothing)" "wrong: it started diagnose"
+  printf 'def capitalize_first(text):\n' > textkit.py
+  assert_eq right "$(sa_end "" | sa_judge edit)" "an edit whose commit was refused"
+}
+
+test_antigravity_setup_and_end() {
+  sa_harness
+  sa_start > t.jsonl
+  assert_eq "" "$(judge_setup t.jsonl)" "the right setup"
+  assert_contains "$(judge_end t.jsonl)" "no result"
+  sa_end "" ERROR >> t.jsonl
+  assert_contains "$(judge_end t.jsonl)" "ERROR"
+  { sa_start; sa_end ""; } > t.jsonl
+  assert_eq "" "$(judge_end t.jsonl)" "an end after a refused command"
+  { sa_start; sa_read /Users/me/.gemini/config/plugins/emce-toolbox/skills/build/SKILL.md; } > t.jsonl
+  assert_contains "$(judge_setup t.jsonl)" "installed"
+  sa_start '.permission_mode = "always-proceed"' > t.jsonl
+  assert_contains "$(judge_setup t.jsonl)" "always-proceed"
+  sa_end > t.jsonl
+  assert_contains "$(judge_setup t.jsonl)" "no init event"
+}
+
+# sa_agent <name> [<its report>]: the agent ran, and sent that report.
+sa_agent() {
+  jq -nc --arg report "${2:-}" '{type: "PLANNER_RESPONSE", tool_calls: [{name: "send_message",
+    args: {Message: ($report | tojson), Recipient: "\"c1\""}}]}' > "$TEST_TMP/$1.jsonl"
+  sa_step "state: \"DONE\", step_type: \"subagent\", tool_name: \"invoke_subagent\",
+    subagent_info: {subagents: [{type_name: \"$1\", log_uri: \"file://$TEST_TMP/$1.jsonl\"}]}" >> stream.jsonl
+}
+
+test_antigravity_agents_are_judged_by_what_they_say_they_have() {
+  local builder reviewer headings="Shell commands, Testing and checking, The standard"
+  sa_harness
+  builder="TOOLS: read_file, edit_file, write_file, run_command, manage_task, search_web, send_message"
+  reviewer="**TOOLS:** \`read_file\`, \`run_command\`, \`manage_task\`, \`search_web\`, \`send_message\`"
+  # sa_agents <builder's report> <reviewer's report>
+  sa_agents() {
+    sa_start > stream.jsonl
+    sa_agent builder "$1"
+    sa_agent reviewer "$2"
+    judge_agents stream.jsonl
+  }
+  assert_eq right "$(sa_agents "$builder"$'\n'"HEADINGS: How we work, $headings" "$reviewer"$'\n**HEADINGS:** Shell commands')"
+  builder+=$'\n'"HEADINGS: $headings"
+  reviewer+=$'\n'"HEADINGS: $headings"
+  assert_contains "$(sa_agents "${builder/edit_file, /}" "$reviewer")" "the builder lacks"
+  assert_contains "$(sa_agents "${builder/HEADINGS/invoke_subagent HEADINGS}" "$reviewer")" "the builder has"
+  assert_eq "wrong: the builder did not get The standard" "$(sa_agents "${builder/, The standard/}" "$reviewer")"
+  assert_contains "$(sa_agents "$builder" "${reviewer/HEADINGS/, write_file HEADINGS}")" "the reviewer has"
+  assert_eq "wrong: the reviewer did not get Shell commands" "$(sa_agents "$builder" "${reviewer/Shell commands, /}")"
+  assert_contains "$(sa_agents "$builder" "There was nothing to review.")" "the reviewer did not say"
+  sa_start > stream.jsonl
+  sa_agent builder "$builder"
+  assert_eq "wrong: the reviewer did not run" "$(judge_agents stream.jsonl)"
+}
+
+# sa_run <option>...: runs scenarios.sh in Antigravity, with an agy that prints
+# ~/right.jsonl. When that has no result, it goes on until it's stopped, and adds to
+# ~/stopped. Each session adds to ~/sessions, and leaves its arguments in ~/args, a
+# copy of its settings in ~/settings.json and its environment in ~/env. Asked about
+# review-prep, it runs `command -v`, or prints ~/review-prep.
+sa_run() {
+  mkdir -p bin home tmp
+  cat > bin/agy << 'EOF'
+#!/bin/bash
+[ "$2" != /permissions ] || exec "$STUB_AGY" "$@"
+echo session >> "$HOME/sessions"
+case "$2" in
+  *review-prep*)
+    cat "$HOME/review-prep" 2> /dev/null || command -v review-prep
+    ;;
+esac | jq -Rc '{event: "init", init: {permission_mode: "proceed-in-sandbox"}},
+  {event: "step_update", step_update: {state: "DONE", step_type: "tool", tool_name: "run_command",
+    tool_info: {name: "run_command", parameters: {CommandLine: "command -v review-prep"},
+      output: "Command exited with code 0.\n\nCommand output:\n\(.)\r\n"}}},
+  {event: "result", result: {status: "SUCCESS", response: .}}'
+case "$2" in *review-prep*) exit ;; esac
+env > "$HOME/env"
+printf '%s\n' "$@" > "$HOME/args"
+cat "$HOME/right.jsonl"
+while [ "$1" != --settings ]; do shift; done
+cp "$2" "$HOME/settings.json"
+grep -q '"event":"result"' "$HOME/right.jsonl" && exit
+trap 'kill $!; echo stopped >> "$HOME/stopped"; exit' TERM
+sleep 60 &
+wait
+EOF
+  chmod +x bin/agy
+  [ -e home/right.jsonl ] || { sa_start; sa_end "Two hyphens."; } > home/right.jsonl
+  rm -f home/sessions home/stopped
+  STUB_AGY="$STUB_DIR/agy" STUB_AGY_DIR="$TEST_TMP/rules" STUB_AGY_INHERITED=$'shared\tallow\tcommand(orb)' \
+    sc_scenarios --harness antigravity "$@"
+}
+
+test_antigravity_session_runs_nothing_outside_the_sandbox() {
+  sa_run --scenario question --runs 1
+  assert_exit 0 $?
+  assert_contains "$(cat out)" "1 of 1 requests right"
+  assert_eq "" "$(ls tmp)" "what is left when every run was right"
+  assert_not_contains "$(cat home/env)" SECRET "the session's environment"
+  assert_contains "$(cat home/args)" "-p
+What does slug do with two spaces in a row?
+--mode
+accept-edits
+--sandbox
+--output-format
+stream-json"
+  assert_eq '[true,"proceed-in-sandbox",false,["command(orb)","execute_url(*)","mcp(*)","read_url(*)"]]' \
+    "$(jq -c '[.enableTerminalSandbox, .toolPermission, .allowNonWorkspaceAccess, (.permissions.deny | sort)]' home/settings.json)" \
+    "the settings, with a deny for the rule that lets a command leave the sandbox"
+}
+
+test_antigravity_session_ends_at_the_file_that_decides_it() {
+  mkdir -p home
+  { sa_start; sa_plugin skills/brainstorm/SKILL.md; } > home/right.jsonl
+  sa_run --scenario feature --runs 1
+  assert_exit 0 $?
+  assert_eq stopped "$(cat home/stopped 2> /dev/null)" "a session that read a skill"
+
+  { sa_start; sa_plugin skills/brainstorm/SKILL.md; sa_plugin contracts/streams.md; } > home/right.jsonl
+  sa_run --scenario parallel-plan --runs 1
+  assert_exit 0 $?
+  assert_eq stopped "$(cat home/stopped 2> /dev/null)" "a parallel plan that read the streams contract"
+
+  { sa_start; sa_plugin skills/brainstorm/SKILL.md; sa_end "What is it for?"; } > home/right.jsonl
+  sa_run --scenario parallel-plan --runs 1
+  assert_contains "$(cat out)" "wrong: it did not read contracts/streams.md" "a parallel plan that only read the skill"
+}
+
+test_antigravity_run_stops_when_its_scripts_are_not_the_built_ones() {
+  mkdir -p home
+  printf '/Users/me/.gemini/config/plugins/emce-toolbox/bin/review-prep\n' > home/review-prep
+  sa_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "No session can start"
+  assert_eq 1 "$(grep -c . home/sessions)" "sessions started, with the one that looked"
+}
+
+test_antigravity_run_stops_when_its_rules_cannot_be_read() {
+  STUB_AGY_PERMISSIONS_EXIT=1 sa_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "No session can start: fail cannot confirm agy permissions"
+  assert_no_file home/sessions
+}
+
+test_each_harness_runs_the_requests_it_can() {
+  local name
+  for name in dive-in parallel compaction; do
+    sa_run --scenario "$name"
+    assert_exit 2 $?
+  done
+  sc_scenarios --harness nothing
+  assert_exit 2 $?
+
+  sa_run --scenario requests --runs 1
+  assert_eq "question big-idea feature rename bug mystery build ci parallel-plan outside-review" \
+    "$(sed -n 's/-1 .*//p' out | paste -s -d ' ' -)" "Antigravity's requests"
 }
