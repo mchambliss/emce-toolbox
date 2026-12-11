@@ -23,6 +23,9 @@ released like the other two.
    step. Where neither can, a review does.
 6. **Simple installs.** Codex's install is two commands, with no step to repeat
    after an update beyond trusting changed hooks.
+7. **The skills keep their guidance.** Past the harness's own tools, paths,
+   settings and commands, every skill keeps its triggers, decisions, workflow,
+   approval gates, review requirements and completion conditions.
 
 ## Non-goals
 
@@ -42,7 +45,8 @@ released like the other two.
 
 - `AGENTS.md`. Scripts run on macOS bash 3.2 and on Linux, with `git`, `jq` and
   `perl`.
-- Nothing under `docs/` is pushed.
+- No pushed branch holds a file under `docs/`. History may keep them, as the
+  pre-push hook says.
 - Codex 0.177.1, on the owner's account and settings, with
   `approvals_reviewer = "auto_review"`.
 
@@ -115,13 +119,14 @@ Each row is a fact of Codex, and what its plugin does about it. The spikes are i
 
 | Codex | So its plugin |
 |---|---|
-| Reads `.codex-plugin/plugin.json`, `skills/` and `hooks/hooks.json` | Has those |
+| Reads a root `plugin.json` in the Agent Plugins schema, and `skills/`. Finds the hooks from that manifest only where `extensions.com.openai.hooks` names them | Has those, and names `./hooks/hooks.json` there |
 | Puts no plugin's `bin/` on the model's path, and gives the model's commands no plugin variable | Its startup text says what `<plugin>` is, and its text runs each script as `"<plugin>/bin/<script>"` |
 | Names a plugin's skills `<plugin>:<skill>`, and resolves a skill's relative paths from its folder | Keeps `emce-toolbox:` for skills, and writes `${CLAUDE_PLUGIN_ROOT}/` as `../../`, as Antigravity's does |
 | Prints a SessionStart hook's output to the model, on startup, resume and compaction, and a SubagentStart hook's to each new subagent. Matches SessionStart on its source | Prints the startup text at SessionStart, a recovery note when the source is `compact`, and the agents' text at SubagentStart |
 | Drops a hook's `args` without a word. Runs a single command string, with `${PLUGIN_ROOT}` filled in | Gives each hook one command string. Its scripts find the plugin from their own path |
 | Cuts hook output to a preview past 2,500 tokens, unless `additionalContextLimit` is `0` | Sets it to `0` on each hook, and keeps its startup text within a budget that a test enforces |
-| Asks the owner to trust each hook, again whenever its script changes | Says so where it says how to install and update |
+| Asks the owner to trust each hook, again whenever its script changes | Says so where it says how to install and update. Its live checks trust only the built plugin's hooks, and take that trust back after |
+| Makes a desktop worktree on a detached HEAD, under `~/.codex/worktrees` | Gives a build started in a worktree with no branch a branch of its own, by a shared rule |
 | Lets no plugin ship agents. A subagent can't be denied edits or a sandbox | Starts its builder and reviewer as plain, fresh subagents that read their agent file. The reviewer stays read-only by its text |
 | Gives a fresh subagent the SubagentStart text and the project's `AGENTS.md`, not the SessionStart text | Prints `habits.md`, `contracts/standard.md`, `harness/worktree.md` and `harness/shell.md` at SubagentStart, to every subagent |
 | Takes a model and an effort in `spawn_agent` only with `fork_turns: "none"` | Starts every subagent fresh, and sets only its effort |
@@ -138,6 +143,15 @@ Each row is a fact of Codex, and what its plugin does about it. The spikes are i
 Codex's outside reviewer is Claude, through `claude-review`. Its own reviewer is
 GPT. Its optional third reviewer is Gemini, through `agy-review`, and the owner
 asks for it as "Gemini reviews".
+
+### A build in a worktree with no branch
+
+Claude Code's desktop app gives a worktree a branch. Codex's makes one on a
+detached HEAD, so a build that starts there has no base branch to write in its
+ledger. The build skill gets a rule for every harness: in a worktree with no
+branch, the build makes its branch there first, with
+`{{in-worktree}}git switch -c "<name>"`. Its `Base:` is the branch the main
+checkout is on, and its `Worktree:` is `already here`.
 
 ### Codex reviews from the other harnesses
 
@@ -173,9 +187,12 @@ Codex's branch is released only after wave 2. Wave 1's text names
 
 **Wave 2, roughly:**
 
-- `bin/codex-usage` reads the session's own log and prints the weekly limit used.
+- `bin/codex-usage` asks Codex's app server, with `account/rateLimits/read`, for
+  the window of 10,080 minutes, and prints the share of it used. A test covers
+  the 80% threshold.
 - The live run settles what wave 1's parallel text could only design: how a
-  stream asks the coordinator a question, how the owner reaches the coordinator
+  stream asks the coordinator a question and gets its answer, which may need a
+  gap of its own beside `message`, how the owner reaches the coordinator
   while it waits, how git comes to ignore a stream's worktree, and which startup
   text a stream gets. A stream needs the Subagents rule, which only SessionStart
   prints in wave 1.
@@ -221,9 +238,11 @@ All on 2026-12-11:
   for Claude Code's hook and Codex's two.
 - **Codex's startup text budget** is 7,600 characters. Its draft is about 7,530,
   against Claude Code's 6,600: it adds the worktree rules and the plugin path.
-- **`.codex-plugin/plugin.json`** over a root `plugin.json`. OpenAI's docs prefer
-  the root file, and keep `.codex-plugin/` as a fallback. Every installed OpenAI
-  plugin and the spikes use `.codex-plugin/`.
+- **A root `plugin.json`,** in the Agent Plugins schema that OpenAI's docs now
+  prefer, with the hooks named under `extensions.com.openai`. `tools/release`
+  already reads it, as it does Antigravity's.
+- **The shared rule for a worktree with no branch,** above. It changes the build
+  skill in every plugin.
 - **`codex exec --sandbox read-only`** replaces the deprecated
   `-c sandbox_mode="read-only"` in Codex reviews.
 - **`-c approvals_reviewer="user"` and `--ignore-rules`** on Codex reviews, as
@@ -242,16 +261,21 @@ Checked on 2026-12-11, with Codex 0.177.1. "Spike n" is a section of
 
 | Fact | Source |
 |---|---|
-| A plugin's manifest may be `.codex-plugin/plugin.json`. Codex finds `skills/` and `hooks/hooks.json` without being told | The installed bundled plugins, another of the owner's plugins, and spikes 1 to 3 |
-| New plugins should use a root `plugin.json`. `.codex-plugin/plugin.json` remains supported as a fallback | https://developers.openai.com/plugins/build/plugins.md |
+| With `.codex-plugin/plugin.json`, Codex finds `skills/` and `hooks/hooks.json` without being told | The installed bundled plugins, another of the owner's plugins, and spikes 1 to 3 |
+| New plugins should use a root `plugin.json` in the Agent Plugins schema. `.codex-plugin/plugin.json` remains supported as a fallback | https://developers.openai.com/plugins/build/plugins.md |
+| With a root `plugin.json`, Codex lists the plugin's skills, and lists its hooks only when `extensions.com.openai.hooks` names `./hooks/hooks.json`. That holds for the standalone CLI and for the one inside the desktop app | Codex's review of this spec, `docs/specs/2026-12-11-codex-harness-review.md`, by `skills/list` and `hooks/list` through `codex app-server`. Running those hooks: task 5.1 |
 | A plugin's `bin/` isn't on the model's path, and the model's commands get neither `PLUGIN_ROOT` nor `CLAUDE_PLUGIN_ROOT` | Spike 1 |
 | A plugin's skill is listed as `<plugin>:<skill>`. A skill's `../../` path resolves from its folder. `${...}` in skill text stays as it is | Spike 2 |
 | A hook's `args` is dropped without a warning. A single command string runs, with `${PLUGIN_ROOT}` filled in | Spike 3 |
 | SessionStart's sources are `startup`, `resume`, `clear`, `compact` and `fork`, and its matcher matches the source. On `/compact` and on an automatic compaction, a hook with no matcher and one matching `compact` both run, and the model gets both outputs | https://learn.chatgpt.com/docs/hooks, and spike 3 |
 | `additionalContextLimit` defaults to 2,500 tokens, past which the model gets a preview. `0` passes all of it | https://learn.chatgpt.com/docs/hooks, and spike 3 |
 | A plugin's hooks run only once trusted. A changed script needs trust again. Trusted hooks run in `codex exec` and in the desktop app | https://learn.chatgpt.com/docs/hooks, spike 3 and desktop 1 |
-| `codex exec` has `--dangerously-bypass-hook-trust`, `--ignore-rules` and `--ephemeral` | `codex exec --help` |
-| `--dangerously-bypass-hook-trust` runs a plugin's untrusted SessionStart and SubagentStart hooks | `unverified`: task 4.1 checks it first |
+| `codex exec` has `--ignore-rules` and `--ephemeral` | `codex exec --help` |
+| `--dangerously-bypass-hook-trust` runs every enabled hook for the run, the owner's unreviewed ones too | https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks |
+| `hooks/list`, through `codex app-server`, gives each hook's hash. Trust is that hash, kept under `[hooks.state]` in `~/.codex/config.toml`. A hook trusted that way runs in `codex exec` | Spike 3 |
+| The desktop app makes a worktree on a detached HEAD, under `$CODEX_HOME/worktrees` | https://learn.chatgpt.com/docs/environments/git-worktrees, and spike 6 |
+| `codex app-server` answers `account/rateLimits/read` with each window's length in minutes | Spike 9, and https://learn.chatgpt.com/docs/app-server |
+| The pre-push hook refuses a branch that holds a file under `docs/`, and lets history keep them | `.git/hooks/pre-push` |
 | A plugin can't ship agents. Agent files in `~/.codex/agents/` work. No setting takes `apply_patch` from an agent, and an agent file can't set `sandbox_mode` | Spike 4, and https://learn.chatgpt.com/docs/agent-configuration/subagents |
 | A fresh subagent gets a SubagentStart hook's plain output, and the project's `AGENTS.md`, not the SessionStart text. Plain subagents have the `agent_type` `default` | Spikes 4 and 5 |
 | `spawn_agent` takes `task_name` (lowercase letters, digits and underscores), `message`, `fork_turns` (`all` by default, or `none`), `model` and `reasoning_effort`. Overrides need `fork_turns: "none"`. Efforts run `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent` | Spike 5 |
@@ -278,9 +302,9 @@ Checked on 2026-12-11, with Codex 0.177.1. "Spike n" is a section of
 
 ## Left to the builder
 
-- How the build reads `takes`, and how the release finds a manifest.
-- How the live checks keep the owner's installed plugin out of a Codex run, and
-  put the owner's Codex setup back after it. They never copy `auth.json`.
+- How the build reads `takes`.
+- How the live checks keep the owner's installed plugin out of a Codex run. They
+  never copy `auth.json`.
 - The names of test functions and helpers, beyond those below.
 - The words of `AGENTS.md`.
 
@@ -297,23 +321,23 @@ Status: draft
 ### Shape
 
 - **`common/` and `<harness>/takes`,** as the design says. `tools/build` owns how
-  they're read and when a build fails. Group 1. Groups 2 and 3 use them.
+  they're read and when a build fails. Group 1. Groups 2 and 4 use them.
 - **`common/lib/startup.sh`:** `startup_text <root> <file>...` prints each
   readable file under `<root>`, with `@ROOT@` filled in with `<root>`, and a blank
   line after each. Group 2 builds it from Claude Code's `hooks/session-start`,
   which then sources it. Codex's `session-start` and `agent-start` use it in
-  group 3.
+  group 4.
 - **`common/lib/codex-check.sh`:** `codex_check`, out of
   `shared/lib/outside-review.sh`. Claude Code's and Antigravity's `review-check`
   source it. Group 2.
 - **`CODEX`,** set by the test runner: the built Codex plugin, at a path with a
-  space, as `ANTIGRAVITY` is. Group 3.
+  space, as `ANTIGRAVITY` is. Group 4.
 - **`tests/harness-codex.sh`:** how Codex starts a session, and how to judge what
-  it did, for `tests/scenarios.sh --harness codex`. Group 4.
+  it did, for `tests/scenarios.sh --harness codex`. Group 5.
 - **`harness_done`,** a new function each `tests/harness-<harness>.sh` defines,
   which `tests/scenarios.sh` calls once as it exits, however it exits. It does
-  nothing in Claude Code and Antigravity. In Codex it puts the owner's setup back.
-  Group 4.
+  nothing in Claude Code and Antigravity. In Codex it takes back what the run
+  added, and only that. Group 5.
 - **New rules and their owners:** what `common/` holds and when a build fails,
   `tools/build`; that a `common/` file has two takers, and the words of three
   harnesses, `tests/test-layers.sh`; that all three plugins share a version,
@@ -329,30 +353,32 @@ Status: draft
 | Task | What | Files |
 |---|---|---|
 | 1.1 | `tools/build` takes files from `common/` | `tools/build`, `tests/test-build.sh` |
-| 1.2 | `tools/release` finds `.codex-plugin/plugin.json` | `tools/release`, `tests/test-release.sh` |
 | 2.1 | Text that two harnesses share moves to `common/`. Shared text gets its new gaps, and `templates/coordination.md` its worktree prefixes and its rewrapped line. Antigravity's subagents follow the new heading | `shared/`, `common/`, both `takes`, both `gaps/`, `antigravity/plugin/harness/shell.md`, `antigravity/plugin/rules/AGENTS.md`, `AGENTS.md`'s "Who gets what", `tests/test-names.sh`, `tests/test-git-steps.sh` for Antigravity's stream commands, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
 | 2.2 | Scripts that two harnesses share move to `common/` | `common/`, both `takes`, both `plugin/bin/`, `claude-code/plugin/hooks/session-start`, `shared/lib/outside-review.sh`, the tests that run them |
-| 2.3 | Codex reviews run with `--sandbox read-only`, `-c approvals_reviewer="user"` and `--ignore-rules` | `common/steps/codex.md`, `tests/stub/codex`, `tests/test-git-steps.sh` |
-| 3.1 | Codex's plugin, but for its hooks. The runner builds it, and the names, commands, manifest and review-check tests cover it | `codex/`, `tests/emce-toolbox.test.sh`, `tests/test-names.sh`, `tests/test-commands.sh`, `tests/test-manifest.sh`, `tests/test-review-check.sh` |
-| 3.2 | Codex's hooks, and its startup budget | `codex/plugin/hooks/`, `tests/test-codex-hooks.sh`, `tests/test-hooks.sh` |
-| 3.3 | The layer test covers three harnesses | `tests/test-layers.sh` |
-| 3.4 | Codex's build, landing and stream commands touch only their worktree | `tests/test-git-steps.sh` |
-| 4.1 | Live checks of requests and agents in Codex | `tests/scenarios.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/harness-codex.sh`, `tests/judge.sh`, `tests/test-scenarios.sh` |
-| 5.1 | The rest of `AGENTS.md`, and version 0.8.0 of all three plugins | `AGENTS.md`, the three manifests |
+| 2.3 | A build started in a worktree with no branch makes its branch, and takes the main checkout's branch as its base | `shared/skills/build/SKILL.md`, `tests/test-git-steps.sh` |
+| 3.1 | Codex reviews run with `--sandbox read-only`, `-c approvals_reviewer="user"` and `--ignore-rules` | `common/steps/codex.md`, `tests/stub/codex`, `tests/test-git-steps.sh` |
+| 4.1 | Codex's plugin, but for its hooks. The runner builds it, and the names, commands, manifest, release and review-check tests cover it | `codex/`, `tests/emce-toolbox.test.sh`, `tests/test-names.sh`, `tests/test-commands.sh`, `tests/test-manifest.sh`, `tests/test-release.sh`, `tests/test-review-check.sh` |
+| 4.2 | Codex's hooks, and its startup budget | `codex/plugin/hooks/`, `tests/test-codex-hooks.sh`, `tests/test-hooks.sh` |
+| 4.3 | The layer test covers three harnesses | `tests/test-layers.sh` |
+| 4.4 | Codex's build, landing and stream commands touch only their worktree | `tests/test-git-steps.sh` |
+| 5.1 | Live checks of requests and agents in Codex | `tests/scenarios.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/harness-codex.sh`, `tests/judge.sh`, `tests/test-scenarios.sh` |
+| 6.1 | The rest of `AGENTS.md`, and version 0.8.0 of all three plugins | `AGENTS.md`, the three manifests |
 
 Tasks 2.1 and 2.2 are refactors: what a session reads changes only as "What
-changes in the other two plugins" says. Task 2.3 is the behavior change. Group 3
-needs groups 1 and 2.
+changes in the other two plugins" says. Tasks 2.3 and 3.1 change behavior. Task
+3.1, a marked risk, is a group of its own. Group 4 needs groups 1 and 2.
 
 ### Marked risks
 
-- **2.3, a security hole:** Codex reviews run on the owner's account. A mistake
+- **3.1, a security hole:** Codex reviews run on the owner's account. A mistake
   lets a reviewer write outside its sandbox.
-- **3.4, data loss:** a Codex session, and a Codex stream, sit in the main
+- **4.4, data loss:** a Codex session, and a Codex stream, sit in the main
   checkout while they work in a worktree. A command that runs in the wrong one
   can stash the owner's work, or delete a worktree's ignored files.
-- **4.1, data loss:** the live checks change the owner's Codex setup. A mistake
-  leaves the owner's own plugin removed or disabled, or a test plugin installed.
+- **5.1, a security hole and data loss:** the live checks change the owner's
+  Codex setup. A mistake runs one of the owner's hooks that nobody reviewed,
+  leaves trust or a test plugin behind, leaves the owner's own plugin disabled,
+  or undoes a change the owner made during the run.
 
 ### Exact values
 
@@ -376,8 +402,8 @@ needs groups 1 and 2.
   | `fail <harness> doesn't fill {{<name>}}, in common/<path>` | Taken Markdown has a gap the harness doesn't fill |
   | `fail {{ starts no gap, in common/<path>` | Taken Markdown has a `{{` that starts no gap |
 
-**`tools/release`:** a manifest is `.claude-plugin/plugin.json`, else
-`.codex-plugin/plugin.json`, else `plugin.json`.
+**`tools/release`** doesn't change. It reads Codex's root `plugin.json` as it
+reads Antigravity's. `tests/test-release.sh` releases a Codex plugin too.
 
 **What moves to `common/`.** Each keeps its path in the built plugin.
 
@@ -410,8 +436,9 @@ it.
 
 **What changes in the other two plugins,** and nothing else does:
 
-- In both: `steps/codex.md`'s two commands; one line of
-  `templates/coordination.md`, which wraps in another place;
+- In both: `steps/codex.md`'s two commands; the build skill's rule for a
+  worktree with no branch; one line of `templates/coordination.md`, which wraps
+  in another place;
   `lib/outside-review.sh`, less `codex_check`; the new `lib/codex-check.sh`, which
   `bin/review-check` sources; the version in the manifest.
 - In Claude Code's: the new `lib/startup.sh`, which `hooks/session-start`
@@ -424,7 +451,8 @@ it.
 
 **`AGENTS.md`'s "Who gets what"** adds `harness/worktree.md`: every session, the
 builder and the reviewer agent, in Antigravity and Codex. Task 2.1 adds it. Task
-5.1 adds Codex's hooks beside Claude Code's, and the rest.
+6.1 adds Codex's hooks beside Claude Code's, that every Codex subagent gets
+`habits.md` and `contracts/standard.md`, the reviewer too, and the rest.
 
 **Codex reviews,** in `common/steps/codex.md`:
 
@@ -435,12 +463,15 @@ builder and the reviewer agent, in Antigravity and Codex. Task 2.1 adds it. Task
 
 **Codex's plugin,** in `codex/plugin/` but where named:
 
-- `.codex-plugin/plugin.json`: `name` `emce-toolbox`; `version` `0.7.4`, until
-  task 5.1; `description` "Design, build and review in one plugin: a spec approved
-  once, builds that run without waiting for the owner, Claude and Gemini reviews,
-  and a fast lane for small changes."; the `author`, `homepage`, `repository` and
-  `license` of the other two; `keywords` `workflow`, `planning`, `code-review`,
-  `claude` and `gemini`. No `skills` or `hooks` field, so Codex finds both.
+- `plugin.json`, at the top: `$schema`
+  `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`; `name`
+  `emce-toolbox`; `version` `0.7.4`, until task 6.1; `description` "Design, build
+  and review in one plugin: a spec approved once, builds that run without waiting
+  for the owner, Claude and Gemini reviews, and a fast lane for small changes.";
+  the `author`, `homepage`, `repository` and `license` of the other two;
+  `keywords` `workflow`, `planning`, `code-review`, `claude` and `gemini`; and
+  `"extensions": {"com.openai": {"hooks": "./hooks/hooks.json"}}`. No `skills`
+  field, so Codex finds them.
 - `hooks/hooks.json`, each hook with `"timeout": 10` and
   `"additionalContextLimit": 0`:
 
@@ -558,28 +589,36 @@ characters, as now, and Codex's, the six files its `session-start` prints, withi
 
 **The live checks** in Codex:
 
-- Task 4.1 first checks that `--dangerously-bypass-hook-trust` runs the built
-  plugin's SessionStart and SubagentStart hooks. If it doesn't, the run trusts
-  them as spike 3 did, and `harness_done` removes that trust.
+- No run passes `--dangerously-bypass-hook-trust`. The run trusts the built
+  plugin's hooks, and no others: it reads `hooks/list` for the sample project,
+  checks that each hook it trusts comes from the built plugin's folder, and adds
+  their hashes under `[hooks.state]`, as spike 3 did.
+- `harness_done` removes the hooks' trust, the test plugin and its marketplace,
+  and turns the owner's own plugin back on if the run turned it off. It removes
+  each entry it added, by name, and nothing else, so a change the owner makes
+  during the run stays.
 - `tests/scenarios.sh --harness codex` runs each request in its own copy of the
   sample project, with the built plugin installed from a local marketplace, as:
 
   ```bash
-  codex exec --json --ephemeral --sandbox workspace-write -c approvals_reviewer="user" --ignore-rules --dangerously-bypass-hook-trust "<request>"
+  codex exec --json --ephemeral --sandbox workspace-write -c approvals_reviewer="user" --ignore-rules "<request>"
   ```
 
   So no command leaves the sandbox. `tests/test-scenarios.sh` checks those flags.
-- The first skill or steps file of the plugin that a session reads is its
-  verdict, and ends it, as in Antigravity. The judge finds it in the `command`
-  of the `command_execution` items.
+- A session's verdict is the plugin files it read, as in Antigravity: the first
+  skill or steps file ends it, but `parallel-plan` goes on until it reads
+  `contracts/streams.md`, or ends. A read counts only when it is a completed
+  `command_execution` item with `exit_code` 0, whose `command` opens a file in
+  the built plugin.
 - It runs every request but `dive-in`, whose commits can't leave the sandbox, and
   `parallel`, which waits for wave 2.
 - `tests/judge.sh` treats a read of `steps/gemini.md` as unasked, as it does
   `steps/codex.md`.
 - `agents` asks a builder and a reviewer, each started as the build skill says,
-  which headings of the startup text they have.
+  which headings of the startup text they have. The reviewer changes no tracked
+  file.
 
-**Version:** `0.8.0`, in all three manifests, from task 5.1.
+**Version:** `0.8.0`, in all three manifests, from task 6.1.
 
 ### Checks
 
@@ -587,6 +626,7 @@ characters, as now, and Codex's, the six files its `session-start` prints, withi
 |---|---|
 | What `common/` and `takes` make, and each new failure | `tests/test-build.sh` |
 | The release finds Codex's manifest | `tests/test-release.sh` |
+| A build in a worktree with no branch gets its branch and base, and lands | `tests/test-git-steps.sh` |
 | Claude Code's and Antigravity's plugins change only as listed | An agent run after group 2, and again at the end: `diff -r` against both plugins built from the wave's base. They differ only as "What changes in the other two plugins" says |
 | Codex reviews keep their sandbox | `tests/test-git-steps.sh` for the commands. An agent run with the owner's settings and rules: a review asked to write a file, and one asked to run `git -c user.name=t tag x`, do neither, first or resumed |
 | Antigravity's builder and reviewer get the worktree rules | `tests/harness-antigravity.sh`'s agents check names "Working in a worktree", and `tests/scenarios.sh --harness antigravity --scenario agents` runs once |
@@ -597,17 +637,24 @@ characters, as now, and Codex's, the six files its `session-start` prints, withi
 | No plugin names another harness's words, and no agent name is left in Codex's | `tests/test-layers.sh` |
 | Codex's build, landing and stream commands touch only their worktree | `tests/test-git-steps.sh`, from the main checkout, with the owner's uncommitted file there and an ignored file in the worktree |
 | Codex's plugin installs, its skills are listed as `emce-toolbox:<skill>`, and requests start the right one | `tests/scenarios.sh --harness codex`, run once by this build |
-| A builder and a reviewer in Codex get their text | `tests/scenarios.sh --harness codex --scenario agents`, run once by this build |
-| The live checks leave the owner's Codex setup as it was | An agent run: `~/.codex/config.toml`, `~/.codex/rules` and `codex plugin list` compare equal before and after, and after a run stopped partway |
+| A builder and a reviewer in Codex get their text, and the reviewer edits nothing | `tests/scenarios.sh --harness codex --scenario agents`, run once by this build |
+| `parallel-plan` passes only after both reads, and a brainstorm that reads the streams contract unasked fails | `tests/test-scenarios.sh`, on hand-written Codex transcripts |
+| The live checks run only the built plugin's hooks, and take back only what they added | An agent run, with an untrusted marker hook of its own where Codex would load it: the plugin's hooks run and the marker's doesn't. Then a change to `~/.codex/config.toml` made during a run is still there after it. Each after a run that passes, one whose setup fails, and one stopped partway |
+| A build runs in Codex | Agent runs of a one-task approved spec with `codex exec`: from a checkout under `~/Development`, and from a detached worktree that `codex exec --worktree` made. The builder's edits, the ledger's place and `Base:`, the reviewed range and the landing are right. The owner's uncommitted file in the main checkout stays, and a worktree that was there before stays |
+| The skills keep their guidance | During the branch review: an agent run compares each of Codex's four built skills with its shared source, once |
 | Claude Code still works | `tests/scenarios.sh --scenario agents` and `--scenario compaction`, each run once by this build |
 | Nothing else broke | The offline tests, on macOS and on Linux |
 
 **Finished** means every task is committed, the checks above pass, and all three
 versions are 0.8.0.
 
-**Hand checks, for the owner,** once wave 1 is merged: run
-`tools/release claude-code` and `tools/release antigravity`, and push `main` with
-both. Update both plugins. Each shows 0.8.0.
+**Hand checks, for the owner,** once wave 1 is merged:
+
+- In the Codex desktop app, in a worktree thread, with the built plugin
+  installed as the live checks install it, build a one-task approved spec. It
+  lands, and the main checkout's own changes stay.
+- Run `tools/release claude-code` and `tools/release antigravity`, and push
+  `main` with both. Update both plugins. Each shows 0.8.0.
 
 ### Inputs most likely to break it
 
@@ -623,4 +670,6 @@ both. Update both plugins. Each shows 0.8.0.
 | A Codex stream's commands, run from the main checkout | In `tests/test-git-steps.sh`: they act on the stream's worktree, and the owner's uncommitted file stays |
 | A stream archived with work not merged, or with an untracked file while `status.showUntrackedFiles` is `no` | In `tests/test-git-steps.sh`: by Codex's text, `worktree remove` or `branch -d` refuses, and the work stays |
 | A Codex review resumed | In `tests/test-git-steps.sh`: the stub `codex` gets `--sandbox read-only`, `approvals_reviewer="user"` and `--ignore-rules` before `resume` |
-| A scenario run stopped partway | `harness_done` runs, by the agent run in Checks |
+| A scenario run stopped partway, or whose setup fails | `harness_done` runs, by the agent run in Checks |
+| A Codex transcript that names a plugin file in a failed command, or in one that never opens it | In `tests/test-scenarios.sh`: not a read |
+| A build started in a worktree on a detached HEAD | In `tests/test-git-steps.sh`: it makes its branch there, writes the main checkout's branch as `Base:` and `already here`, and its landing leaves the worktree |
