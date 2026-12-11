@@ -172,11 +172,12 @@ gs_landing_step() {
     'main checkout' "$GS_REPO" branch thing worktree "$GS_TREE"
 }
 
-# gs_merge [<folder>]: the check and the merge, from the folder the session is in.
-# GS_RC is 99 when the check says to ask.
+# gs_merge [<folder> [<base>]]: the check and the merge, from the folder the
+# session is in. The base is main unless given. GS_RC is 99 when the check says to
+# ask.
 gs_merge() {
   gs_landing_step '4. Check that' '5. Merge' "${1:-}"
-  [ "$GS_OUT" = $'main\n' ] || { GS_RC=99; return 0; }
+  [ "$GS_OUT" = "${2:-main}"$'\n' ] || { GS_RC=99; return 0; }
   gs_landing_step '5. Merge' '6. Only when' "${1:-}"
 }
 
@@ -667,9 +668,9 @@ test_build_in_a_detached_worktree_starts_from_its_branch() {
     "range=$feature..$(git rev-parse thing)" "the branch review's commits"
   gs_work "$(gs_commands "$GS_LANDING" '## Merge' '4. Check that')" base feature
   assert_exit 0 "$GS_RC"
-  gs_landing_step '4. Check that' '5. Merge'
-  assert_eq $'main\n' "$GS_OUT" "the main checkout's branch, which isn't the base, so the build asks"
-  assert_eq "$main" "$(git -C "$GS_REPO" rev-parse main)" "main"
+  gs_merge "" feature
+  assert_exit 99 "$GS_RC"
+  assert_eq "$main" "$(git -C "$GS_REPO" rev-parse main)" "main, which isn't the base"
   assert_eq built "$(cat "$GS_TREE/built")" "the worktree's work"
 }
 
