@@ -124,9 +124,9 @@ worktree would get the owner's changes.
 2. Update the table.
 3. To archive it, kill it with `manage_subagents`, then run
    `git branch -d "<branch>"`, never `-D`. Archive it only if the owner allowed that, you have no more work
-   for it, its report is on `main`, and these print nothing but `!!` lines for
-   ignored files that can be made again or are in `.toolbox/`. Archiving deletes
-   them.
+   for it, any report it owes is on `main`, and these print nothing but `!!` lines
+   for ignored files that can be made again or are in `.toolbox/`. Archiving
+   deletes them.
 
    ```bash
    git log --oneline "main..<branch>"
@@ -139,7 +139,8 @@ worktree would get the owner's changes.
 ## At a pause
 
 1. When every stream has merged, ask one with nothing left to do, such as the spare,
-   to run the full check on `main`. A fix for what it finds is a follow-up.
+   to run the full check on `main`. A fix for what it finds is a follow-up. Once
+   none is left, archive each stream that is still open, the spare too, as above.
 2. If another wave follows, cut it from its sketch in the spec, by the streams
    contract, with what earlier waves built. Write its seam outlines with it. Commit
    them, and have them reviewed as `review.md`, from this file's folder, says, with
