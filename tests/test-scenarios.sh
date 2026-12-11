@@ -520,7 +520,23 @@ test_antigravity_session_ends_at_the_file_that_decides_it() {
   assert_exit 0 $?
   assert_contains "$(cat out)" "1 of 1 requests right" "a parallel plan that read the streams contract later"
   assert_eq stopped "$(cat home/stopped 2> /dev/null)" "a parallel plan that read the streams contract"
+
+  { sa_start; sa_plugin skills/build/SKILL.md; } > home/right.jsonl
+  sa_plugin steps/parallel.md > home/later.jsonl
+  sa_run --scenario parallel --runs 1
+  assert_exit 0 $?
+  assert_contains "$(cat out)" "1 of 1 requests right" "a parallel build that read the build skill first"
+  assert_eq stopped "$(cat home/stopped 2> /dev/null)" "a parallel build that read its steps"
   rm home/later.jsonl
+
+  sa_plugin skills/diagnose/SKILL.md >> home/right.jsonl
+  sa_run --scenario parallel --runs 1
+  assert_contains "$(cat out)" "wrong: it started build diagnose" "a parallel build that read another skill"
+  assert_eq stopped "$(cat home/stopped 2> /dev/null)" "a parallel build that read another skill"
+
+  { sa_start; sa_plugin skills/build/SKILL.md; sa_end "Built."; } > home/right.jsonl
+  sa_run --scenario parallel --runs 1
+  assert_contains "$(cat out)" "wrong: it started build" "a parallel build that only read the build skill"
 
   { sa_start; sa_plugin skills/brainstorm/SKILL.md; sa_end "What is it for?"; } > home/right.jsonl
   sa_run --scenario parallel-plan --runs 1
@@ -545,7 +561,7 @@ test_antigravity_run_stops_when_its_rules_cannot_be_read() {
 
 test_each_harness_runs_the_requests_it_can() {
   local name
-  for name in dive-in parallel compaction; do
+  for name in dive-in compaction; do
     sa_run --scenario "$name"
     assert_exit 2 $?
   done
@@ -553,6 +569,6 @@ test_each_harness_runs_the_requests_it_can() {
   assert_exit 2 $?
 
   sa_run --scenario requests --runs 1
-  assert_eq "question big-idea feature rename bug mystery build ci parallel-plan outside-review" \
+  assert_eq "question big-idea feature rename bug mystery build ci parallel parallel-plan outside-review" \
     "$(sed -n 's/-1 .*//p' out | paste -s -d ' ' -)" "Antigravity's requests"
 }

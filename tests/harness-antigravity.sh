@@ -8,15 +8,16 @@
 # - The sample project holds the plugin, which replaces an installed one there. But
 #   Antigravity puts only an installed plugin's scripts on the path. So the built
 #   ones come first there, and a session that looks for them runs before any other.
-# - A request's session ends at the first skill or steps file it reads, or for
-#   `parallel-plan` at contracts/streams.md.
+# - A request's session ends at the first skill or steps file it reads. For
+#   `parallel`, the build skill doesn't count. `parallel-plan` ends at
+#   contracts/streams.md.
 # - agents: the builder and the reviewer say which tools they have, and which
 #   headings of the startup text.
 #
 # The sessions stay among the owner's saved conversations.
 
 HARNESS_COMMAND=agy
-HARNESS_SKIPS=$'dive-in\nparallel'
+HARNESS_SKIPS=dive-in
 HARNESS_OTHERS=agents
 
 harness_ready() {
@@ -48,8 +49,8 @@ harness_project() {
 }
 
 # agy_session <project> <stream> <prompt> <end>: runs a session until it ends, or has
-# read `streams`, or a `skill` or steps file. <end> is one of those, or `nothing`.
-# Prints why it proves nothing, if so.
+# read <end>: `skill`, any skill or steps file; `parallel`, any but the build skill;
+# `streams`; or `nothing`. Prints why it proves nothing, if so.
 agy_session() {
   local project=$1 stream=$2 prompt=$3 end=$4 agy why
   : > "$stream"
@@ -75,6 +76,7 @@ has_read() {
   started=" $(judge_started "$2") "
   case "$1" in
     skill) [ "$started" != "  " ] ;;
+    parallel) printf '%s' "$started" | tr -s ' ' '\n' | grep -qvxE '(build|streams)?' ;;
     streams) [[ $started = *" streams "* ]] ;;
     *) return 1 ;;
   esac
@@ -82,7 +84,7 @@ has_read() {
 
 harness_request() {
   local project=$1 expected=$2 prompt=$4 end=skill
-  [ "$expected" != plan ] || end=streams
+  case "$expected" in plan) end=streams ;; parallel) end=parallel ;; esac
   agy_session "$project" "$project.stream.jsonl" "$prompt" "$end"
 }
 
