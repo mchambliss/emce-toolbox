@@ -246,6 +246,9 @@ fetched them from a local repository.
 | A `PreInvocation` hook gets `transcriptPath`, `artifactDirectoryPath` and `cwd`, and can add a system message. Its commands run in the plugin's folder | https://antigravity.google/docs/hooks.md |
 | An agent's file takes `mainAgent`, `subagent` and `tools`. A misspelled tool can hang it | https://antigravity.google/docs/subagents.md |
 | A plugin's subagent can run git commands that write outside the sandbox | A live session |
+| `agy usage --json` gives each weekly limit under `.command.data.groups[].buckets[]`, with `window` and `remaining_fraction` | Ran it |
+| `agy remote-control status` says whether Remote Control runs. It notifies the owner's phone when a turn ends | Ran it, and https://antigravity.google/docs/remote-control.md |
+| On Linux, Claude Code's sandbox blocks Unix sockets only with an optional filter, from `npm install -g @anthropic-ai/sandbox-runtime` | https://code.claude.com/docs/en/sandboxing.md |
 | `git push --atomic` pushes every branch or none, and fails where the server can't | https://git-scm.com/docs/git-push |
 | Claude Code treats a project's `.claude/` as its own settings, and guards edits there | https://code.claude.com/docs/en/permission-modes.md, "Protected paths" |
 | Git can't hold the branches `claude` and `claude/x` together, and the desktop app's prefix here is `claude` | Tried, and the app's settings |
@@ -687,3 +690,139 @@ plugin. `claude plugin list` shows 0.6.0.
 | A `claude` that exits with an error, prints no JSON, resumes another conversation, or is signed out | In `tests/test-claude-review.sh`: one `fail` line each |
 | A review from a worktree, whose git directory is outside it | In `tests/test-claude-review.sh`: the settings protect both |
 | A review that is interrupted | In `tests/test-claude-review.sh`: nothing of Claude Code's is left behind |
+
+## Wave 3 outline
+
+Status: draft
+
+**Size:** Medium, 6 tasks.
+
+### Shape
+
+- **The parallel and Codex procedures** move to `shared/`: `steps/parallel.md`,
+  `steps/codex.md`, `templates/coordination.md` and `templates/stream-start.md`.
+  Gaps cover all that differs, so no procedure is split, and no test for split
+  files is needed. Group 1.
+- **`codex_check`,** in `shared/lib/outside-review.sh`: fails unless Codex is
+  installed and signed in. Both harnesses' `review-check` call it. Group 1.
+- **`claude-review`'s cleanup** serves two reviews at once. Group 2.
+- **New rules and their owners:** how Antigravity starts, watches and ends a stream,
+  its fills; what each harness needs and how to install it, `README.md`.
+- **Unwieldy files and copied code:** none, once `codex_check` is shared.
+- **Tests** of two reviews at once hold a stand-in `claude` open until a file
+  appears, so they wait for a condition.
+
+### Groups
+
+| Task | What | Files |
+|---|---|---|
+| 1.1 | Codex reviews in both plugins | `steps/codex.md`, `shared/lib/outside-review.sh`, both `bin/review-check`, both `gaps/`, `antigravity/plugin/harness/shell.md`, `tests/test-review-check.sh`, `tests/test-claude-review.sh` |
+| 1.2 | Parallel sessions in both plugins | `steps/parallel.md`, `templates/coordination.md`, `templates/stream-start.md`, both `gaps/`, `tests/test-git-steps.sh`, `tests/test-names.sh` |
+| 2.1 | Two Claude reviews at once | `antigravity/plugin/bin/claude-review`, `tests/test-claude-review.sh` |
+| 2.2 | Antigravity's `parallel` request joins the live checks | `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
+| 3.1 | What each harness needs, and how to install and release both | `README.md`, `AGENTS.md` |
+| 3.2 | Version 0.7.0 of both plugins | Both manifests |
+
+### Marked risks
+
+- **1.2, data loss:** ending a stream in Antigravity deletes its worktree, and its
+  branch too unless the stream made one.
+- **2.1, a concurrency bug:** streams review at the same time, and each review cleans
+  up the same folder in the main checkout.
+
+### Exact values
+
+**What changes in Claude Code's plugin,** and nothing else does:
+
+- In `steps/parallel.md`, "Claude reviews alone" becomes "Your own reviewer reviews
+  alone".
+- `bin/review-check` calls `codex_check`, and `lib/outside-review.sh` holds it. Each
+  prints what it did.
+- `plugin.json`'s version, and `README.md`.
+
+**New gaps.** Claude Code's fill is today's words, or nothing where today has none.
+
+| Gap | In | Antigravity's fill says |
+|---|---|---|
+| `start-check` | Parallel, the row on starting streams | Nothing: the row goes |
+| `notify-check` | Parallel, the row on notifications | `agy remote-control status` shows it running, or notifications don't reach the owner's phone |
+| `quota-check` | Parallel, the row on the weekly limit | Every weekly bucket in `agy usage --json` has over 0.2 left, or start nothing unless the owner says so |
+| `quota` | Parallel, wherever the limit is read | `agy usage --json` |
+| `same-turn` | Parallel, on the owner's go | Nothing |
+| `own-id` | Parallel, on the owner's go | Its own conversation id is its session id |
+| `start-streams` | Parallel, on the owner's go | Below |
+| `watch` | Parallel, waking | While a stream is busy, keep one `schedule` timer of 30 minutes running. When it fires, look for a stream that stopped early |
+| `notify` | Parallel, a decision for the owner | End the turn with the decision first, which notifies them |
+| `archive` | Parallel, when a stream finishes | Kill it with `manage_subagents` |
+| `stream-branch` | Coordination, at a stream's start | First `git switch -c "<stream>"`, since ending the stream deletes the branch it was given |
+| `leave-to-merge` | Coordination, merging | Nothing to leave: merge from the worktree |
+
+`message`, `outside` and `in-background` serve here too.
+
+**Starting a stream in Antigravity:** `invoke_subagent` with `TypeName` `"self"`,
+`Role` `"Stream <stream>"`, `Workspace` `"share"`, and as `Prompt` the message in
+`templates/stream-start.md`. It passes no `Model`.
+
+**Codex in Antigravity:** `review-check codex` prints `ok`, `fail codex not
+installed` or `fail not signed in to codex: run codex login`, and its usage becomes
+`review-check claude|codex`. `harness/shell.md` adds `codex` to what runs outside the
+sandbox.
+
+**`claude-review`'s cleanup:** when it ends, it removes each `.claude/.cc-writes` and
+`.claude/` that is empty, whichever review made it, and leaves any that isn't.
+
+**`README.md`** gives, for each harness, what it needs, how to install and update it,
+and the permissions it needs. For Antigravity:
+
+- `agy plugin install https://github.com/mchambliss/emce-toolbox/tree/antigravity`,
+  run again to update. It replaces `emce-toolbox-agy`;
+- `claude`, signed in with a subscription, for Claude reviews. On Linux, also
+  `bubblewrap`, `socat` and the filter from
+  `npm install -g @anthropic-ai/sandbox-runtime`, without which a review can reach
+  programs outside its sandbox;
+- auto mode, or rules that allow `command(git)`, `command(build-status)`,
+  `command(review-prep)`, `command(review-check)` and `command(claude-review)`.
+
+**The push** in `AGENTS.md`, after `tools/release` for each harness:
+
+```bash
+git push --atomic origin main claude-code antigravity
+```
+
+**Version:** `0.7.0`, in both manifests.
+
+### Checks
+
+| Requirement | Check |
+|---|---|
+| Claude Code's plugin changes only as listed | An agent run: `diff -r` against a plugin built from wave 2's last commit |
+| Every path that each plugin's text names is there, with no exceptions left | `tests/test-names.sh` |
+| A stream's commands stay in its worktree, and merge only as they say | `tests/test-git-steps.sh`, over both plugins |
+| `review-check codex`, in each plugin | `tests/test-review-check.sh` and `tests/test-claude-review.sh` |
+| Two Claude reviews at once both finish, and leave nothing | `tests/test-claude-review.sh`, and an agent run of two real ones from two worktrees |
+| A request for parallel sessions starts them | `tests/scenarios.sh --scenario parallel`, for each harness, run once by this build |
+| Antigravity runs a parallel plan | An agent run, in `agy` auto mode, in a throwaway repository with an approved plan of two small streams: both merge into `main`, and nothing is left but `main` |
+| Antigravity's plugin loads | `agy plugin validate --strict .build/antigravity` |
+| Nothing else broke | The offline tests, on macOS and on Linux |
+
+**Finished** means every task is committed, the checks above pass, and both
+versions are 0.7.0.
+
+**Hand checks, for the owner,** once wave 3 is merged:
+
+- Run `tools/release claude-code` and `tools/release antigravity`, and push. Update
+  Claude Code's plugin, and install Antigravity's with the README's command. Both
+  show 0.7.0.
+- In Antigravity's desktop app, ask for a small feature, and run `review-check claude`.
+  The brainstorm skill loads, and the check prints `ok`.
+- Then archive the `emce-toolbox-agy` repository.
+
+### Inputs most likely to break it
+
+| Input | Test |
+|---|---|
+| A stream ended with work that isn't merged | In `tests/test-git-steps.sh`: its branch is still there, by Antigravity's text |
+| A fill that is empty in a table | In `tests/test-names.sh`: the built `steps/parallel.md` has no empty row |
+| Two reviews, the first ending while the second runs | In `tests/test-claude-review.sh`: both print `ok`, and no `.claude/` is left |
+| A `.claude/` that the project keeps, with files in it | In `tests/test-claude-review.sh`: it stays |
+| Codex missing, or signed out | In `tests/test-review-check.sh` and `tests/test-claude-review.sh`: one `fail` line |
