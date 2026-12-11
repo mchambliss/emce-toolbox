@@ -2,6 +2,7 @@
 # the form that Claude Code 2.1.339 writes. Sourced by tests/emce-toolbox.test.sh.
 
 . "$REPO_ROOT/tests/judge.sh"
+. "$REPO_ROOT/tests/harness-claude-code.sh"
 
 # sc_start [jq filter]: the events a session starts with. The filter changes init.
 sc_start() {
