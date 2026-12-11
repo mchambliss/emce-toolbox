@@ -323,10 +323,27 @@ test_antigravity_review_check() {
   assert_eq "$CR_SIGNED_OUT" "$(bash "$ANTIGRAVITY/bin/review-check" claude)" "signed out"
   bash "$ANTIGRAVITY/bin/review-check" claude > /dev/null
   assert_exit 1 "$?"
-  for args in "" agy "claude extra"; do
+  for args in "" agy "claude extra" "codex extra"; do
     # shellcheck disable=SC2086 # each case is split into its arguments
-    assert_eq 'fail usage: review-check claude' "$(bash "$ANTIGRAVITY/bin/review-check" $args)" "[$args]"
+    assert_eq 'fail usage: review-check claude|codex' "$(bash "$ANTIGRAVITY/bin/review-check" $args)" "[$args]"
   done
   bash "$ANTIGRAVITY/bin/review-check" > /dev/null
   assert_exit 1 "$?"
+}
+
+# Signed out of claude, which a Codex review doesn't need.
+test_antigravity_review_check_codex() {
+  cr_setup || return 0
+  export STUB_CODEX_DIR="$TEST_TMP/codex" STUB_CLAUDE_AUTH='{"loggedIn": false}' STUB_CLAUDE_AUTH_EXIT=1
+  CR_OUT=$(bash "$ANTIGRAVITY/bin/review-check" codex)
+  CR_RC=$?
+  cr_expect_fail 'fail codex not installed'
+  ln -s "$STUB_DIR/codex" "$TEST_TMP/stubbin/codex"
+  CR_OUT=$(bash "$ANTIGRAVITY/bin/review-check" codex)
+  CR_RC=$?
+  cr_expect_ok ok
+  export STUB_CODEX_LOGIN_EXIT=1
+  CR_OUT=$(bash "$ANTIGRAVITY/bin/review-check" codex)
+  CR_RC=$?
+  cr_expect_fail 'fail not signed in to codex: run codex login'
 }
