@@ -138,7 +138,7 @@ Each row is a fact of Codex, and what its plugin does about it. The spikes are i
 | Allows 6 subagents at once on the owner's setup, set by `agents.max_concurrent_threads_per_session` | From wave 2, says how to raise it for more than 2 streams |
 | Reports the weekly limit through its app server's `account/rateLimits/read` | From wave 2, asks it there for the parallel checks |
 | Sent the owner's phone no alert | Starts the decision's message with the decision, as Antigravity's does |
-| Reads `.agents/plugins/marketplace.json` before `.claude-plugin/marketplace.json`. A `url` source with a `ref` installs a branch's plugin | From wave 2, has a marketplace file on `main` that points at the branch `codex` |
+| Adds a git repository's marketplace at a branch, with `--ref`, from that branch's `.agents/plugins/marketplace.json`. Without `--ref`, reads `main`, where it would take `.claude-plugin/marketplace.json` and install Claude Code's plugin | From wave 2, its branch `codex` is its own marketplace, and the install names the branch. `main` holds no file of Codex's |
 
 Codex's outside reviewer is Claude, through `claude-review`. Its own reviewer is
 GPT. Its optional third reviewer is Gemini, through `agy-review`, and the owner
@@ -212,8 +212,11 @@ Codex's branch is released only after wave 2. Wave 1's text names
   two-stream plan in Codex.
 - `codex/plugin/steps/gemini.md`, `review-check gemini`, and `agy-review` moved to
   `common/`.
-- `.agents/plugins/marketplace.json` on `main`, with a `url` source at the branch
-  `codex`.
+- `codex/plugin/.agents/plugins/marketplace.json`, named `emce-toolbox`, with one
+  entry: the plugin, from a `local` source at `./`. The branch `codex` is then
+  its own marketplace. The install is
+  `codex plugin marketplace add mchambliss/emce-toolbox --ref codex`, then
+  `codex plugin add emce-toolbox@emce-toolbox`.
 - `README.md` gives Codex's install, update, hook trust, `auto_review` and
   `agents.max_concurrent_threads_per_session`. The push adds `codex`.
 
@@ -233,6 +236,9 @@ All on 2026-12-11:
   characters. Its draft is about 7,530, since it adds the worktree rules and the
   plugin path.
 - The fix to Codex reviews ships with wave 1, not ahead of it.
+- Codex's marketplace file sits on the branch `codex`, not on `main`, and the
+  install names the branch. So neither Antigravity nor a change in the order in
+  which Codex reads marketplace files can bring the wrong plugin in.
 
 ## My own calls
 
@@ -305,7 +311,7 @@ Checked on 2026-12-11, with Codex 0.177.1. "Spike n" is a section of
 | Each session's log holds `rate_limits`, and the weekly limit is the window of 10,080 minutes. A command in the sandbox can read the log while the session runs. `CODEX_THREAD_ID` names the session | Spike 9 |
 | No phone alert reached the owner when a desktop session stopped to ask | Desktop 4 |
 | A thread from `codex exec` didn't show in the desktop app. A subagent showed in its subagents list, live, with no way to message it | Desktop 2d and 3b |
-| A marketplace entry with a `url` source and a `ref` installs the plugin at that branch's root. With both marketplace files on `main`, Codex reads `.agents/plugins/marketplace.json`. With only the Claude file, it installs Claude Code's plugin. `marketplace upgrade` and then `plugin add` refresh a plugin, with or without a new version | Spike 12 |
+| `codex plugin marketplace add <repository> --ref codex` reads the branch's `.agents/plugins/marketplace.json`, and a `local` source at `./` installs the plugin at the branch's root. Without `--ref`, with only the Claude file on `main`, Codex installs Claude Code's plugin. With both files on `main`, it reads `.agents/plugins/marketplace.json`, an order its docs don't promise. `marketplace upgrade`, then `plugin add`, refresh a plugin at its branch, with or without a new version | Spike 12 |
 | A marketplace entry needs `policy.installation`, `policy.authentication` and `category` | https://developers.openai.com/codex/plugins/build |
 | `codex exec --json` prints `item.started` and `item.completed` events. A command is an item of type `command_execution`, with `command`, `aggregated_output`, `exit_code` and `status` | Ran it |
 | `codex exec --sandbox read-only resume -o <file> <id> -` parses. `--sandbox` after `resume` is refused | Ran both |
