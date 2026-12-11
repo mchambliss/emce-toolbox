@@ -5,7 +5,7 @@ A plugin for design, build and review, for Claude Code and for Antigravity.
 - You approve one document, the spec. The build then runs without waiting for you.
 - Plain requests start the right skill. You don't have to name one.
 - Gemini and Claude both review each larger spec and every built branch. Codex can
-  join in both.
+  join in on specs.
 - Small changes skip all of that.
 
 Both plugins work the same way, and are built from one source. Don't run either
@@ -75,12 +75,12 @@ loses Claude Code's built-in rules.
 
 ### What it needs
 
-- The Antigravity CLI, `agy`, signed in, on macOS or Linux, with `git` and `jq`.
+- The Antigravity CLI, `agy` 1.5.27 or later, signed in, on macOS or Linux, with `git` and `jq`.
 - In Antigravity, Gemini is the session's own reviewer and Claude the outside one.
   For Claude's reviews, `claude`, signed in with a subscription. Without it, Gemini
   reviews alone and says so.
-- On Linux, Claude's reviews also need `bubblewrap` and `socat`, or they don't run.
-  The filter from `npm install -g @anthropic-ai/sandbox-runtime` is needed too: without
+- On Linux, Claude's reviews also need `bubblewrap`, `socat` and unprivileged user
+  namespaces allowed, or they don't run. The filter from `npm install -g @anthropic-ai/sandbox-runtime` is needed too: without
   it, a review can reach programs outside its sandbox.
 - A parallel stream is a subagent, so parallel sessions need no desktop app.
 
@@ -145,12 +145,13 @@ The paths are those in a plugin as it's installed.
 | `rules.md`, `habits.md` | The rules and the testing habits. Every session starts with these, the standard, and the rules on models and shell commands |
 | `contracts/` | What each output must be: the standard for design and tests, specs, review findings and the build's ledger. `contracts/streams.md` covers parallel plans and stream outlines |
 | `harness/` | Models, plain shell commands, and the reviewers' sandbox |
-| `hooks/` | Gives sessions and agents the text they start with, and shows an unfinished build after a compaction |
+| `hooks/` | In Claude Code, gives sessions and agents the text they start with, and shows an unfinished build after a compaction. In Antigravity, it holds only `compacted` |
+| `rules/` | In Antigravity, `rules/AGENTS.md` gives sessions and agents the text they start with |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
 | `steps/` | Later stages, read when the session gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
 | `templates/` | The review prompts, and the documents for parallel sessions |
 | `agents/` | The builder and the reviewer. In Claude Code each has its own model, effort and tools. In Antigravity, only its tools |
-| `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks that a reviewer can run, and `agy-review` or `claude-review` runs one in a read-only sandbox |
+| `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules in Claude Code, and that a reviewer can run in Antigravity, and `agy-review` or `claude-review` runs one in a read-only sandbox |
 | `lib/` | What those scripts share |
 
 ## Changing it
