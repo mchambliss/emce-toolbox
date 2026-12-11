@@ -85,6 +85,7 @@ cr_settings() {
   jq -S . << EOF
 {
   "autoMemoryEnabled": false,
+  "permissions": {"allow": ["Bash"], "ask": ["Bash"]},
   "sandbox": {
     "enabled": true, "failIfUnavailable": true,
     "autoAllowBashIfSandboxed": true, "allowUnsandboxedCommands": false,
