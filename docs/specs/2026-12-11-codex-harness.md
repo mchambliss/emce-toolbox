@@ -136,7 +136,7 @@ Each row is a fact of Codex, and what its plugin does about it. The spikes are i
 | Can't start Claude Code's sandbox inside its own | Runs `claude-review`, and from wave 2 `agy-review`, outside its sandbox |
 | Shows subagents in the desktop app, live, but lets the owner message only the session | Runs parallel streams as subagents, which the owner steers through the coordinator |
 | Allows 6 subagents at once on the owner's setup, set by `agents.max_concurrent_threads_per_session` | From wave 2, says how to raise it for more than 2 streams |
-| Records the weekly limit in each session's log | From wave 2, reads it there for the parallel checks |
+| Reports the weekly limit through its app server's `account/rateLimits/read` | From wave 2, asks it there for the parallel checks |
 | Sent the owner's phone no alert | Starts the decision's message with the decision, as Antigravity's does |
 | Reads `.agents/plugins/marketplace.json` before `.claude-plugin/marketplace.json`. A `url` source with a `ref` installs a branch's plugin | From wave 2, has a marketplace file on `main` that points at the branch `codex` |
 
@@ -147,11 +147,23 @@ asks for it as "Gemini reviews".
 ### A build in a worktree with no branch
 
 Claude Code's desktop app gives a worktree a branch. Codex's makes one on a
-detached HEAD, so a build that starts there has no base branch to write in its
-ledger. The build skill gets a rule for every harness: in a worktree with no
-branch, the build makes its branch there first, with
-`{{in-worktree}}git switch -c "<name>"`. Its `Base:` is the branch the main
-checkout is on, and its `Worktree:` is `already here`.
+detached HEAD, from a starting branch the owner picks, so a build that starts
+there has no base branch to write in its ledger. The main checkout's branch is no
+guide: the owner may have started from another, and the landing would then merge
+that branch's commits too.
+
+The build skill gets a rule: in a worktree with no branch, the build finds the
+branch it started from before it builds.
+
+1. `{{in-worktree}}git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads/`
+   lists the local branches at the worktree's commit.
+2. With exactly one, that is its `Base:`. With none or several, it asks the owner
+   which branch it started from.
+3. Then it makes its branch there, with `{{in-worktree}}git switch -c "<name>"`,
+   and its `Worktree:` is `already here`.
+
+Any harness's session can start a build in a worktree with no branch, so the rule
+is shared, though it seldom applies outside Codex.
 
 ### Codex reviews from the other harnesses
 
@@ -201,7 +213,7 @@ Codex's branch is released only after wave 2. Wave 1's text names
 - `codex/plugin/steps/gemini.md`, `review-check gemini`, and `agy-review` moved to
   `common/`.
 - `.agents/plugins/marketplace.json` on `main`, with a `url` source at the branch
-  `codex`, once Antigravity is shown to load nothing from it.
+  `codex`.
 - `README.md` gives Codex's install, update, hook trust, `auto_review` and
   `agents.max_concurrent_threads_per_session`. The push adds `codex`.
 
@@ -217,6 +229,10 @@ All on 2026-12-11:
 - A file that two harnesses need goes in `common/`, and each harness lists what
   it takes.
 - Parallel streams are subagents, in three tiers.
+- Codex's startup text may be larger than Claude Code's: its budget is 7,600
+  characters. Its draft is about 7,530, since it adds the worktree rules and the
+  plugin path.
+- The fix to Codex reviews ships with wave 1, not ahead of it.
 
 ## My own calls
 
@@ -236,8 +252,6 @@ All on 2026-12-11:
 - **Codex's hooks are its own,** and find the plugin from their own path. The
   loop that prints files and fills in `@ROOT@` moves to `common/lib/startup.sh`,
   for Claude Code's hook and Codex's two.
-- **Codex's startup text budget** is 7,600 characters. Its draft is about 7,530,
-  against Claude Code's 6,600: it adds the worktree rules and the plugin path.
 - **A root `plugin.json`,** in the Agent Plugins schema that OpenAI's docs now
   prefer, with the hooks named under `extensions.com.openai`. `tools/release`
   already reads it, as it does Antigravity's.
@@ -298,7 +312,8 @@ Checked on 2026-12-11, with Codex 0.177.1. "Spike n" is a section of
 | In a read-only `codex exec` with the owner's settings, a request to write a file outside the sandbox was approved, and the file was written. With `-c approvals_reviewer="user"`, it wasn't | Ran it |
 | With `-c approvals_reviewer="user"`, the owner's `git -c` allow rule still let a read-only run create a git tag. With `--ignore-rules` too, it didn't | Ran it |
 | `-c` is deprecated | `codex --help` |
-| Antigravity loads no plugin from a `.agents/plugins/marketplace.json` in the project. `agy plugin list` shows no workspace plugin, so it can't tell | `unverified`: wave 2 checks it with a session |
+| In a project with `.agents/plugins/marketplace.json` beside a workspace plugin, an Antigravity 1.5.29 session loaded the plugin, nothing from the file, and gave no warning. `agy plugin list` shows no workspace plugin | Ran `agy -p` in a scratch repository, today |
+| In a worktree on a detached HEAD, `git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads/` lists only the local branches at its commit: one, several, or none once it has moved on. `git branch --points-at HEAD` adds a line for the detached HEAD | Ran both, today |
 
 ## Left to the builder
 
@@ -355,7 +370,7 @@ Status: draft
 | 1.1 | `tools/build` takes files from `common/` | `tools/build`, `tests/test-build.sh` |
 | 2.1 | Text that two harnesses share moves to `common/`. Shared text gets its new gaps, and `templates/coordination.md` its worktree prefixes and its rewrapped line. Antigravity's subagents follow the new heading | `shared/`, `common/`, both `takes`, both `gaps/`, `antigravity/plugin/harness/shell.md`, `antigravity/plugin/rules/AGENTS.md`, `AGENTS.md`'s "Who gets what", `tests/test-names.sh`, `tests/test-git-steps.sh` for Antigravity's stream commands, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
 | 2.2 | Scripts that two harnesses share move to `common/` | `common/`, both `takes`, both `plugin/bin/`, `claude-code/plugin/hooks/session-start`, `shared/lib/outside-review.sh`, the tests that run them |
-| 2.3 | A build started in a worktree with no branch makes its branch, and takes the main checkout's branch as its base | `shared/skills/build/SKILL.md`, `tests/test-git-steps.sh` |
+| 2.3 | A build started in a worktree with no branch finds the branch it started from, or asks the owner, then makes its own | `shared/skills/build/SKILL.md`, `tests/test-git-steps.sh` |
 | 3.1 | Codex reviews run with `--sandbox read-only`, `-c approvals_reviewer="user"` and `--ignore-rules` | `common/steps/codex.md`, `tests/stub/codex`, `tests/test-git-steps.sh` |
 | 4.1 | Codex's plugin, but for its hooks. The runner builds it, and the names, commands, manifest, release and review-check tests cover it | `codex/`, `tests/emce-toolbox.test.sh`, `tests/test-names.sh`, `tests/test-commands.sh`, `tests/test-manifest.sh`, `tests/test-release.sh`, `tests/test-review-check.sh` |
 | 4.2 | Codex's hooks, and its startup budget | `codex/plugin/hooks/`, `tests/test-codex-hooks.sh`, `tests/test-hooks.sh` |
@@ -626,7 +641,7 @@ characters, as now, and Codex's, the six files its `session-start` prints, withi
 |---|---|
 | What `common/` and `takes` make, and each new failure | `tests/test-build.sh` |
 | The release finds Codex's manifest | `tests/test-release.sh` |
-| A build in a worktree with no branch gets its branch and base, and lands | `tests/test-git-steps.sh` |
+| A build in a worktree with no branch takes the branch it started from as its base, and lands only its own commits | `tests/test-git-steps.sh` |
 | Claude Code's and Antigravity's plugins change only as listed | An agent run after group 2, and again at the end: `diff -r` against both plugins built from the wave's base. They differ only as "What changes in the other two plugins" says |
 | Codex reviews keep their sandbox | `tests/test-git-steps.sh` for the commands. An agent run with the owner's settings and rules: a review asked to write a file, and one asked to run `git -c user.name=t tag x`, do neither, first or resumed |
 | Antigravity's builder and reviewer get the worktree rules | `tests/harness-antigravity.sh`'s agents check names "Working in a worktree", and `tests/scenarios.sh --harness antigravity --scenario agents` runs once |
@@ -639,7 +654,7 @@ characters, as now, and Codex's, the six files its `session-start` prints, withi
 | Codex's plugin installs, its skills are listed as `emce-toolbox:<skill>`, and requests start the right one | `tests/scenarios.sh --harness codex`, run once by this build |
 | A builder and a reviewer in Codex get their text, and the reviewer edits nothing | `tests/scenarios.sh --harness codex --scenario agents`, run once by this build |
 | `parallel-plan` passes only after both reads, and a brainstorm that reads the streams contract unasked fails | `tests/test-scenarios.sh`, on hand-written Codex transcripts |
-| The live checks run only the built plugin's hooks, and take back only what they added | An agent run, with an untrusted marker hook of its own where Codex would load it: the plugin's hooks run and the marker's doesn't. Then a change to `~/.codex/config.toml` made during a run is still there after it. Each after a run that passes, one whose setup fails, and one stopped partway |
+| The live checks trust only the built plugin's hooks, keep the owner's trust as it was, and take back only what they added | An agent run, with an untrusted marker hook of its own where Codex would load it: the plugin's hooks run, the marker's doesn't, and the owner's trusted hooks keep their trust. Then a change to `~/.codex/config.toml` made during a run is still there after it. Each after a run that passes, one whose setup fails, and one stopped partway |
 | A build runs in Codex | Agent runs of a one-task approved spec with `codex exec`: from a checkout under `~/Development`, and from a detached worktree that `codex exec --worktree` made. The builder's edits, the ledger's place and `Base:`, the reviewed range and the landing are right. The owner's uncommitted file in the main checkout stays, and a worktree that was there before stays |
 | The skills keep their guidance | During the branch review: an agent run compares each of Codex's four built skills with its shared source, once |
 | Claude Code still works | `tests/scenarios.sh --scenario agents` and `--scenario compaction`, each run once by this build |
@@ -672,4 +687,5 @@ versions are 0.8.0.
 | A Codex review resumed | In `tests/test-git-steps.sh`: the stub `codex` gets `--sandbox read-only`, `approvals_reviewer="user"` and `--ignore-rules` before `resume` |
 | A scenario run stopped partway, or whose setup fails | `harness_done` runs, by the agent run in Checks |
 | A Codex transcript that names a plugin file in a failed command, or in one that never opens it | In `tests/test-scenarios.sh`: not a read |
-| A build started in a worktree on a detached HEAD | In `tests/test-git-steps.sh`: it makes its branch there, writes the main checkout's branch as `Base:` and `already here`, and its landing leaves the worktree |
+| A build started in a detached worktree made from `feature`, which is a commit ahead of `main`, while the main checkout is on `main` | In `tests/test-git-steps.sh`: by the text, its `Base:` is `feature`, its branch review covers only its own commits, its landing stops when the main checkout isn't on `feature`, and the worktree stays |
+| A detached worktree whose commit two branches share, or none | In `tests/test-git-steps.sh`: the text's command lists both, or nothing, so the build asks the owner |
