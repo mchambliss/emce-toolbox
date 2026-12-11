@@ -438,8 +438,9 @@ test_antigravity_agents_are_judged_by_what_they_say_they_have() {
 }
 
 # sa_run <option>...: runs scenarios.sh in Antigravity, with an agy that prints
-# ~/right.jsonl. When that has no result, it goes on until it's stopped, and adds to
-# ~/stopped. Each session adds to ~/sessions, and leaves its arguments in ~/args, a
+# ~/right.jsonl, and then ~/later.jsonl, if there is one, once the runner has looked
+# at what came before. With no result in them, it goes on until it's stopped, and
+# adds to ~/stopped. Each session adds to ~/sessions, and leaves its arguments in ~/args, a
 # copy of its settings in ~/settings.json and its environment in ~/env. Asked about
 # review-prep, it runs `command -v`, or prints ~/review-prep.
 sa_run() {
@@ -460,15 +461,26 @@ esac | jq -Rc '{event: "init", init: {permission_mode: "proceed-in-sandbox"}},
 case "$2" in *review-prep*) exit ;; esac
 env > "$HOME/env"
 printf '%s\n' "$@" > "$HOME/args"
+trap 'kill $! 2> /dev/null; echo stopped >> "$HOME/stopped"; exit' TERM
 cat "$HOME/right.jsonl"
+if [ -e "$HOME/later.jsonl" ]; then
+  looks=$(wc -l < "$HOME/looks")
+  for ((tries = 0; tries < 200; tries++)); do
+    [ "$(wc -l < "$HOME/looks")" -lt "$((looks + 2))" ] || break
+    /bin/sleep 0.1
+  done
+  cat "$HOME/later.jsonl"
+fi
 while [ "$1" != --settings ]; do shift; done
 cp "$2" "$HOME/settings.json"
 grep -q '"event":"result"' "$HOME/right.jsonl" && exit
-trap 'kill $!; echo stopped >> "$HOME/stopped"; exit' TERM
-sleep 60 &
+/bin/sleep 60 &
 wait
 EOF
-  chmod +x bin/agy
+  # The runner sleeps between looks at a session.
+  printf '#!/bin/sh\necho look >> "$HOME/looks"\nexec /bin/sleep "$@"\n' > bin/sleep
+  : > home/looks
+  chmod +x bin/agy bin/sleep
   [ -e home/right.jsonl ] || { sa_start; sa_end "Two hyphens."; } > home/right.jsonl
   rm -f home/sessions home/stopped
   STUB_AGY="$STUB_DIR/agy" STUB_AGY_DIR="$TEST_TMP/rules" STUB_AGY_INHERITED=$'shared\tallow\tcommand(orb)' \
@@ -500,10 +512,12 @@ test_antigravity_session_ends_at_the_file_that_decides_it() {
   assert_exit 0 $?
   assert_eq stopped "$(cat home/stopped 2> /dev/null)" "a session that read a skill"
 
-  { sa_start; sa_plugin skills/brainstorm/SKILL.md; sa_plugin contracts/streams.md; } > home/right.jsonl
+  sa_plugin contracts/streams.md > home/later.jsonl
   sa_run --scenario parallel-plan --runs 1
   assert_exit 0 $?
+  assert_contains "$(cat out)" "1 of 1 requests right" "a parallel plan that read the streams contract later"
   assert_eq stopped "$(cat home/stopped 2> /dev/null)" "a parallel plan that read the streams contract"
+  rm home/later.jsonl
 
   { sa_start; sa_plugin skills/brainstorm/SKILL.md; sa_end "What is it for?"; } > home/right.jsonl
   sa_run --scenario parallel-plan --runs 1
