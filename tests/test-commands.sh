@@ -6,7 +6,7 @@
 # fills in ${CLAUDE_PLUGIN_ROOT} before a session reads the text.
 test_commands_need_no_permission_prompt() {
   local plugin commands found
-  for plugin in "$PLUGIN" "$ANTIGRAVITY"; do
+  for plugin in "$PLUGIN" "$ANTIGRAVITY" "$CODEX"; do
     commands=$(plugin_text "$plugin" | awk '/^ *```/ { code = !code && /```bash$/; next } code')
     assert_contains "$commands" "git worktree add" "the commands"
     found=$(printf '%s\n' "$commands" | grep -E '(^|[;&|]) *([{] |[(])|[$][A-Za-z_?]')

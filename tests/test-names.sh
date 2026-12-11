@@ -23,6 +23,23 @@ test_every_skill_and_agent_the_text_names_exists() {
   # shellcheck disable=SC2046
   nm_skills "$ANTIGRAVITY" $(plugin_text "$ANTIGRAVITY" | tr -s '\n ' ' ' |
     grep -oE '`[a-z][a-z-]*` (skill|agent)' | cut -d '`' -f 2 | sort -u)
+  # shellcheck disable=SC2046
+  nm_skills "$CODEX" $(plugin_text "$CODEX" | grep -oE "$prefix:[a-z][a-z-]*" | cut -d : -f 2 | sort -u)
+}
+
+# Files that wave 2 of the Codex spec adds, which Codex's text already names.
+NM_LATER=" bin/codex-usage steps/gemini.md "
+
+# nm_later <plugin> <path>: whether it is Codex's, and the file one that wave 2
+# adds.
+nm_later() {
+  case "$1:$NM_LATER" in "$CODEX:"*" $2 "*) return 0 ;; esac
+  return 1
+}
+
+# nm_has <plugin> <path>: the plugin holds the file, or Codex's waits for it.
+nm_has() {
+  nm_later "$1" "$2" || assert_file "$1/$2"
 }
 
 # nm_paths <before> <after>: each path on stdin between the two patterns, even
@@ -38,11 +55,11 @@ nm_files() {
   local plugin=$1 named file path
   named=$(cat "$plugin"/{rules,habits}.md | nm_paths "$2" '')
   assert_contains "$named" "steps/parallel.md" "files the rules name"
-  for path in $named; do assert_file "$plugin/$path"; done
+  for path in $named; do nm_has "$plugin" "$path"; done
 
   named=$(cat "$plugin"/skills/*/SKILL.md | nm_paths "$3" '')
   assert_contains "$named" "steps/review.md" "files the skills name"
-  for path in $named; do assert_file "$plugin/$path"; done
+  for path in $named; do nm_has "$plugin" "$path"; done
 
   NM_STEPS=" "
   for file in "$plugin"/steps/*.md; do
@@ -61,12 +78,22 @@ nm_files() {
 test_every_file_the_text_names_exists() {
   nm_files "$PLUGIN" '@ROOT@/' '[$][{]CLAUDE_PLUGIN_ROOT[}]/'
   nm_files "$ANTIGRAVITY" '[.][.]/' '[.][.]/[.][.]/'
+  nm_files "$CODEX" '@ROOT@/' '[.][.]/[.][.]/'
+}
+
+# Codex's text names a file anywhere as <plugin>/<path>.
+test_every_file_codex_names_by_the_plugins_path_exists() {
+  local named path
+  named=$(plugin_text "$CODEX" | nm_paths '<plugin>/' '')
+  assert_contains "$named" "agents/reviewer.md" "files named by the plugin's path"
+  assert_contains "$named" "bin/review-prep" "scripts named by the plugin's path"
+  for path in $named; do nm_has "$CODEX" "$path"; done
 }
 
 # A gap can hold a whole row of a table, and have an empty fill.
 test_no_row_of_the_parallel_tables_is_empty() {
   local plugin
-  for plugin in "$PLUGIN" "$ANTIGRAVITY"; do
+  for plugin in "$PLUGIN" "$ANTIGRAVITY" "$CODEX"; do
     assert_eq "" "$(awk '
       /^ *\|[ |]*$/ { print "line " NR " is an empty row" }
       /^ *\|/ { if (row && blank) print "a blank line splits the table at line " NR; row = 1; blank = 0; rows++; next }
@@ -89,8 +116,9 @@ test_antigravity_includes_the_startup_text() {
 }
 
 # nm_scripts <plugin>: the script names at the start of each command in its text,
-# after "block" or "backticks" for where they are. A script has a hyphen in its
-# name, and no other command in the text has one.
+# after "block" or "backticks" for where they are, and after "path" those it names
+# by the plugin's path, as Codex's does. A script has a hyphen in its name, and no
+# other command in the text has one.
 nm_scripts() {
   local text
   text=$(plugin_text "$1")
@@ -103,23 +131,30 @@ nm_scripts() {
       }'
     printf '%s\n' "$text" | grep -oE '`([^`]*&& )?[a-z]+(-[a-z]+)+[` ]' |
       sed -E 's/[` ]$//; s/^.*(`|&& )/backticks /'
+    printf '%s\n' "$text" | grep -oE '"<plugin>/bin/[a-z]+(-[a-z]+)+"' | sed -E 's/^"<plugin>.bin./path /; s/"$//'
   } | grep -E ' [a-z]+(-[a-z]+)+$' | grep -vE ' (must|should)-fix$' | sort -u
 }
 
-# nm_has_scripts <plugin> <outside review>: every script that its text names
-# exists.
+# nm_has_scripts <plugin> <line>...: its text names scripts as those lines say,
+# and every script that it names exists.
 nm_has_scripts() {
-  local names name
-  names=$(nm_scripts "$1")
-  assert_contains "$names" "block $2" "scripts in command blocks"
-  assert_contains "$names" "backticks build-status" "scripts in backticks"
-  assert_contains "$names" "backticks review-prep" "scripts in backticks that may follow another command"
+  local plugin=$1 names name line
+  shift
+  names=$(nm_scripts "$plugin")
+  for line in "$@"; do assert_contains "$names" "$line" "scripts in the text of $plugin"; done
   for name in $(printf '%s\n' "$names" | sed 's/.* //' | sort -u); do
-    [ -x "$1/bin/$name" ] || _fail "the text names $name, and $1/bin/ has no such script"
+    [ -x "$plugin/bin/$name" ] || nm_later "$plugin" "bin/$name" ||
+      _fail "the text names $name, and $plugin/bin/ has no such script"
   done
 }
 
 test_every_script_the_text_names_exists() {
-  nm_has_scripts "$PLUGIN" agy-review
-  nm_has_scripts "$ANTIGRAVITY" claude-review
+  nm_has_scripts "$PLUGIN" "block agy-review" "backticks build-status" "backticks review-prep"
+  nm_has_scripts "$ANTIGRAVITY" "block claude-review" "backticks build-status" "backticks review-prep"
+  nm_has_scripts "$CODEX" "path claude-review" "path build-status" "path review-prep"
+}
+
+# Codex puts no plugin's scripts on the path.
+test_codex_runs_each_script_by_its_path() {
+  assert_eq "" "$(nm_scripts "$CODEX" | grep '^block ')" "scripts that Codex's commands run by name"
 }

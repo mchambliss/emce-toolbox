@@ -1,5 +1,5 @@
-# Tests for Antigravity's `bin/claude-review` and `bin/review-check`. Sourced by
-# tests/emce-toolbox.test.sh.
+# Tests for `bin/claude-review`, and for the `bin/review-check` of Antigravity and
+# Codex. Sourced by tests/emce-toolbox.test.sh.
 
 CR_SIGNED_OUT='fail not signed in to claude with a subscription: run claude auth login'
 
@@ -389,4 +389,26 @@ test_antigravity_review_check_codex() {
   CR_OUT=$(bash "$ANTIGRAVITY/bin/review-check" codex)
   CR_RC=$?
   cr_expect_fail 'fail not signed in to codex: run codex login'
+}
+
+# Codex's own reviewer is GPT, so its outside reviewer is only Claude.
+test_codex_review_check() {
+  cr_setup || return 0
+  local args
+  export STUB_CODEX_DIR="$TEST_TMP/codex"
+  ln -s "$STUB_DIR/codex" "$TEST_TMP/stubbin/codex" || return 1
+  CR_OUT=$(bash "$CODEX/bin/review-check" claude)
+  CR_RC=$?
+  cr_expect_ok ok
+  export STUB_CLAUDE_AUTH='{"loggedIn": false}' STUB_CLAUDE_AUTH_EXIT=1
+  CR_OUT=$(bash "$CODEX/bin/review-check" claude)
+  CR_RC=$?
+  cr_expect_fail "$CR_SIGNED_OUT"
+  for args in "" codex agy "claude extra"; do
+    # shellcheck disable=SC2086 # each case is split into its arguments
+    CR_OUT=$(bash "$CODEX/bin/review-check" $args)
+    CR_RC=$?
+    cr_expect_fail 'fail usage: review-check claude'
+  done
+  assert_no_file "$STUB_CODEX_DIR"
 }

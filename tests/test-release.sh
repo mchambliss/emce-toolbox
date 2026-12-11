@@ -154,6 +154,20 @@ test_release_finds_a_manifest_at_the_top() {
     "the message, with both manifests"
 }
 
+# Codex's plugin, from a copy of this repository's sources, has its manifest at
+# the top.
+test_release_finds_codexs_manifest() {
+  local version
+  RL_SRC=$(new_repo) || return 1
+  cp -R "$REPO_ROOT/tools" "$REPO_ROOT/shared" "$REPO_ROOT/common" "$REPO_ROOT/codex" "$REPO_ROOT/LICENSE" \
+    "$RL_SRC/" && cp "$REPO_ROOT/README.md" "$RL_SRC/" && rl_commit || return 1
+  version=$(jq -r .version "$REPO_ROOT/codex/plugin/plugin.json")
+  rl_releases codex
+  assert_eq "$version, built from $(rl_git rev-parse HEAD)" "$(rl_git log -1 --format=%B codex --)" "the message"
+  assert_eq "plugin.json
+skills" "$(rl_git ls-tree --name-only codex plugin.json skills .claude-plugin)" "the manifest and the skills"
+}
+
 test_release_usage() {
   rl_setup || return 1
   rl_manifest plugin/plugin.json '{"version": "1.0.0"}'
