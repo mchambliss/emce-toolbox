@@ -765,8 +765,8 @@ The words around a gap stay shared, the "If not" column of the checks included.
 | `start-tool`, `start-settings`, `start-prompt`, `start-more` | Parallel, the step that starts streams, its table's first rows, the name of its prompt row, and its last row | `invoke_subagent`; `TypeName` `"self"`, `Role` `"Stream <stream>"`, `Workspace` `"share"`; `Prompt`; nothing |
 | `woken` | Parallel, before "look for a stream that stopped early" | While a stream is busy, keep one `schedule` timer, with `DurationSeconds` 1800 and `TimerCondition` `"any"`. When it fires, |
 | `notify` | Parallel, a decision for the owner | Start the turn's last message with the decision. The owner's phone hears of it only once every stream has stopped |
-| `archive` | Parallel, when a stream finishes | Kill it with `manage_subagents`, then run `git branch -d "<stream>"`, never `-D` |
-| `stream-branch` | Coordination, at a stream's start | First `git switch -c "<stream>"`, since ending the stream deletes the branch it was given |
+| `archive` | Parallel, when a stream finishes | Kill it with `manage_subagents`, then run `git branch -d "<branch>"`, never `-D` |
+| `stream-branch` | Coordination, at a stream's start | Every stream, the spare too, first runs `git switch -c "wave-<n>-<stream>"`, since ending it deletes the branch it was given. The wave keeps a later stream of the same name apart |
 | `leave-to-merge` | Coordination, merging | Nothing to leave: merge from the worktree |
 
 `in-worktree` goes before every command in `steps/codex.md`. `message`, `outside` and
@@ -844,7 +844,7 @@ versions are 0.7.0.
 | Input | Test |
 |---|---|
 | A stream ended with work that isn't merged | In `tests/test-git-steps.sh`: by Antigravity's text, `git branch -d` refuses, and the branch is still there |
-| A later wave's stream with an earlier one's name | In `tests/test-git-steps.sh`: its branch can be made again |
+| A later wave's stream with the name of an earlier one that is still there | In `tests/test-git-steps.sh`: it makes its own branch |
 | A gap that is a whole table row, with an empty fill | In `tests/test-names.sh`: the built `steps/parallel.md` has no empty row |
 | A `parallel` session that reads the build skill first | In `tests/test-scenarios.sh`: right, once it reads `steps/parallel.md` |
 | Two reviews, the first ending while the second runs | In `tests/test-claude-review.sh`: both print `ok`, and no `.claude/` is left |
