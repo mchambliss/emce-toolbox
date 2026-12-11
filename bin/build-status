@@ -1,0 +1,37 @@
+#!/bin/bash
+# build-status [--here]: prints each unfinished build in this working tree and,
+# from the main checkout, in every linked worktree. --here leaves those out.
+
+limit=8000
+nl=$'\n'
+
+top=$(git rev-parse --show-toplevel 2> /dev/null)
+[ -n "$top" ] || exit 0
+trees=$top
+
+if [ "${1:-}" != --here ] &&
+  [ "$(git rev-parse --path-format=absolute --git-dir)" = "$(git rev-parse --path-format=absolute --git-common-dir)" ]; then
+  # Git lists the main checkout first.
+  trees+=$nl$(git worktree list --porcelain | sed -n 's/^worktree //p' | sed 1d)
+fi
+
+with_ledgers="" without_ledgers=""
+while IFS= read -r tree; do
+  [ -n "$tree" ] || continue
+  for ledger in "$tree"/.toolbox/*/progress.md; do
+    [ -f "$ledger" ] || continue
+    text=$(< "$ledger")
+    case "$nl$text" in *"${nl}Finished: "*) continue ;; esac
+    spec=${text%%"$nl"*}
+    build="Unfinished build in $tree${nl}Spec: ${spec#\# Ledger: }${nl}Ledger: $ledger$nl"
+    with_ledgers+="${with_ledgers:+$nl}$build$nl$text$nl"
+    without_ledgers+="$build$nl"
+  done
+done <<< "$trees"
+
+if [ "${#with_ledgers}" -gt "$limit" ]; then
+  printf '%sRead each ledger in full.\n' "$without_ledgers"
+else
+  printf '%s' "$with_ledgers"
+fi
+exit 0
