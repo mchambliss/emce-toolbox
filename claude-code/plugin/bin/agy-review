@@ -5,8 +5,11 @@
 #   agy-review --prompt <file> --out <file>.md [--resume <conversation>]
 # Prints one line, "ok…" (exit 0) or "fail <reason>" (exit 1). A run writes
 # agy's JSON to <file>.json, the review to <file>.md, and agy's stderr and the
-# result line to <file>.log. Sourcing it runs nothing and defines
-# read_allows and agy_settings.
+# result line to <file>.log.
+#
+# Sourcing it runs nothing. Its tests then call read_allows and agy_settings. The
+# live checks of Antigravity sessions change BASE_DENIES, call check_rules, which
+# exits when it fails, and use the SETTINGS it sets.
 
 set -u
 

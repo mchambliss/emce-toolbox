@@ -20,12 +20,15 @@ HARNESS_SKIPS=$'dive-in\nparallel'
 HARNESS_OTHERS=agents
 
 harness_ready() {
-  local review="$ROOT/claude-code" project="$ROOT/ready" settings why
+  local review="$ROOT/claude-code" project="$ROOT/ready" settings rule denies=() why
   settings=$("$REPO_ROOT/tools/build" claude-code "$review") &&
     settings=$(
       cd "$ROOT" || exit
       . "$review/bin/agy-review"
-      BASE_DENIES=('read_url(*)' 'execute_url(*)' 'mcp(*)')
+      for rule in "${BASE_DENIES[@]}"; do
+        [ "$rule" = 'write_file(*)' ] || denies+=("$rule")
+      done
+      BASE_DENIES=("${denies[@]}")
       check_rules ""
       printf '%s\n' "$SETTINGS"
     ) || { printf '%s\n' "$settings"; return; }
