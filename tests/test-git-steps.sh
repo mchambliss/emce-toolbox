@@ -118,18 +118,25 @@ gs_start() {
   gs_run "$GS_REPO" "$(gs_command "$GS_BUILD" "printf ")
 $(gs_command "$GS_BUILD" 'git worktree add')" name thing
   assert_exit 0 "$GS_RC" || { printf '%s\n' "$GS_OUT"; return 1; }
-  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}mkdir ")" name thing
-  GS_LEDGER=$(awk '/^## The ledger/ { on = 1 } on' "$GS_LEDGER_CONTRACT" | sed -n 's/^`\(\.toolbox\/[^`]*\)`.*/\1/p')
-  GS_LEDGER="$GS_TREE/${GS_LEDGER//<name>/thing}"
-  gs_ledger | grep -v '^Finished' > "$GS_LEDGER"
+  gs_start_ledger
   assert_eq "" "$(git -C "$GS_TREE" status --short)" "status with a new ledger, which a stash would take"
 }
 
-# gs_ledger: the ledger contract's lines, filled in where a script reads them.
+# gs_start_ledger [<base>]: the ledger's folder, made as the build skill says, and
+# the ledger of the build named thing, with no Finished line. Sets GS_LEDGER.
+gs_start_ledger() {
+  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}mkdir ")" name thing
+  GS_LEDGER=$(awk '/^## The ledger/ { on = 1 } on' "$GS_LEDGER_CONTRACT" | sed -n 's/^`\(\.toolbox\/[^`]*\)`.*/\1/p')
+  GS_LEDGER="$GS_TREE/${GS_LEDGER//<name>/thing}"
+  gs_ledger "$@" | grep -v '^Finished' > "$GS_LEDGER"
+}
+
+# gs_ledger [<base>]: the ledger contract's lines, filled in where a script reads
+# them. The base is main unless given.
 gs_ledger() {
   awk '/^## The ledger/ { on = 1 } on && /^```/ { if (code) exit; code = 1; next } code' "$GS_LEDGER_CONTRACT" |
     sed -e 's|<spec path>|docs/specs/thing.md|' -e 's|<the groups this build covers>|groups 1 and 2|' \
-      -e 's|<the branch this one started from>|main|'
+      -e "s|<the branch this one started from>|${1:-main}|"
 }
 
 # gs_move_base: commits a file to main, and none of the owner's work.
@@ -615,6 +622,65 @@ test_landing_a_detached_worktree() {
   assert_eq built "$(cat "$GS_REPO/built")" "the merged file"
 }
 
+# gs_detached <commit>: a repository in a folder whose name holds a space, its main
+# checkout on main, with feature a commit ahead, and a worktree on a detached HEAD
+# at <commit>, as Codex's desktop app makes. Sets GS_REPO and GS_TREE. When the
+# session stays in the main checkout, the owner's work there is an edit and a new
+# file, and GS_OWNED is set.
+gs_detached() {
+  export GIT_CONFIG_GLOBAL=/dev/null
+  GS_REPO=$(new_repo "$TEST_TMP/a b") || return 1
+  GS_TREE="$GS_REPO/$GS_WORKTREES/detached"
+  mkdir -p "$GS_REPO/docs/specs"
+  printf '# Thing\n' > "$GS_REPO/docs/specs/thing.md"
+  gs_commit "$GS_REPO" "The spec" && git -C "$GS_REPO" switch -q -c feature || return 1
+  printf 'feature\n' > "$GS_REPO/feature"
+  gs_commit "$GS_REPO" "The feature" && git -C "$GS_REPO" switch -q main || return 1
+  if [ -n "$GS_CD" ]; then
+    GS_OWNED=yes
+    printf 'mine\n' | tee "$GS_REPO/README.md" > "$GS_REPO/owners"
+  fi
+  git -C "$GS_REPO" worktree add -q --detach "$GS_TREE" "$1"
+}
+
+test_build_in_a_detached_worktree_starts_from_its_branch() {
+  local find switch main feature
+  gs_detached feature || return 1
+  find=$(gs_command "$GS_BUILD" "${GS_CD}git for-each-ref") &&
+    switch=$(gs_command "$GS_BUILD" "${GS_CD}git switch -c") || return 1
+  main=$(git -C "$GS_REPO" rev-parse main)
+  feature=$(git -C "$GS_REPO" rev-parse feature)
+  gs_work "$find"
+  assert_eq $'feature\n' "$GS_OUT" "the branches at the worktree's commit"
+  gs_work "$switch" name thing
+  assert_exit 0 "$GS_RC"
+  assert_eq thing "$(git -C "$GS_TREE" branch --show-current)" "the build's branch"
+  gs_start_ledger feature
+  printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
+
+  cd "$GS_TREE" || return 1
+  assert_contains "$("$GS_PLUGIN/bin/review-prep" branch --ledger "$GS_LEDGER")" \
+    "range=$feature..$(git rev-parse thing)" "the branch review's commits"
+  gs_work "$(gs_commands "$GS_LANDING" '## Merge' '4. Check that')" base feature
+  assert_exit 0 "$GS_RC"
+  gs_landing_step '4. Check that' '5. Merge'
+  assert_eq $'main\n' "$GS_OUT" "the main checkout's branch, which isn't the base, so the build asks"
+  assert_eq "$main" "$(git -C "$GS_REPO" rev-parse main)" "main"
+  assert_eq built "$(cat "$GS_TREE/built")" "the worktree's work"
+}
+
+test_detached_worktree_at_two_branches_or_none() {
+  local find
+  gs_detached main || return 1
+  git -C "$GS_REPO" branch other main || return 1
+  find=$(gs_command "$GS_BUILD" "${GS_CD}git for-each-ref") || return 1
+  gs_work "$find"
+  assert_eq $'main\nother\n' "$GS_OUT" "two branches at the worktree's commit"
+  git -C "$GS_REPO" branch -q -D other && gs_move_base || return 1
+  gs_work "$find"
+  assert_eq $'\n' "$GS_OUT" "no branch at the worktree's commit"
+}
+
 # gs_streams: two streams' worktrees, cut from the same commit. Sets GS_A and GS_B.
 gs_streams() {
   export GIT_CONFIG_GLOBAL=/dev/null
@@ -815,6 +881,7 @@ for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   landing_never_overwrites_the_main_checkout landing_when_the_base_moves_again \
   landing_checks_the_main_checkouts_branch landing_never_deletes_an_unmerged_branch \
   landing_from_inside_the_worktree landing_a_detached_worktree \
+  build_in_a_detached_worktree_starts_from_its_branch detached_worktree_at_two_branches_or_none \
   stream_archive_check_shows_what_the_worktree_still_holds streams_merge_in_turn \
   stream_merge_never_overwrites_an_ignored_file waiting_stream_takes_main; do
   eval "test_antigravity_$gs_test() { gs_antigravity test_$gs_test; }"
