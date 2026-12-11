@@ -10,7 +10,8 @@
 
 **A group or a branch:**
 
-- `must-fix`: it blocks a merge. Every break of the standard is `must-fix`.
+- `must-fix`: it blocks a merge. Every break of the standard is `must-fix`, never
+  `should-fix` or a risk.
 - `should-fix`: worth doing, and it doesn't block.
 
 **A missing check** in a group or a branch:

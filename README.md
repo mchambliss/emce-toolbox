@@ -2,6 +2,7 @@
 
 A plugin for design, build and review, for Claude Code and for Antigravity.
 
+- You provide detailed requirements, or bring an idea you want to flesh out.
 - You approve one document, the spec. The build then runs without waiting for you.
 - Plain requests start the right skill. You don't have to name one.
 - Gemini and Claude both review each larger spec and every built branch. Codex can
