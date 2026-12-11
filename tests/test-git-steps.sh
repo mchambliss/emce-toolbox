@@ -629,14 +629,14 @@ gs_streams() {
   gs_stream a "$GS_A" && gs_stream b "$GS_B"
 }
 
-# gs_stream <stream> <worktree>: a stream's worktree, on the branch that its harness
-# gives it, and then on any that the text has it make.
+# gs_stream <stream> <worktree> [<wave>]: a stream's worktree, on the branch that its
+# harness gives it, and then on any that the text has it make.
 gs_stream() {
   local switch
-  git -C "$GS_REPO" worktree add -q -b "$GS_GIVEN$1" "$2" || return 1
+  git -C "$GS_REPO" worktree add -q -b "$GS_GIVEN${2##*/}" "$2" || return 1
   switch=$(sed -n 's/.*`\(git switch -c [^`]*\)`.*/\1/p' "$GS_COORDINATION")
   [ -n "$switch" ] || return 0
-  gs_run "$2" "$switch" stream "$1"
+  gs_run "$2" "$switch" stream "$1" n "${3:-1}"
   assert_exit 0 "$GS_RC"
 }
 
@@ -653,11 +653,12 @@ gs_archive_check() {
     branch "$1" worktree "$2"
 }
 
-# gs_end_stream <stream> <worktree>: ends it as Antigravity does, and then runs the
-# text's command for its branch.
+# gs_end_stream <worktree>: ends its stream as Antigravity does, and then runs the
+# text's command for its branch. Sets GS_BRANCH, the one it was on.
 gs_end_stream() {
-  git -C "$GS_REPO" worktree remove --force "$2" && git -C "$GS_REPO" branch -q -D "$GS_GIVEN$1" || return 1
-  gs_run "$GS_REPO" "$(sed -n 's/.*`\(git branch -d [^`]*\)`.*/\1/p' "$GS_PARALLEL")" stream "$1"
+  GS_BRANCH=$(git -C "$1" branch --show-current)
+  git -C "$GS_REPO" worktree remove --force "$1" && git -C "$GS_REPO" branch -q -D "$GS_GIVEN${1##*/}" || return 1
+  gs_run "$GS_REPO" "$(sed -n 's/.*`\(git branch -d [^`]*\)`.*/\1/p' "$GS_PARALLEL")" branch "$GS_BRANCH"
 }
 
 test_streams_merge_in_turn() {
@@ -712,27 +713,42 @@ test_waiting_stream_takes_main() {
 gs_unmerged_stream_ends() {
   gs_streams || return 1
   printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
-  gs_archive_check a "$GS_A"
+  gs_archive_check "$(git -C "$GS_A" branch --show-current)" "$GS_A"
   assert_contains "$GS_OUT" " Stream a" "what the check shows of the work"
-  gs_end_stream a "$GS_A" || return 1
+  gs_end_stream "$GS_A" || return 1
   [ "$GS_RC" -ne 0 ] || _fail "git didn't refuse to delete the branch"
-  assert_eq a "$(git -C "$GS_REPO" show a:a)" "the unmerged work"
+  assert_eq a "$(git -C "$GS_REPO" show "$GS_BRANCH:a")" "the unmerged work"
 }
 
 test_antigravity_stream_ended_early_keeps_its_work() { gs_antigravity gs_unmerged_stream_ends; }
 
-gs_later_stream_takes_the_name() {
+gs_merged_stream_ends() {
   gs_streams || return 1
   printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
   gs_stream_merge "$GS_A" '**Merge,**' '**A shared interface'
-  gs_archive_check a "$GS_A"
+  gs_archive_check "$(git -C "$GS_A" branch --show-current)" "$GS_A"
   assert_exit 0 "$GS_RC"
   assert_eq $'\n\n' "$GS_OUT" "what the two checks print"
-  gs_end_stream a "$GS_A" || return 1
+  gs_end_stream "$GS_A" || return 1
   assert_exit 0 "$GS_RC"
+  assert_eq "" "$(git -C "$GS_REPO" branch --list "$GS_BRANCH")" "the branch"
   assert_eq a "$(cat "$GS_REPO/a")" "the merged work"
-  gs_stream a "$GS_A"
-  assert_eq a "$(git -C "$GS_A" branch --show-current)" "the later stream's branch"
+}
+
+test_antigravity_merged_stream_leaves_only_its_work() { gs_antigravity gs_merged_stream_ends; }
+
+# The spare of each wave likely has the same name.
+gs_later_stream_takes_the_name() {
+  local later earlier
+  gs_streams || return 1
+  printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
+  earlier=$(git -C "$GS_A" rev-parse HEAD)
+  later="$GS_REPO/.claude/worktrees/later"
+  gs_stream a "$later" 2
+  printf 'later\n' > "$later/later" && gs_commit "$later" "Stream a, of wave 2"
+  assert_eq "$earlier" "$(git -C "$GS_A" rev-parse HEAD)" "the earlier stream's work"
+  gs_end_stream "$later" || return 1
+  assert_eq later "$(git -C "$GS_REPO" show "$GS_BRANCH:later")" "the later stream's work"
 }
 
 test_antigravity_later_stream_takes_an_earlier_ones_name() { gs_antigravity gs_later_stream_takes_the_name; }
