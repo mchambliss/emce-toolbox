@@ -3,11 +3,11 @@
 RC_G='"Runs the `agy` and `codex` CLIs."'
 RC_USAGE='fail usage: review-check agy|codex'
 
-# rc_setup: stub claude and codex in $TEST_TMP/rcbin, first on PATH.
+# rc_setup: a stub claude and the fake codex in $TEST_TMP/rcbin, first on PATH.
 rc_setup() {
   mkdir -p "$TEST_TMP/rcbin" || return 1
   export RC_CONFIG="$TEST_TMP/rc-config.json"
-  export RC_CODEX_LOG="$TEST_TMP/rc-codex.log"
+  export STUB_CODEX_DIR="$TEST_TMP/codex"
   cat > "$TEST_TMP/rcbin/claude" <<'STUB'
 #!/bin/sh
 if [ "$*" = "auto-mode config" ]; then
@@ -16,15 +16,7 @@ if [ "$*" = "auto-mode config" ]; then
 fi
 exit 64
 STUB
-  cat > "$TEST_TMP/rcbin/codex" <<'STUB'
-#!/bin/sh
-printf '%s\n' "$*" >> "$RC_CODEX_LOG"
-if [ "$*" = "login status" ]; then
-  exit "${RC_CODEX_LOGIN_EXIT:-0}"
-fi
-exit 0
-STUB
-  chmod +x "$TEST_TMP/rcbin/claude" "$TEST_TMP/rcbin/codex" || return 1
+  chmod +x "$TEST_TMP/rcbin/claude" && ln -s "$STUB_DIR/codex" "$TEST_TMP/rcbin/codex" || return 1
   PATH="$TEST_TMP/rcbin:$SAFE_PATH"
   hash -r
 }
@@ -146,7 +138,7 @@ test_review_check_codex_missing() {
 test_review_check_codex_signed_out() {
   rc_setup || return 1
   rc_rules "[$RC_G]" "[$RC_G]"
-  export RC_CODEX_LOGIN_EXIT=1
+  export STUB_CODEX_LOGIN_EXIT=1
   rc_expect 'fail not signed in to codex: run codex login' 1 codex
 }
 
@@ -154,14 +146,14 @@ test_review_check_rules_first() {
   rc_setup || return 1
   rc_rules '["agy only"]' "[$RC_G]"
   rc_expect "$(rc_no_allow codex)" 1 codex
-  assert_eq "" "$(cat "$RC_CODEX_LOG" 2> /dev/null)" "codex log"
+  assert_no_file "$STUB_CODEX_DIR"
 }
 
 test_review_check_agy_ignores_codex() {
   rc_setup || return 1
   rc_rules "[$RC_G]" "[$RC_G]"
   rc_expect ok 0 agy
-  assert_no_file "$RC_CODEX_LOG"
+  assert_no_file "$STUB_CODEX_DIR"
   rm "$TEST_TMP/rcbin/codex"
   PATH="$TEST_TMP/rcbin:$SAFE_PATH"
   hash -r

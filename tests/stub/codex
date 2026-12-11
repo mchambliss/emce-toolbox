@@ -1,0 +1,19 @@
+#!/bin/bash
+# Fake `codex` for the offline tests, driven by STUB_CODEX_* variables. Every call
+# n records, in $STUB_CODEX_DIR: count (n), n.args (one argument per line), and
+# n.cwd (pwd -P).
+#
+#   login status
+#       exits ${STUB_CODEX_LOGIN_EXIT:-0}.
+
+dir=${STUB_CODEX_DIR:?}
+mkdir -p "$dir"
+n=$(($(cat "$dir/count" 2> /dev/null || echo 0) + 1))
+printf '%s\n' "$n" > "$dir/count"
+pwd -P > "$dir/$n.cwd"
+printf '%s\n' "$@" > "$dir/$n.args"
+
+if [ "$*" = 'login status' ]; then
+  exit "${STUB_CODEX_LOGIN_EXIT:-0}"
+fi
+exit 64

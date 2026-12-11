@@ -7,18 +7,13 @@
 
 set -u
 
+. "$(dirname -- "${BASH_SOURCE[0]}")/../lib/outside-review.sh" || exit 1
+
 SHAPE='length == 1 and (.[0] | type == "object"
   and (.allow | type == "array" and all(type == "string"))
   and (.environment | type == "array" and all(type == "string")))'
 NAMES='any(.[0][$list][]; test("(^|[^A-Za-z0-9_-])" + $tool + "([^A-Za-z0-9_-]|$)"; "i"))'
 FIX="add the README's auto mode rules to ~/.claude/settings.json"
-
-# result <line>: prints the line and exits 0 for "ok" or 1.
-result() {
-  printf '%s\n' "$1"
-  [ "$1" = ok ] && exit 0
-  exit 1
-}
 
 # names <list> <config>: succeeds when a rule in <list> names $tool.
 names() {
@@ -41,8 +36,5 @@ printf '%s\n' "$config" | jq -s -e "$SHAPE" > /dev/null 2>&1 \
 names allow "$config" || result "fail no auto mode allow rule names $tool: $FIX"
 names environment "$config" || result "fail no auto mode environment rule names $tool: $FIX"
 
-if [ "$tool" = codex ]; then
-  command -v codex > /dev/null 2>&1 || result 'fail codex not installed'
-  codex login status < /dev/null > /dev/null 2>&1 || result 'fail not signed in to codex: run codex login'
-fi
+[ "$tool" != codex ] || codex_check
 result ok
