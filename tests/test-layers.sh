@@ -2,7 +2,8 @@
 # reach who reads them. Sourced by tests/emce-toolbox.test.sh.
 
 # Whole words, case-sensitive. A new term of one harness joins its list: a product
-# that either plugin may name, or anything else.
+# that any plugin may name, or anything else. A word may be on the lists of two
+# harnesses, and a plugin may name the words on its own.
 LAYERS_CLAUDE_CODE_PRODUCTS=(Claude claude)
 LAYERS_CLAUDE_CODE=(Opus opus Sonnet sonnet Haiku Fable
   EnterWorktree ExitWorktree SendMessage start_session run_in_background
@@ -17,6 +18,29 @@ LAYERS_ANTIGRAVITY=(flash flash_lite
   claude-review SUBAGENT-STOP always_on inheritCustomizations PreInvocation PLUGIN_ROOT
   conversationId rootConversationId "<plugin-root>" waiting_for_dependents
   lastStepTime)
+LAYERS_CODEX_PRODUCTS=(Codex codex GPT)
+LAYERS_CODEX=(spawn_agent followup_task wait_agent fork_turns reasoning_effort apply_patch
+  write_stdin require_escalated CODEX_THREAD_ID codex-usage additionalContextLimit "<plugin>"
+  PLUGIN_ROOT claude-review)
+LAYERS_HARNESSES="claude-code antigravity codex"
+
+# layers_words <harness>: its words but its products, one on each line.
+layers_words() {
+  case "$1" in
+    claude-code) printf '%s\n' "${LAYERS_CLAUDE_CODE[@]}" ;;
+    antigravity) printf '%s\n' "${LAYERS_ANTIGRAVITY[@]}" ;;
+    codex) printf '%s\n' "${LAYERS_CODEX[@]}" ;;
+  esac
+}
+
+# layers_label <harness>: its name in a finding.
+layers_label() {
+  case "$1" in
+    claude-code) printf 'Claude Code' ;;
+    antigravity) printf 'Antigravity' ;;
+    codex) printf 'Codex' ;;
+  esac
+}
 
 # layers_shared <shared folder>: each file that a build takes from it.
 layers_shared() {
@@ -53,27 +77,31 @@ layers_text() {
   ) | LC_ALL=C sort
 }
 
-# layers_resolves <file> <form>: whether the plugin form resolves in that file.
-# Only the startup text fills in @ROOT@. Claude Code fills in CLAUDE_PLUGIN_ROOT
-# in skill and agent text, and Antigravity's build only in a skill's.
+# layers_resolves <harness> <file> <form>: whether the plugin form resolves in that
+# file. Only the startup text fills in @ROOT@, and Codex's holds its shell rule.
+# Claude Code fills in CLAUDE_PLUGIN_ROOT in skill and agent text, and the other
+# builds only in a skill's.
 layers_resolves() {
-  case "$2 $1" in
-    "@ROOT@ rules.md" | "@ROOT@ habits.md" | "CLAUDE_PLUGIN_ROOT skills/"* | \
-      "this file's folder steps/"* | "this file's folder rules/"* | "emce-toolbox: "*) return 0 ;;
+  case "$1 $3 $2" in
+    "codex @ROOT@ harness/shell.md") return 0 ;;
+    *" "harness/* | *" "contracts/*) return 1 ;;
+    *" @ROOT@ rules.md" | *" @ROOT@ habits.md" | *" CLAUDE_PLUGIN_ROOT skills/"* | \
+      *" this file's folder steps/"* | *" this file's folder rules/"* | *" emce-toolbox: "*) return 0 ;;
   esac
   return 1
 }
 
-# layers_findings <shared folder> <plugin>: a line for each harness word in a
-# shared file, even across a line break, and in the plugin, for frontmatter in
+# layers_findings <shared folder> <plugin> <harness>: a line for each harness word
+# in a shared file, even across a line break, and in the plugin, for frontmatter in
 # rules, habits or a contract, and each plugin form where it doesn't resolve.
-# Files in contracts/ and harness/ name no plugin file at all.
+# Files in contracts/ and harness/ name no plugin file, but where a form resolves.
 layers_findings() {
-  local shared=$1 plugin=$2 file text word
+  local shared=$1 plugin=$2 harness=$3 file text word
   while IFS= read -r file; do
     text=$(tr -s '\n ' ' ' < "$shared/$file")
     layers_names "$file" "$text" "Claude Code" "${LAYERS_CLAUDE_CODE_PRODUCTS[@]}" "${LAYERS_CLAUDE_CODE[@]}"
     layers_names "$file" "$text" "Antigravity" "${LAYERS_ANTIGRAVITY_PRODUCTS[@]}" "${LAYERS_ANTIGRAVITY[@]}"
+    layers_names "$file" "$text" "Codex" "${LAYERS_CODEX_PRODUCTS[@]}" "${LAYERS_CODEX[@]}"
   done < <(layers_shared "$shared")
   while IFS= read -r file; do
     case "$file" in
@@ -83,9 +111,10 @@ layers_findings() {
     text=$(tr -s '\n ' ' ' < "$plugin/$file")
     for word in '@ROOT@' 'CLAUDE_PLUGIN_ROOT' "this file's folder" 'emce-toolbox:'; do
       case "$text" in *"$word"*) ;; *) continue ;; esac
+      ! layers_resolves "$harness" "$file" "$word" || continue
       case "$file" in
         contracts/* | harness/*) printf '%s holds %s, and files there name no plugin file\n' "$file" "$word" ;;
-        *) layers_resolves "$file" "$word" || printf "%s holds %s, which doesn't resolve there\n" "$file" "$word" ;;
+        *) printf "%s holds %s, which doesn't resolve there\n" "$file" "$word" ;;
       esac
     done
   done < <(layers_text "$plugin")
@@ -104,6 +133,21 @@ layers_foreign() {
   )
 }
 
+# layers_not_own <plugin> <harness>: a line for each word in the plugin's text or
+# hooks that another harness has, and the plugin's own doesn't.
+layers_not_own() {
+  local plugin=$1 own other words word
+  own=$(layers_words "$2")
+  for other in $LAYERS_HARNESSES; do
+    [ "$other" != "$2" ] || continue
+    words=()
+    while IFS= read -r word; do
+      printf '%s\n' "$own" | grep -qxF -- "$word" || words+=("$word")
+    done < <(layers_words "$other")
+    layers_foreign "$plugin" "$(layers_label "$other")" "${words[@]}"
+  done
+}
+
 # layers_fail: fails the test for each line of stdin.
 layers_fail() {
   local finding
@@ -115,21 +159,39 @@ layers_fail() {
 test_shared_files_name_nothing_of_one_harness() {
   local plugin
   assert_contains "$(layers_shared "$REPO_ROOT/shared")" "contracts/standard.md" "the shared files"
-  for plugin in "$PLUGIN" "$ANTIGRAVITY"; do
-    assert_contains "$(layers_text "$plugin")" "rules.md" "the text of $plugin"
-    layers_fail < <(layers_findings "$REPO_ROOT/shared" "$plugin")
-  done
+  assert_contains "$(layers_text "$PLUGIN")" "rules.md" "the text of $PLUGIN"
+  layers_fail < <(layers_findings "$REPO_ROOT/shared" "$PLUGIN" claude-code)
+  layers_fail < <(layers_findings "$REPO_ROOT/shared" "$ANTIGRAVITY" antigravity)
+  layers_fail < <(layers_findings "$REPO_ROOT/shared" "$CODEX" codex)
 }
 
+# Antigravity's and Codex's builds write forms that only Claude Code fills in.
 test_no_plugin_names_the_others_tools() {
-  layers_fail < <(layers_foreign "$PLUGIN" Antigravity "${LAYERS_ANTIGRAVITY[@]}")
-  layers_fail < <(layers_foreign "$ANTIGRAVITY" "Claude Code" "${LAYERS_CLAUDE_CODE[@]}" \
-    @ROOT@ CLAUDE_PLUGIN_ROOT emce-toolbox:)
+  layers_fail < <(layers_not_own "$PLUGIN" claude-code)
+  layers_fail < <(layers_not_own "$ANTIGRAVITY" antigravity)
+  layers_fail < <(layers_foreign "$ANTIGRAVITY" "Claude Code" @ROOT@ CLAUDE_PLUGIN_ROOT emce-toolbox:)
+  layers_fail < <(layers_not_own "$CODEX" codex)
+  layers_fail < <(layers_foreign "$CODEX" "Claude Code" CLAUDE_PLUGIN_ROOT)
+}
+
+# layers_agent_names <plugin>: each name of the plugin's agents in its text, even
+# across a line break.
+layers_agent_names() {
+  local file
+  while IFS= read -r file; do
+    tr -s '\n ' ' ' < "$1/$file" | grep -oE 'emce-toolbox:(builder|reviewer)' | sed "s|^|$file names |"
+  done < <(layers_text "$1")
+  return 0
+}
+
+# Codex has no plugin agents, so its forms name their files.
+test_codex_names_no_agent() {
+  layers_fail < <(layers_agent_names "$CODEX")
 }
 
 test_built_agents_start_with_their_settings_and_no_gap_is_left() {
   local plugin file
-  for plugin in "$PLUGIN" "$ANTIGRAVITY"; do
+  for plugin in "$PLUGIN" "$ANTIGRAVITY" "$CODEX"; do
     for file in "$plugin"/agents/*.md; do
       assert_eq --- "$(head -n 1 "$file")" "the first line of $file"
     done
@@ -155,6 +217,42 @@ layers_reach() {
 test_each_contract_and_harness_file_reaches_a_reader() {
   layers_reach "$PLUGIN" hooks/session-start hooks/hooks.json
   layers_reach "$ANTIGRAVITY" rules/AGENTS.md
+  layers_reach "$CODEX" hooks/session-start hooks/agent-start hooks/hooks.json
+}
+
+# layers_takers <root>: a line for each file in its common/ that fewer than two
+# harnesses take. A harness's takes are read as tools/build reads them.
+layers_takers() {
+  local root=$1 path harness count
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    count=0
+    for harness in "$root"/*/plugin; do
+      harness=${harness%/plugin}
+      [ -f "$harness/takes" ] || continue
+      grep -v '^[[:space:]]*$' "$harness/takes" | LC_ALL=C sort -u | grep -qxF -- "$path" &&
+        count=$((count + 1))
+    done
+    [ "$count" -ge 2 ] || printf 'common/%s is taken by %s harness(es)\n' "$path" "$count"
+  done < <(layers_shared "$root/common")
+}
+
+test_each_common_file_has_two_takers() {
+  assert_contains "$(layers_shared "$REPO_ROOT/common")" "harness/worktree.md" "the common files"
+  layers_fail < <(layers_takers "$REPO_ROOT")
+}
+
+test_layers_check_finds_a_common_file_with_one_taker() {
+  local root="$TEST_TMP/repo"
+  mkdir -p "$root/common/gaps" "$root/one/plugin" "$root/two/plugin" "$root/three/plugin" "$root/shared" || return 1
+  printf 'x\n' | tee "$root/common/both.md" "$root/common/once.md" "$root/common/twice.md" > "$root/common/gaps/none.md"
+  printf 'both.md\n  \nonce.md\ntwice.md\ntwice.md\n' > "$root/one/takes"
+  printf '\nboth.md\n' > "$root/two/takes"
+  printf 'once.md \n' > "$root/three/takes"
+  printf 'both.md\nonce.md\n' > "$root/shared/takes"
+  assert_eq "common/gaps/none.md is taken by 0 harness(es)
+common/once.md is taken by 1 harness(es)
+common/twice.md is taken by 1 harness(es)" "$(layers_takers "$root")" "the findings"
 }
 
 test_layers_check_finds_each_fault() {
@@ -194,7 +292,11 @@ harness/shell.md holds emce-toolbox:, and files there name no plugin file
 skills/s/SKILL.md holds @ROOT@, which doesn't resolve there
 steps/other.md holds @ROOT@, which doesn't resolve there
 steps/other.md holds CLAUDE_PLUGIN_ROOT, which doesn't resolve there
-templates/t.md holds this file's folder, which doesn't resolve there" "$(layers_findings "$shared" "$plugin")" "the findings"
+templates/t.md holds this file's folder, which doesn't resolve there" "$(layers_findings "$shared" "$plugin" claude-code)" "the findings"
+  assert_not_contains "$(layers_findings "$shared" "$plugin" codex)" "harness/shell.md holds @ROOT@" \
+    "a finding of @ROOT@ in Codex's shell rule"
+  assert_contains "$(layers_findings "$shared" "$plugin" codex)" "steps/other.md holds @ROOT@" \
+    "a finding of @ROOT@ in Codex's steps"
 }
 
 test_layers_check_finds_the_others_tools() {
@@ -209,4 +311,25 @@ hooks.json names SendMessage, of Claude Code
 hooks/compacted names Bash tool, of Claude Code
 hooks/compacted names emce-toolbox:, of Claude Code" \
     "$(layers_foreign "$plugin" "Claude Code" "${LAYERS_CLAUDE_CODE[@]}" emce-toolbox:)" "the findings"
+}
+
+test_layers_check_finds_only_the_words_a_plugin_doesnt_own() {
+  local plugin="$TEST_TMP/plugin"
+  mkdir -p "$plugin/steps" || return 1
+  printf 'Run claude-review with $PLUGIN_ROOT, then `spawn_agent`\nand Opus.\n' > "$plugin/steps/one.md"
+  assert_eq "steps/one.md names Opus, of Claude Code
+steps/one.md names spawn_agent, of Codex" "$(layers_not_own "$plugin" antigravity)" "Antigravity's findings"
+  assert_eq "steps/one.md names Opus, of Claude Code" "$(layers_not_own "$plugin" codex)" "Codex's findings"
+  assert_eq "steps/one.md names claude-review, of Antigravity
+steps/one.md names PLUGIN_ROOT, of Antigravity
+steps/one.md names spawn_agent, of Codex
+steps/one.md names PLUGIN_ROOT, of Codex
+steps/one.md names claude-review, of Codex" "$(layers_not_own "$plugin" claude-code)" "Claude Code's findings"
+}
+
+test_layers_check_finds_an_agent_name_across_a_line() {
+  local plugin="$TEST_TMP/plugin"
+  mkdir -p "$plugin/steps" || return 1
+  printf 'Start the `emce-toolbox:reviewer`\n  agent, after `emce-toolbox:build`.\n' > "$plugin/steps/one.md"
+  assert_eq "steps/one.md names emce-toolbox:reviewer" "$(layers_agent_names "$plugin")" "the findings"
 }
