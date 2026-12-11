@@ -191,6 +191,8 @@ All on 2026-12-10:
   changes keep the two in step.
 - Antigravity's install command names its branch.
 - Wave 2 starts before wave 1 is pushed, whatever The waves says.
+- The plugin doesn't keep Codex from approving its own way out of its sandbox. The
+  owner turns that off in their Codex settings.
 - Kept from the layers spec: shared text keeps Claude Code's own forms for paths
   and skill names, and the build maps them for Antigravity.
 
@@ -253,7 +255,7 @@ fetched them from a local repository.
 | A `schedule` timer wakes a session whose turn has ended. With `TimerCondition` `"any"`, a message cancels it | https://antigravity.google/docs/commands/schedule.md, and a live session's tool definitions |
 | `agy usage` needs the network, so it can't run in Antigravity's sandbox | Ran it with the network denied |
 | Codex 0.175.0 has `exec`, `exec resume`, `-o` and `login status`. `-c sandbox_mode="read-only"` is deprecated, and still works | `codex --help`, and ran it with the network denied |
-| `codex exec` honors the owner's approval settings, so with `approvals_reviewer = "auto_review"` a run in `sandbox_mode="read-only"` wrote a file outside the sandbox. With `-c approval_policy="never"` it couldn't, first or resumed | Tried, with Codex 0.175.0 |
+| `codex exec` honors the owner's approval settings, so with `approvals_reviewer = "auto_review"` a run in `sandbox_mode="read-only"` wrote a file outside the sandbox. With `approvals_reviewer = "user"` it couldn't, first or resumed | Tried, with Codex 0.175.0 |
 | `.claude/.cc-writes` is an empty folder that Claude Code makes again for each sandboxed command. Removing it mid-run did no harm | Tried |
 | On Linux, Claude Code's sandbox blocks Unix sockets only with an optional filter, from `npm install -g @anthropic-ai/sandbox-runtime` | https://code.claude.com/docs/en/sandboxing.md |
 | `git push --atomic` pushes every branch or none, and fails where the server can't | https://git-scm.com/docs/git-push |
@@ -744,9 +746,7 @@ Status: approved 2026-12-10
 
 - In `steps/parallel.md`, "Claude reviews alone" becomes "Your own reviewer reviews
   alone".
-- In `steps/codex.md`, one line wraps in another place, and both `codex exec`
-  commands gain `-c approval_policy="never"` after `sandbox_mode`. Without it, a
-  Codex that approves its own requests can leave its read-only sandbox.
+- In `steps/codex.md`, one line wraps in another place.
 - `bin/review-check` calls `codex_check`, and `lib/outside-review.sh` holds it. Each
   prints what it did.
 - `plugin.json`'s version, and `README.md`.
