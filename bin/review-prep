@@ -3,10 +3,13 @@
 #   review-prep spec --doc <spec> [--wave <n>]
 #   review-prep branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>]
 #   review-prep group --ledger <ledger> --group <n> [--tip <commit>]
+#   review-prep tree [--base <ref>] [--spec <spec>] [--part <text>]
 # For a branch, the ledger gives what isn't passed. For a group, the base is the
-# commit on the ledger's first "Group <n>: from <commit>" line. Prints
-# prompt=<path>, and for a branch or a group range=<base>..<tip>. With a ledger,
-# uncommitted work is a failure.
+# commit on the ledger's first "Group <n>: from <commit>" line. A tree review
+# takes the working tree as it stands: the change since the merge base of <ref>
+# and HEAD, or without --base the whole project. Prints prompt=<path>, and for a
+# branch or a group range=<base>..<tip>. With a ledger, uncommitted work is a
+# failure.
 # On failure it prints one "fail <reason>" line, exits 1 and changes nothing.
 
 set -u
@@ -17,7 +20,7 @@ fail() {
 }
 
 usage() {
-  fail 'usage: review-prep spec --doc <spec> [--wave <n>] | branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>] | group --ledger <ledger> --group <n> [--tip <commit>]'
+  fail 'usage: review-prep spec --doc <spec> [--wave <n>] | branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>] | group --ledger <ledger> --group <n> [--tip <commit>] | tree [--base <ref>] [--spec <spec>] [--part <text>]'
 }
 
 # absolute <file>: its full path, because reviewers start at the top of the
@@ -55,6 +58,34 @@ parallel_plan() {
 # commit <ref>: its full hash, when it names a commit.
 commit() {
   git rev-parse -q --verify "$1^{commit}" 2> /dev/null
+}
+
+# changed_since <commit>: whether the working tree differs from it in a tracked
+# file, or holds a new file that git doesn't ignore.
+changed_since() {
+  local new
+  git -C "$top" diff --quiet "$1" -- 2> /dev/null
+  case $? in
+    0) ;;
+    1) return 0 ;;
+    *) fail "git diff $1 failed" ;;
+  esac
+  new=$(git -C "$top" ls-files --others --exclude-standard 2> /dev/null) || fail "git ls-files failed"
+  [ -n "$new" ]
+}
+
+# tree_scope: sets FILL_SCOPE and FILL_VIEW for a tree review.
+tree_scope() {
+  local start
+  if [ -z "$base" ]; then
+    FILL_SCOPE='the whole project, as the working tree holds it, with new files that git does not ignore. All of it is under review.'
+    FILL_VIEW="At the top of the working tree, \`git ls-files --cached --others --exclude-standard\` lists its files."
+    return
+  fi
+  start=$(git merge-base "$base" HEAD 2> /dev/null) || fail "no common commit of $base and HEAD"
+  changed_since "$start" || fail "nothing changed since $base"
+  FILL_SCOPE="the change from commit \`$start\` to the working tree: commits, uncommitted changes, and new files that git does not ignore. All of it is under review, and nothing else is."
+  FILL_VIEW="At the top of the working tree, \`git log $start..HEAD\` shows any commits, \`git diff $start\` the change to tracked files, and the \`??\` lines of \`git status --short --untracked-files=all\` the new files."
 }
 
 # from_ledger <label>: the text of the ledger's first line that starts with it.
@@ -126,10 +157,10 @@ while [ "$#" -gt 0 ]; do
   case "$kind $1" in
     'spec --doc') doc=$2 ;;
     'spec --wave') wave=$2 ;;
-    'branch --spec') spec=$2 ;;
+    'branch --spec' | 'tree --spec') spec=$2 ;;
     'branch --ledger' | 'group --ledger') ledger=$2 ;;
-    'branch --base') base=$2 ;;
-    'branch --part') part=$2 ;;
+    'branch --base' | 'tree --base') base=$2 ;;
+    'branch --part' | 'tree --part') part=$2 ;;
     'group --group') group=$2 ;;
     'group --tip') tip=$2 ;;
     *) usage ;;
@@ -138,7 +169,7 @@ while [ "$#" -gt 0 ]; do
 done
 case "$kind" in
   spec) [ -n "$doc" ] || usage ;;
-  branch) ;;
+  branch | tree) ;;
   group)
     [ -n "$ledger" ] || usage
     case "$group" in '' | *[!0-9]*) usage ;; esac
@@ -184,9 +215,14 @@ else
   folder="$top/.toolbox/${branch//\//-}"
 fi
 FILL_SPEC='none. Judge the change by its commit messages'
+[ "$kind" != tree ] || FILL_SPEC='none. Judge the work by the standard, and any commits by their messages'
 [ -z "$spec" ] || name_spec "$spec"
 
-if [ "$kind" = group ]; then
+range=""
+if [ "$kind" = tree ]; then
+  tree_scope
+  prompt="$folder/tree/review-tree.md"
+elif [ "$kind" = group ]; then
   base=$(from_ledger "Group $group: from ")
   [ -n "$base" ] || fail "no Group $group line in $ledger"
   tip=${tip:-HEAD}
@@ -204,13 +240,18 @@ else
   [ "$start" != "$end" ] || fail "no commits on this branch since $base"
   prompt="$folder/review-branch.md"
 fi
+if [ "$kind" != tree ]; then
+  range="$start..$end"
+  FILL_SCOPE="the commits \`$range\`, written base..tip. All of them are under review, and nothing else is."
+  FILL_VIEW="\`git log $range\` shows the commits, and \`git diff $range\` the change."
+fi
 if [ -n "$ledger" ]; then
   changes=$(git status --porcelain --untracked-files=normal 2> /dev/null) || fail "git status failed"
   [ -z "$changes" ] || fail "uncommitted work, which the review would miss: see git status"
 fi
 
 part=${part:-$(from_ledger 'Part: ')}
-export FILL_SPEC FILL_RANGE="$start..$end" FILL_PART="${part:-all of it}" FILL_LEDGER="${ledger:+\`$ledger\`}"
+export FILL_SPEC FILL_SCOPE FILL_VIEW FILL_PART="${part:-all of it}" FILL_LEDGER="${ledger:+\`$ledger\`}"
 FILL_LEDGER=${FILL_LEDGER:-none}
 write_prompt "$prompt" branch
-printf 'range=%s\n' "$FILL_RANGE"
+[ -z "$range" ] || printf 'range=%s\n' "$range"

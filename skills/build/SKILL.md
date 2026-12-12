@@ -28,16 +28,19 @@ lines.
 2. Read the spec. Its status must be `approved` or `dive in`. For a wave, that is
    the status of the wave's outline. Otherwise stop, and ask the owner whether it
    is approved. For an outline, read the spec it builds on too.
-3. If the session is already in a worktree with no branch, find the branch the
-   worktree started from. This lists the local branches at its commit:
+3. If the session is already in a worktree, find the branch the worktree started
+   from. This lists the local branches at its commit:
 
    ```bash
    git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads/
    ```
 
-   With exactly one, that branch is the ledger's `Base:`. With none or several,
-   ask the owner which branch the worktree started from. Then make the build's
-   branch there, and the ledger's `Worktree:` is `already here`:
+   On a branch, the list holds the worktree's own branch too. Leave that one out.
+   With exactly one other, that branch is the ledger's `Base:`. With none or
+   several, ask the owner which branch the worktree started from. The ledger's
+   `Worktree:` is `already here`. Then:
+   - on a branch, the build stays on it;
+   - with no branch, make the build's branch there:
 
    ```bash
    git switch -c "<name>"
@@ -125,7 +128,12 @@ yourself. Later builders that fix its findings add none.
        builder, as judgment work;
      - when another round runs, resume the reviewer with `followup_task`, naming
        the fixes' commits. If it is gone, start a fresh one with a new prompt
-       from the command that made the first.
+       from the command that made the first, run again as it was, except that
+       `<plugin>/bin/review-prep group` takes `--tip` with the tip of
+       the first prompt's range. Then add the message the resumed reviewer would get. It names only
+       this group's fixes' commits, which are under review too. With
+       it go each finding so far, what was done about it, and the request to
+       confirm the fixes and report only new `must-fix` problems.
   5. Then add the `done` lines.
 
   A build with one group skips steps 2 to 4: the branch review covers the same
@@ -177,7 +185,7 @@ Stop only for:
    ```
 
    On a conflict, keep what later tasks need, `git add` the files, and run
-   `git revert --continue`.
+   `git revert --continue --no-edit`.
 5. Run the tests for the code the revert touched, and confirm that they pass.
 6. Add the `set aside` line, with the stash's commit in its why. Do the same for
    every task that depends on this one.
@@ -186,10 +194,12 @@ Stop only for:
 
 1. Read `../../steps/review.md` and have the branch reviewed.
 2. When the review is over, with no round running or to come and its last fixes
-   committed, run the full check once, as at Start. If anything that passed at
-   Start fails, give the fix to a builder, as the kind of work it is. Have
-   the fix reviewed by one reviewer subagent (`<plugin>/agents/reviewer.md`), with the prompt from
-   this command. Handle its findings as in step 4 of "After each report".
+   committed, run the full check once, as at Start. Fix every failure except one
+   that a `Ruling:` line recorded at Start as already failing. A check that
+   didn't exist at Start has no such line, so its failure gets fixed. Give the fix
+   to a builder, as the kind of work it is. Have the fix reviewed by one
+   reviewer subagent (`<plugin>/agents/reviewer.md`), with the prompt from this command. Handle its
+   findings as in step 4 of "After each report".
    Then run the full check again.
 
    ```bash

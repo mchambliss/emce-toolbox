@@ -1,30 +1,30 @@
-# Review a branch
+# Review code
 
-- Commits: `@RANGE@`, written base..tip. All of them are under review, and
-  nothing else is.
+- Scope: @SCOPE@
 - Spec: @SPEC@
 - Part of the spec built here: @PART@
 - Ledger: @LEDGER@
 - Working tree: `@TREE@`
 
-`git log @RANGE@` shows the commits, and `git diff @RANGE@` the change. Change
-nothing yourself.
+@VIEW@ Change nothing yourself.
 
 @SANDBOX@
 
-## Before the diff
+## Before you check
 
-Read the spec. It is the authority. What lies outside the part built here is
-built elsewhere: don't report it as missing, but check the interfaces with it.
+When a spec is named above, read it. It is the authority. What lies outside the
+part built here is built elsewhere: don't report it as missing, but check the
+interfaces with it.
 
-Read the code that the change touches and builds on. The code is the
+Read the code that the work under review touches and builds on. The code is the
 architecture.
 
-Read every test file the range adds or changes in full, not only its diff. When
-output is cut off, the rest is unread: open it.
+Read every test file the work under review adds or changes in full, not only its
+diff. In a review of the whole project, read in full instead the test files of
+the code you report on. When output is cut off, the rest is unread: open it.
 
-Read the ledger, the record of the build. For a `Ruling:` line that looks
-wrong, quote it and say what it costs.
+When a ledger is named above, read it: it is the record of the build. For a
+`Ruling:` line that looks wrong, quote it and say what it costs.
 
 The builders worked to the standard:
 
@@ -43,13 +43,13 @@ Grade each finding as the grades for a group or a branch say.
 3. **Integration.** Interfaces that disagree between tasks.
 4. **Marked risks.** Each risk the spec marks for the part built here, and
    whether the code handles it.
-5. **The standard.** Each break of it in code or tests the range adds or
-   changes, code or test helpers in the range that repeat what is outside it or
+5. **The standard.** Each break of it in code or tests the work under review
+   adds or changes, code or test helpers in it that repeat what is outside it or
    each other, and anything left of what the spec removes or merges, such as a
    duplicate rule, an unused parameter or an old test.
-6. **Weak or missing checks.** Hold each test the range adds or changes against
-   "A good test" in the standard: whether it would fail for the fault it names,
-   pins a value someone chose, or copies a shared helper. Then look for
+6. **Weak or missing checks.** Hold each test the work under review adds or
+   changes against "A good test" in the standard: whether it would fail for the
+   fault it names, pins a value someone chose, or copies a shared helper. Then look for
    requirements and real risks that nothing checks.
 
 ## Your report
@@ -66,5 +66,6 @@ Write it in this order and nothing else, in plain words:
    a sandbox can't do, and the full check, which runs after review.
 5. **Approach:** a clearly simpler or sounder approach than the spec's, or `None`.
    It never changes the verdict.
-6. **Tests read:** each test file the range adds or changes, and whether you read
-   it in full.
+6. **Tests read:** each test file the work under review adds or changes, or in a
+   review of the whole project each test file of the code you report on, and
+   whether you read it in full.
