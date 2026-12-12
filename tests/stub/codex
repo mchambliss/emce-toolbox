@@ -5,6 +5,9 @@
 #
 #   login status
 #       exits ${STUB_CODEX_LOGIN_EXIT:-0}.
+#   execpolicy check -r <file>... -- <command>...
+#       prints what the prefix_rule lines of the files decide for the command, as
+#       Codex does, or fails as Codex does on a file it can't read.
 #   exec ... resume ... --sandbox ...
 #       exits 2, as Codex refuses --sandbox after resume.
 #   exec ... (a review)
@@ -20,6 +23,32 @@ printf '%s\n' "$@" > "$dir/$n.args"
 
 if [ "$*" = 'login status' ]; then
   exit "${STUB_CODEX_LOGIN_EXIT:-0}"
+fi
+
+if [ "$1 ${2:-}" = 'execpolicy check' ]; then
+  shift 2
+  files=()
+  while [ "${1:-}" = -r ]; do files+=("$2"); shift 2; done
+  [ "${1:-}" != -- ] || shift
+  if [ "${#files[@]}" = 0 ]; then
+    printf 'error: the following required arguments were not provided:\n  --rules <PATH>\n' >&2
+    exit 2
+  fi
+  for file in "${files[@]}"; do
+    [ -r "$file" ] && continue
+    why='No such file or directory (os error 2)'
+    [ ! -e "$file" ] || why='Permission denied (os error 13)'
+    printf 'Error: failed to read policy at %s\n\nCaused by:\n    %s\n' "$file" "$why" >&2
+    exit 1
+  done
+  sed -n 's/^prefix_rule(pattern=\(\[.*\]\), decision="\([a-z]*\)")$/{"pattern": \1, "decision": "\2"}/p' "${files[@]}" |
+    jq -sc --arg command "$(printf '%s\n' "$@")" '($command | split("\n")) as $words
+      | [.[] | select(.pattern as $p | $words[:($p | length)] == $p)
+      | {prefixRuleMatch: {matchedPrefix: .pattern, decision}}]
+      | if . == [] then {matchedRules: []}
+        else {matchedRules: ., decision: ([.[].prefixRuleMatch.decision]
+          | if index("forbidden") then "forbidden" elif index("prompt") then "prompt" else "allow" end)} end'
+  exit
 fi
 
 out="" prev="" resumed=""

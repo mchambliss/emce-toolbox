@@ -21,7 +21,7 @@ LAYERS_ANTIGRAVITY=(flash flash_lite
 LAYERS_CODEX_PRODUCTS=(Codex codex GPT)
 LAYERS_CODEX=(spawn_agent followup_task wait_agent fork_turns reasoning_effort apply_patch
   write_stdin require_escalated CODEX_THREAD_ID codex-usage additionalContextLimit "<plugin>"
-  PLUGIN_ROOT claude-review PLUGIN_DATA)
+  PLUGIN_ROOT claude-review PLUGIN_DATA codex-rules execpolicy)
 LAYERS_HARNESSES="claude-code antigravity codex"
 
 # layers_words <harness>: its words but its products, one on each line.

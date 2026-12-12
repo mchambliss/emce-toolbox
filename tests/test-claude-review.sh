@@ -391,24 +391,168 @@ test_antigravity_review_check_codex() {
   cr_expect_fail 'fail not signed in to codex: run codex login'
 }
 
+# cr_codex: Codex's plugin by a link whose path needs no quotes, CR_PLUGIN, as its
+# hooks keep one; the fake codex on PATH; and the rules that codex-rules prints for
+# it, in CODEX_HOME.
+cr_codex() {
+  CR_PLUGIN="$TEST_TMP/data/current"
+  export STUB_CODEX_DIR="$TEST_TMP/codex" CODEX_HOME="$TEST_TMP/codex-home"
+  mkdir -p "$TEST_TMP/data" "$CODEX_HOME/rules" && ln -s "$CODEX" "$CR_PLUGIN" &&
+    ln -s "$STUB_DIR/codex" "$TEST_TMP/stubbin/codex" &&
+    bash "$CR_PLUGIN/bin/codex-rules" > "$CODEX_HOME/rules/emce-toolbox.rules" || { _fail cr_codex; return 1; }
+}
+
+# cr_check <args>: Codex's review-check, run by CR_PLUGIN's path from CR_REPO.
+cr_check() {
+  CR_OUT=$(cd "$CR_REPO" && bash "$CR_PLUGIN/bin/review-check" "$@")
+  CR_RC=$?
+}
+
+# cr_missing <command>: what review-check says when no rule lets it run.
+cr_missing() {
+  printf 'fail no rule lets %s run: run %s/bin/codex-rules > %s/rules/emce-toolbox.rules' "$1" "$CR_PLUGIN" "$CODEX_HOME"
+}
+
+# The commands that review-check asks Codex about, one for each rule.
+cr_samples() {
+  printf '%s\n' 'git switch -c wave-1-a' 'git add a' 'git commit -m a' 'git worktree add .worktrees/a -b a HEAD' \
+    'git -c status.showUntrackedFiles=normal worktree remove .worktrees/a' \
+    'git merge --ff-only --no-overwrite-ignore a' 'git rebase main' 'git revert --no-edit a' \
+    'git stash push --include-untracked -m a' 'git branch -d a' 'git -c core.editor=true rebase --continue' \
+    'git -c core.editor=true revert --continue' "$CR_PLUGIN/bin/review-check claude" "$CR_PLUGIN/bin/claude-review --check"
+}
+
+test_codex_rules_prints_the_rule_set_with_the_path_it_was_run_by() {
+  local odd="$TEST_TMP/a\"b\\c"
+  cr_setup || return 0
+  cr_codex || return 0
+  assert_eq "prefix_rule(pattern=[\"git\", \"switch\", \"-c\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"add\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"commit\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"worktree\", \"add\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"-c\", \"status.showUntrackedFiles=normal\", \"worktree\", \"remove\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"merge\", \"--ff-only\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"rebase\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"revert\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"stash\", \"push\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"branch\", \"-d\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"-c\", \"core.editor=true\", \"rebase\", \"--continue\"], decision=\"allow\")
+prefix_rule(pattern=[\"git\", \"-c\", \"core.editor=true\", \"revert\", \"--continue\"], decision=\"allow\")
+prefix_rule(pattern=[\"$CR_PLUGIN/bin/review-check\"], decision=\"allow\")
+prefix_rule(pattern=[\"$CR_PLUGIN/bin/claude-review\"], decision=\"allow\")" \
+    "$(cat "$CODEX_HOME/rules/emce-toolbox.rules")" "the rules, by the link"
+  ln -s "$CODEX" "$odd" || return 1
+  assert_eq "prefix_rule(pattern=[\"$TEST_TMP/a\\\"b\\\\c/bin/claude-review\"], decision=\"allow\")" \
+    "$(bash "$odd/bin/codex-rules" | tail -n 1)" "a rule for a path with a quote and a backslash"
+}
+
 # Codex's own reviewer is GPT, so its outside reviewer is only Claude.
 test_codex_review_check() {
-  cr_setup || return 0
   local args
-  export STUB_CODEX_DIR="$TEST_TMP/codex"
-  ln -s "$STUB_DIR/codex" "$TEST_TMP/stubbin/codex" || return 1
-  CR_OUT=$(bash "$CODEX/bin/review-check" claude)
-  CR_RC=$?
+  cr_setup || return 0
+  cr_codex || return 0
+  cr_check claude
   cr_expect_ok ok
+  assert_eq "execpolicy check -r $CODEX_HOME/rules/emce-toolbox.rules -- git switch -c wave-1-a" \
+    "$(paste -sd ' ' - < "$STUB_CODEX_DIR/1.args")" "the first command checked"
+  assert_eq "$(cr_samples)" "$(for args in $(seq 14); do sed '1,/^--$/d' "$STUB_CODEX_DIR/$args.args" | paste -sd ' ' -; done)" \
+    "the commands checked"
   export STUB_CLAUDE_AUTH='{"loggedIn": false}' STUB_CLAUDE_AUTH_EXIT=1
-  CR_OUT=$(bash "$CODEX/bin/review-check" claude)
-  CR_RC=$?
+  cr_check claude
   cr_expect_fail "$CR_SIGNED_OUT"
-  for args in "" codex agy "claude extra"; do
+  STUB_CODEX_DIR="$TEST_TMP/codex-usage"
+  for args in "" codex agy gemini "claude extra"; do
     # shellcheck disable=SC2086 # each case is split into its arguments
-    CR_OUT=$(bash "$CODEX/bin/review-check" $args)
-    CR_RC=$?
+    cr_check $args
     cr_expect_fail 'fail usage: review-check claude'
   done
   assert_no_file "$STUB_CODEX_DIR"
+}
+
+# No rule matches a script by a quoted path.
+test_codex_review_check_needs_a_path_without_quotes() {
+  cr_setup || return 0
+  cr_codex || return 0
+  CR_PLUGIN=$CODEX
+  cr_check claude
+  cr_expect_fail "fail the plugin's path needs quotes, so no rule can match its scripts: $CODEX"
+  assert_no_file "$STUB_CODEX_DIR"
+}
+
+test_codex_review_check_needs_codex() {
+  cr_setup || return 0
+  cr_codex || return 0
+  rm "$TEST_TMP/stubbin/codex"
+  cr_check claude
+  cr_expect_fail 'fail codex not installed'
+}
+
+test_codex_review_check_names_each_missing_rule() {
+  local rules n sample
+  cr_setup || return 0
+  cr_codex || return 0
+  rules="$CODEX_HOME/rules/emce-toolbox.rules"
+  mv "$rules" "$TEST_TMP/all.rules"
+  n=0
+  while IFS= read -r sample; do
+    n=$((n + 1))
+    sed "${n}d" "$TEST_TMP/all.rules" > "$rules"
+    cr_check claude
+    cr_expect_fail "$(cr_missing "$sample")"
+  done < <(cr_samples)
+  assert_eq 14 "$n" "the commands"
+  rm "$rules"
+  cr_check claude
+  cr_expect_fail "$(cr_missing "git switch -c wave-1-a")"
+  rmdir "$CODEX_HOME/rules"
+  cr_check claude
+  cr_expect_fail "$(cr_missing "git switch -c wave-1-a")"
+  assert_eq 105 "$(cat "$STUB_CODEX_DIR/count")" "the commands checked"
+}
+
+# The rules of the owner's Codex home and of the repository count, in that order.
+test_codex_review_check_reads_every_rules_file() {
+  local home="$TEST_TMP/home"
+  cr_setup || return 0
+  cr_codex || return 0
+  mkdir -p "$CR_REPO/.codex/rules" "$home/.codex" || return 1
+  sed -n '1,7p' "$CODEX_HOME/rules/emce-toolbox.rules" > "$CODEX_HOME/rules/a.rules"
+  sed -n '8,13p' "$CODEX_HOME/rules/emce-toolbox.rules" > "$CR_REPO/.codex/rules/project.rules"
+  sed -n '14p' "$CODEX_HOME/rules/emce-toolbox.rules" > "$CODEX_HOME/rules/emce-toolbox.rules.new"
+  mv "$CODEX_HOME/rules/emce-toolbox.rules.new" "$CODEX_HOME/rules/emce-toolbox.rules"
+  mkdir "$CODEX_HOME/rules/dir.rules" && printf 'not rules\n' > "$CODEX_HOME/rules/notes.txt"
+  cr_check claude
+  cr_expect_ok ok
+  assert_eq "execpolicy check -r $CODEX_HOME/rules/a.rules -r $CODEX_HOME/rules/emce-toolbox.rules -r $CR_REPO/.codex/rules/project.rules -- git switch -c wave-1-a" \
+    "$(paste -sd ' ' - < "$STUB_CODEX_DIR/1.args")" "the first command checked"
+  mv "$CODEX_HOME/rules" "$home/.codex/rules"
+  CR_OUT=$(cd "$CR_REPO" && env -u CODEX_HOME HOME="$home" bash "$CR_PLUGIN/bin/review-check" claude)
+  CR_RC=$?
+  cr_expect_ok ok
+  rm -r "$CR_REPO/.codex"
+  CR_OUT=$(cd "$CR_REPO" && env -u CODEX_HOME HOME="$home" bash "$CR_PLUGIN/bin/review-check" claude)
+  CR_RC=$?
+  cr_expect_fail "fail no rule lets git revert --no-edit a run: run $CR_PLUGIN/bin/codex-rules > $home/.codex/rules/emce-toolbox.rules"
+}
+
+test_codex_review_check_names_a_conflicting_rule() {
+  cr_setup || return 0
+  cr_codex || return 0
+  printf 'prefix_rule(pattern=["git", "rebase"], decision="prompt")\n' > "$CODEX_HOME/rules/default.rules"
+  cr_check claude
+  cr_expect_fail "fail a rule makes git rebase main prompt, which the plugin's rules can't change"
+  rm "$CODEX_HOME/rules/default.rules"
+  mkdir -p "$CR_REPO/.codex/rules" &&
+    printf 'prefix_rule(pattern=["git", "add", "a"], decision="forbidden")\n' > "$CR_REPO/.codex/rules/project.rules"
+  cr_check claude
+  cr_expect_fail "fail a rule makes git add a forbidden, which the plugin's rules can't change"
+}
+
+test_codex_review_check_quotes_an_error_reading_the_rules() {
+  cr_setup || return 0
+  cr_codex || return 0
+  printf 'prefix_rule(pattern=["git"], decision="allow")\n' > "$CODEX_HOME/rules/locked.rules"
+  chmod 000 "$CODEX_HOME/rules/locked.rules"
+  cr_check claude
+  cr_expect_fail "fail codex execpolicy check failed: Permission denied (os error 13)"
 }

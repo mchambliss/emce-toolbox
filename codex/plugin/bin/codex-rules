@@ -1,0 +1,27 @@
+#!/bin/bash
+# codex-rules: prints the rules that let the plugin's git commands and scripts run
+# outside Codex's sandbox, with the plugin's path as this script was run by.
+#   codex-rules > "${CODEX_HOME:-$HOME/.codex}/rules/emce-toolbox.rules"
+
+plugin=$(CDPATH= cd -L -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -L) || exit 1
+# A Starlark string, as the rules file holds the path.
+plugin=${plugin//\\/\\\\}
+plugin=${plugin//\"/\\\"}
+
+for pattern in \
+  '"git", "switch", "-c"' \
+  '"git", "add"' \
+  '"git", "commit"' \
+  '"git", "worktree", "add"' \
+  '"git", "-c", "status.showUntrackedFiles=normal", "worktree", "remove"' \
+  '"git", "merge", "--ff-only"' \
+  '"git", "rebase"' \
+  '"git", "revert"' \
+  '"git", "stash", "push"' \
+  '"git", "branch", "-d"' \
+  '"git", "-c", "core.editor=true", "rebase", "--continue"' \
+  '"git", "-c", "core.editor=true", "revert", "--continue"' \
+  "\"$plugin/bin/review-check\"" \
+  "\"$plugin/bin/claude-review\""; do
+  printf 'prefix_rule(pattern=[%s], decision="allow")\n' "$pattern"
+done
