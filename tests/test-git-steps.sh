@@ -150,24 +150,32 @@ gs_work() {
   gs_stream_work "$GS_TREE" "$@"
 }
 
-# gs_located <file> <from> <to>: gs_commands, each after "main" and a tab when
-# the prose of its step, before it, says that it runs in `<main checkout>`, or
-# else after "tree" and a tab. A step starts at a numbered or bold line, or a
-# heading.
-gs_located() {
-  awk -v from="$2" -v to="$3" '
-    !on { if ((on = index($0, from))) prose = $0; next }
-    index($0, to) { exit }
-    /^ *```/ { code = !code && /```bash$/; next }
-    code {
-      sub(/^ +/, "")
-      said = prose
-      gsub(/[ \t]+/, " ", said)
-      print (index(said, "in `<main checkout>`") ? "main" : "tree") "\t" $0
-      next
+# gs_step_lines <file>: each of its lines, after "main" and a tab when its step
+# says to run in `<main checkout>`, or else after "tree" and a tab. A step starts
+# at a numbered or bold line, or a heading, outside a code block.
+gs_step_lines() {
+  perl -ne '
+    sub step {
+      (my $said = join "", @step) =~ s/\s+/ /g;
+      my $where = index($said, "in `<main checkout>`") < 0 ? "tree" : "main";
+      print "$where\t$_" for @step;
+      @step = ();
     }
-    /^([0-9]+\. |\*\*|#)/ { prose = "" }
-    { prose = prose " " $0 }' "$1"
+    $code = !$code if /^ *```/;
+    step() if !$code && /^([0-9]+\. |\*\*|#)/;
+    push @step, $_;
+    END { step() }' "$1"
+}
+
+# gs_located <file> <from> <to>: gs_commands, each after where its step runs and
+# a tab, as gs_step_lines gives it.
+gs_located() {
+  gs_step_lines "$1" | awk -v from="$2" -v to="$3" '
+    { where = substr($0, 1, 4); line = substr($0, 6) }
+    !on { on = index(line, from); next }
+    index(line, to) { exit }
+    line ~ /^ *```/ { code = !code && line ~ /```bash$/; next }
+    code { sub(/^ +/, "", line); print where "\t" line }'
 }
 
 # gs_steps <file> <from> <to> <worktree> [<placeholder> <value>]...: the commands
@@ -986,16 +994,13 @@ gs_later_stream_takes_the_name() {
 
 test_antigravity_later_stream_takes_an_earlier_ones_name() { gs_antigravity gs_later_stream_takes_the_name; }
 
-# gs_step_says_main <file> <text>: the step that first holds the text says that it
-# runs in `<main checkout>`. A step starts at a numbered or bold line, or a heading.
+# gs_step_says_main <file> <text>: the step that first holds the text says to run
+# in `<main checkout>`.
 gs_step_says_main() {
-  GS_TEXT=$2 perl -0777 -ne '
-    for (split /^(?=[0-9]+\. |\*\*|#)/m) {
-      next if index($_, $ENV{GS_TEXT}) < 0;
-      s/\s+/ /g;
-      exit(index($_, "in `<main checkout>`") < 0 ? 1 : 0);
-    }
-    exit 1' "$1" || _fail "${1##*/}: the step that holds [$2] doesn't say it runs in \`<main checkout>\`"
+  case $(gs_step_lines "$1" | grep -F -- "$2" | head -n 1) in
+    main$'\t'*) ;;
+    *) _fail "${1##*/}: the step that holds [$2] doesn't say to run in \`<main checkout>\`" ;;
+  esac
 }
 
 # gs_text_commands <file>: what its text holds in bash blocks, line by line, and in
