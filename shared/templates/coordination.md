@@ -112,7 +112,12 @@ Commands that need the lock together run as one, such as `sh -c '<commands>'`.
 |---|---|
 | `{{in-worktree}}lockf -k <lock> <command>` | `{{in-worktree}}flock -o <lock> <command>` |
 
-**Merge,** after the branch review:
+**Merge,** after the branch review. First take to the coordinator each `Open:` ledger line that holds a `must-fix` and that
+no `Ruling:` line names, and wait. Record each decision as a `Ruling:` line that
+names the finding and says it is the coordinator's decision. Only such a line
+closes the finding. If the decision is to fix it, build and review the fix as a
+follow-up, and add the line once that review is over. Merge only when every such
+line has its `Ruling:` line.
 
 1. Commit your report. Then this must print nothing:
 
