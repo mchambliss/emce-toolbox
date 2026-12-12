@@ -38,10 +38,12 @@ rl_run() {
   RL_RC=$?
 }
 
-# rl_releases <harness>: the release works, and says the branch's commit.
+# rl_releases <harness> [branch]: the release works, on <branch>, or else the
+# branch named after <harness>, and says the branch's commit.
 rl_releases() {
+  local branch=${2:-$1}
   rl_run "$1"
-  assert_eq "branch=$1 commit=$(rl_git rev-parse "refs/heads/$1")" "$RL_OUT" "release $1"
+  assert_eq "branch=$branch commit=$(rl_git rev-parse "refs/heads/$branch")" "$RL_OUT" "release $1"
   assert_exit 0 "$RL_RC"
 }
 
@@ -116,6 +118,38 @@ test_release_follows_origin_without_a_local_branch() {
   assert_eq "$second" "$(rl_git log -1 --format=%P one --)" "the parent, from the local branch"
 }
 
+# Codex installs by cloning the default branch and checking out the release
+# branch there, which fails when a folder there has the branch's name.
+test_release_to_the_branch_the_harness_names() {
+  local first
+  rl_setup || return 1
+  printf 'one-plugin\n' > "$RL_SRC/one/branch"
+  rl_commit || return 1
+  rl_releases one one-plugin
+  first=$(rl_git rev-parse refs/heads/one-plugin)
+  assert_eq '' "$(rl_git for-each-ref refs/heads/one)" "a branch named after the harness"
+  assert_eq '.claude-plugin/plugin.json
+LICENSE
+README.md
+bin/run
+rules.md' "$(rl_git ls-tree -r --name-only one-plugin)" "the branch's files"
+  rl_refuses 'fail one 0.1.0 is already released: raise its version' one
+  rl_manifest one/plugin/.claude-plugin/plugin.json '{"version": "0.2.0"}'
+  rl_releases one one-plugin
+  assert_eq "$first" "$(rl_git log -1 --format=%P one-plugin --)" "the parent"
+}
+
+test_release_refuses_a_branch_file_that_names_no_branch() {
+  local name
+  rl_setup || return 1
+  for name in '' 'two words' 'a..b' '-x' 'a
+b'; do
+    printf '%s\n' "$name" > "$RL_SRC/one/branch"
+    rl_commit || return 1
+    rl_refuses 'fail one/branch names no branch' one
+  done
+}
+
 test_release_ignores_uncommitted_work() {
   local before committed
   rl_setup || return 1
@@ -127,6 +161,7 @@ test_release_ignores_uncommitted_work() {
   rl_git add shared/staged.md one || return 1
   printf 'Untracked.\n' > "$RL_SRC/shared/untracked.md"
   printf 'Untracked.\n' > "$RL_SRC/one/plugin/untracked.md"
+  printf 'untracked\n' > "$RL_SRC/one/branch"
   printf 'Ignored.\n' > "$RL_SRC/shared/bin/ignored"
   printf 'Changed.\n' > "$RL_SRC/README.md"
   before=$(rl_state)
@@ -155,17 +190,20 @@ test_release_finds_a_manifest_at_the_top() {
 }
 
 # Codex's plugin, from a copy of this repository's sources, has its manifest at
-# the top.
+# the top, and goes on a branch that no folder of the sources is named like.
 test_release_finds_codexs_manifest() {
   local version
   RL_SRC=$(new_repo) || return 1
   cp -R "$REPO_ROOT/tools" "$REPO_ROOT/shared" "$REPO_ROOT/common" "$REPO_ROOT/codex" "$REPO_ROOT/LICENSE" \
     "$RL_SRC/" && cp "$REPO_ROOT/README.md" "$RL_SRC/" && rl_commit || return 1
   version=$(jq -r .version "$REPO_ROOT/codex/plugin/plugin.json")
-  rl_releases codex
-  assert_eq "$version, built from $(rl_git rev-parse HEAD)" "$(rl_git log -1 --format=%B codex --)" "the message"
+  assert_no_file "$REPO_ROOT/codex-plugin"
+  rl_releases codex codex-plugin
+  assert_eq "$version, built from $(rl_git rev-parse HEAD)" "$(rl_git log -1 --format=%B codex-plugin --)" \
+    "the message"
   assert_eq "plugin.json
-skills" "$(rl_git ls-tree --name-only codex plugin.json skills .claude-plugin)" "the manifest and the skills"
+skills" "$(rl_git ls-tree --name-only codex-plugin plugin.json skills .claude-plugin)" \
+    "the manifest and the skills"
 }
 
 test_release_usage() {

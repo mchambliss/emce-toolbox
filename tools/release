@@ -1,7 +1,8 @@
 #!/bin/bash
-# release <harness>: commits the harness's plugin, built from HEAD, to the local
-# branch named after the harness. Never pushes.
-# Prints branch=<harness> commit=<hash>. On failure it prints a "fail <reason>"
+# release <harness>: commits the harness's plugin, built from HEAD, to its local
+# release branch: the one HEAD's <harness>/branch names, or else the one named
+# after the harness. Never pushes.
+# Prints branch=<branch> commit=<hash>. On failure it prints a "fail <reason>"
 # line for each problem, exits 1 and changes no branch.
 
 set -u -o pipefail
@@ -29,6 +30,11 @@ usage='usage: tools/release <harness>'
 case "$harness" in '' | .* | */*) fail "$usage" ;; esac
 head=$(git -C "$root" rev-parse --verify 'HEAD^{commit}') || fail "cannot read HEAD"
 [ "$(git -C "$root" cat-file -t "$head:$harness/plugin" 2> /dev/null)" = tree ] || fail "$usage"
+branch=$harness
+if git -C "$root" cat-file -e "$head:$harness/branch" 2> /dev/null; then
+  branch=$(git -C "$root" cat-file blob "$head:$harness/branch") || fail "cannot read $harness/branch"
+  git -C "$root" check-ref-format --branch "$branch" > /dev/null 2>&1 || fail "$harness/branch names no branch"
+fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/emce-toolbox-release.XXXXXX") || fail "cannot make a temporary folder"
 trap 'rm -rf "$work"' EXIT
@@ -45,8 +51,8 @@ unset GIT_INDEX_FILE
 
 version=$(version_in "$tree")
 [ -n "$version" ] || fail "$harness has no version"
-parent=$(git -C "$root" rev-parse -q --verify "refs/heads/$harness^{commit}" ||
-  git -C "$root" rev-parse -q --verify "refs/remotes/origin/$harness^{commit}")
+parent=$(git -C "$root" rev-parse -q --verify "refs/heads/$branch^{commit}" ||
+  git -C "$root" rev-parse -q --verify "refs/remotes/origin/$branch^{commit}")
 if [ -n "$parent" ] && [ "$(version_in "$parent")" = "$version" ]; then
   fail "$harness $version is already released: raise its version"
 fi
@@ -54,5 +60,5 @@ fi
 commit=$(git -C "$root" commit-tree ${parent:+-p "$parent"} -m "$version, built from $head" "$tree") ||
   fail "cannot commit the plugin"
 # Unlike update-ref, this refuses a branch that another worktree has checked out.
-git -C "$root" branch -f "$harness" "$commit" || fail "cannot move the branch $harness"
-printf 'branch=%s commit=%s\n' "$harness" "$commit"
+git -C "$root" branch -f "$branch" "$commit" || fail "cannot move the branch $branch"
+printf 'branch=%s commit=%s\n' "$branch" "$commit"

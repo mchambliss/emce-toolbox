@@ -14,16 +14,20 @@ that loads it.
 | `<harness>/gaps/` | That harness's words for each gap in the shared text |
 | `<harness>/forms` | What that harness's plugin says in place of each shared form |
 | `<harness>/takes` | The files of `common/` that harness's plugin takes: one path under `common/` on each line, blank lines skipped |
+| `<harness>/branch` | The branch that harness's plugin is released on, when it isn't the harness's name |
 | `tools/` | The scripts that build and release |
 | `tests/` | The tests, which check the built plugins |
 | `docs/` | Specs, which no built plugin holds |
 | `.claude-plugin/` | The marketplace file, which points Claude Code at the branch `claude-code` |
 
 - Three harnesses: `claude-code`, `antigravity` and `codex`.
-- Codex installs from the branch `codex`, through `codex/plugin/.agents/plugins/marketplace.json`.
+- Codex installs from the branch `codex-plugin`, through `codex/plugin/.agents/plugins/marketplace.json`.
 - A harness has one name everywhere, such as `claude-code`: its folder, its
   branch and the scripts' argument. Its files stay two folders down, since
   Antigravity would take folders at the first level for a set of plugins.
+- Codex's branch is the exception, named in `codex/branch`. Codex installs by
+  cloning `main` and checking out the branch there, which fails when `main` has
+  a folder of the branch's name.
 - `tools/build` makes a harness's plugin from `shared/` and `<harness>/plugin/`,
   with the forms written and the gaps filled in, plus the files of `common/` that
   `<harness>/takes` names, `README.md` and `LICENSE`. A taken `gaps/<name>.md`
@@ -205,11 +209,12 @@ plugins have the same one, in `claude-code/plugin/.claude-plugin/plugin.json`,
 Once that is on `main`, and only on the owner's word:
 
 1. `tools/release <harness>` commits that harness's plugin, built from `HEAD`, to the
-   local branch of its name. Run it for `claude-code`, `antigravity` and `codex`.
-   Nothing else ever goes on those branches. The branch `codex` holds Codex's
-   marketplace file, so its plugin installs from there.
+   local branch of its name, or the one `<harness>/branch` names. Run it for
+   `claude-code`, `antigravity` and `codex`. Nothing else ever goes on those
+   branches. The branch `codex-plugin` holds Codex's marketplace file, so its
+   plugin installs from there.
 2. Push all four. They land together or not at all:
 
    ```bash
-   git push --atomic origin main claude-code antigravity codex
+   git push --atomic origin main claude-code antigravity codex-plugin
    ```

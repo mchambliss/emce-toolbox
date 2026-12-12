@@ -129,7 +129,7 @@ agy plugin install /path/to/emce-toolbox/.build/antigravity
 In a shell:
 
 ```sh
-codex plugin marketplace add mchambliss/emce-toolbox --ref codex
+codex plugin marketplace add mchambliss/emce-toolbox --ref codex-plugin
 codex plugin add emce-toolbox@emce-toolbox
 ```
 
