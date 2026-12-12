@@ -22,3 +22,10 @@ test_codex_manifest_names_its_hooks() {
   assert_eq './hooks/hooks.json' "$(jq -r '.extensions."com.openai".hooks' "$CODEX/plugin.json")" "the hooks"
   assert_eq false "$(jq 'has("skills")' "$CODEX/plugin.json")" "a skills field"
 }
+
+test_codex_marketplace_offers_the_plugin() {
+  local file="$CODEX/.agents/plugins/marketplace.json"
+  assert_eq emce-toolbox "$(jq -r .name "$file")" "the marketplace's name"
+  assert_eq '[{"category":"Developer Tools","name":"emce-toolbox","policy":{"authentication":"ON_INSTALL","installation":"AVAILABLE"},"source":{"path":"./","source":"local"}}]' \
+    "$(jq -cS .plugins "$file")" "the marketplace's plugins"
+}
