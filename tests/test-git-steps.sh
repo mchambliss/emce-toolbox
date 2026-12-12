@@ -1,7 +1,7 @@
 # Tests that run the git commands written in skills/build/SKILL.md,
 # steps/landing.md, steps/parallel.md and templates/coordination.md, to show that
 # they lose no work,
-# and the review commands written in steps/review.md, steps/codex.md,
+# and the review commands written in steps/review.md, steps/codex.md, steps/gemini.md,
 # skills/build/SKILL.md, steps/parallel.md and templates/coordination.md.
 # Sourced by tests/emce-toolbox.test.sh.
 
@@ -561,6 +561,29 @@ Confirm the fixes." "$(cd "$STUB_CODEX_DIR" && cat 1.cwd 1.prompt 2.cwd 2.prompt
     assert_contains "$options" $'\n--ignore-rules\n' "round $round's rules"
   done
 }
+
+# Codex's third reviewer is Gemini, through agy.
+gs_gemini_review_commands_in_the_text() {
+  local gemini="$GS_PLUGIN/steps/gemini.md" folder first later
+  gs_start || return 1
+  gs_command "$gemini" "$(gs_named review-check) gemini" > /dev/null || return 1
+  folder=$(dirname "$GS_LEDGER")
+  printf 'Review this.\n' | tee "$folder/review-branch.md" > "$folder/review-2.md"
+  mkdir "$TEST_TMP/stubbin" && ln -s "$STUB_DIR/agy" "$TEST_TMP/stubbin/" || return 1
+  export STUB_AGY_DIR="$TEST_TMP/agy"
+  PATH="$TEST_TMP/stubbin:$PATH"
+  first=$(gs_commands "$gemini" 'Start it with the others' 'later round resumes it')
+  later=$(gs_commands "$gemini" 'later round resumes it' 'Gemini failed')
+  gs_work "$first" prompt "$folder/review-branch.md" folder "$folder"
+  assert_eq $'ok conversation=conv-1\n' "$GS_OUT" "the first round"
+  assert_eq "Verdict: approved" "$(cat "$folder/gemini-1.md")" "the first round's review"
+  # The stub answers as conv-1 unless it is told to resume another conversation.
+  gs_work "$later" folder "$folder" round 2 conversation conv-9
+  assert_eq $'ok conversation=conv-9\n' "$GS_OUT" "a later round"
+  assert_eq "Verdict: approved" "$(cat "$folder/gemini-2.md")" "a later round's review"
+}
+
+test_codex_gemini_review_commands_in_the_text() { gs_codex gs_gemini_review_commands_in_the_text; }
 
 test_set_aside_keeps_all_work() {
   local stash
