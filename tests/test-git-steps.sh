@@ -390,25 +390,27 @@ Ledger: $GS_LEDGER
 }
 
 test_review_prep_commands_in_the_text() {
-  local rows option folder range
+  local rows option folder range trees
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   PATH="$GS_PLUGIN/bin:$PATH"
   rows=$(sed -n 's#^ *|.*| `\('"$GS_CD$(gs_named review-prep)"' [^`]*\)`.*#\1#p' "$GS_REVIEW")
-  option=$(sed -n 's/^ *|.*`\(--[^`]*\)` if it has one.*/\1/p' "$GS_REVIEW")
-  [ -n "$option" ] || _fail "no option for a branch that has a spec"
+  option=$(sed -n 's/^ *`\(--[^`]*\)` if it has a spec.*/\1/p' "$GS_REVIEW")
+  [ -n "$option" ] || _fail "no option for a tree review of a work that has a spec"
+  trees=$(printf '%s\n' "$rows" | grep " tree")
+  [ "$(printf '%s\n' "$trees" | wc -l)" -eq 2 ] || _fail "the text has no whole-project row and no row from a branch"
   gs_work "$rows
-${rows##*$'\n'} $option" spec docs/specs/thing.md n 2 ledger "$GS_LEDGER" 'branch it started from' main
+$(printf '%s\n' "$trees" | sed "s#\$# $option#")" spec docs/specs/thing.md n 2 ledger "$GS_LEDGER" 'branch it started from' main
   folder="$GS_TREE/.toolbox/thing"
   range="range=$(git -C "$GS_TREE" rev-parse main)..$(git -C "$GS_TREE" rev-parse thing)"
-  assert_eq "prompt=$folder/spec/review-spec.md
+  assert_eq "prompt=$folder/tree/review-tree.md
+prompt=$folder/tree/review-tree.md
+prompt=$folder/spec/review-spec.md
 prompt=$folder-wave-2/spec/review-spec.md
 prompt=$folder/review-branch.md
 $range
-prompt=$folder/review-branch.md
-$range
-prompt=$folder/review-branch.md
-$range
+prompt=$folder/tree/review-tree.md
+prompt=$folder/tree/review-tree.md
 " "$GS_OUT" "output"
 }
 
