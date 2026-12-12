@@ -118,8 +118,8 @@ agy plugin install /path/to/emce-toolbox/.build/antigravity
 
 ### What it needs
 
-- Codex 0.177.1 or later, signed in with `codex login`, on macOS or Linux, with `git`,
-  `jq` and `perl`.
+- Codex 0.177.1 or later, signed in with `codex login`, on macOS or Linux, with `git`
+  and `jq`.
 - Claude's reviews need `claude`, signed in with a subscription. Gemini's, which you
   ask for, need `agy`, signed in. Without them, Codex reviews alone and says so.
 - For parallel sessions, the Codex desktop app.
