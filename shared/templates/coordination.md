@@ -98,7 +98,8 @@ the work you're given:
   and again before the branch review, commit your work and run `{{in-worktree}}git rebase main`.
   Do that only between groups: no builder or reviewer running, and every committed
   group with its `done` lines. A rebase changes commit hashes, so no group may be
-  open across one.
+  open across one. Leave the ledger's closed lines with the commit ids they have:
+  find those commits in `git log` by their subjects.
 - Never push. Never switch the main checkout's branch or leave changes in it.
 
 **Tests.** Use your own copy of what can be copied, and take the lock for the rest.
