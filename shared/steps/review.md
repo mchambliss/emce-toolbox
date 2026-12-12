@@ -16,6 +16,7 @@ changes:
   | Scope | Command |
   |---|---|
   | The whole project | `{{in-worktree}}review-prep tree` |
+  | Only its uncommitted changes | `{{in-worktree}}review-prep tree --base HEAD` |
   | The change from a branch it started from | `{{in-worktree}}review-prep tree --base <branch it started from>` |
 
 - There is no ledger or handover: tell the owner the findings you checked, the
