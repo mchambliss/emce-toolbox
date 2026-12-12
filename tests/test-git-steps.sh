@@ -24,7 +24,7 @@ gs_use() {
 # starts a stream's worktree on a detached HEAD. GS_STAYS
 # is set when the session stays in the main checkout, and GS_WORKDIR when each
 # command runs in the folder that its step names, the worktree unless it says
-# `<main checkout>`.
+# `<main checkout>`. GS_ARCHIVE is the harness's call that archives a stream.
 gs_use "$PLUGIN"
 GS_CD=""
 GS_BIN=""
@@ -34,6 +34,7 @@ GS_EDITOR=true
 GS_GIVEN=claude/
 GS_STAYS=""
 GS_WORKDIR=""
+GS_ARCHIVE=archive_session
 
 # gs_owners_work: when the session stays in the main checkout, the owner's work
 # there is as it was.
@@ -54,6 +55,7 @@ gs_antigravity() {
   GS_EDITOR=false
   GS_GIVEN=subagent-
   GS_STAYS=yes
+  GS_ARCHIVE=manage_subagents
   "$1" || return
   gs_owners_work
 }
@@ -75,6 +77,7 @@ gs_codex() {
   GS_GIVEN=""
   GS_STAYS=yes
   GS_WORKDIR=yes
+  GS_ARCHIVE=set_thread_archived
   "$1" || return
   gs_owners_work
 }
@@ -921,20 +924,20 @@ gs_archive_step() {
 }
 
 # Archiving deletes the worktree, ignored files and commits not on main included,
-# so the step gives its checks before any action that archives.
+# so the step gives its checks before any action that archives, the harness's own
+# call included.
 test_stream_archive_step_checks_before_it_archives() {
-  local step check action before found=""
+  local step check action before
   step=$(gs_archive_step)
+  case $step in *"\`$GS_ARCHIVE\`"*) ;; *) _fail "parallel.md: the archive step doesn't call $GS_ARCHIVE" ;; esac
   for check in 'git log --oneline "main..<branch>"' \
     'git -C "<worktree>" status --short --ignored --untracked-files=normal'; do
     case $step in *"$check"*) ;; *) _fail "parallel.md: the archive step has no [$check]"; return ;; esac
     before=${step%%"$check"*}
     for action in archive_session manage_subagents set_thread_archived 'git worktree prune' 'git branch -d'; do
-      case $step in *"$action"*) found=yes ;; *) continue ;; esac
       case $before in *"$action"*) _fail "parallel.md: [$action] comes before [$check]" ;; esac
     done
   done
-  [ -n "$found" ] || _fail "parallel.md: the archive step names no archive action"
 }
 
 # gs_worktree_shown <worktree>: whether what the text waits on before it deletes a
