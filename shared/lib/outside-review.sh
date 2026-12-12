@@ -14,7 +14,6 @@
 # A review-check sources it too, for result.
 
 LOG=""
-REPLY_COPY=""
 
 # result <line>: prints the line, appends it to $LOG once the run has opened it,
 # and exits 0 for "ok…" or 1.
@@ -23,7 +22,6 @@ result() {
   if [ -n "$LOG" ]; then
     { printf '%s\n' "$1" >&5; } 2> /dev/null
   fi
-  [ -z "$REPLY_COPY" ] || rm -f "$REPLY_COPY"
   case "$1" in
     ok*) exit 0 ;;
     *) exit 1 ;;
@@ -89,18 +87,39 @@ reply_take() {
   result "ok conversation=$id"
 }
 
-# out_check <file>...: fails unless the review's files are in TOP's .toolbox/, by
-# their folder with links resolved, and none is a link. A rule may run a review
-# outside the sandbox, so the run writes them only through descriptors opened
-# right after this, while a sandboxed command could swap in a link.
+# in_toolbox [<folder>]: whether the folder, or else the working folder, with
+# links resolved, is in the .toolbox/ folder of TOP itself, not one that a link
+# there leads to. /bin/pwd asks the system, where bash's pwd would trust $PWD.
+in_toolbox() {
+  local dir
+  dir=$({ [ "$#" -eq 0 ] || CDPATH='' cd -P -- "$1"; } 2> /dev/null && /bin/pwd -P) || return 1
+  case "$dir/" in "$TOP/.toolbox/"*) return 0 ;; esac
+  return 1
+}
+
+# out_check <file>...: fails unless the review's files are in TOP's .toolbox/,
+# and none is a link. A rule may run a review outside the sandbox.
 out_check() {
-  local box dir f
-  box=$(CDPATH='' cd -P -- "$TOP/.toolbox" 2> /dev/null && pwd -P) &&
-    dir=$(CDPATH='' cd -P -- "$(dirname -- "$1")" 2> /dev/null && pwd -P) &&
-    case "$dir/" in "$box"/*) ;; *) false ;; esac || result "fail --out must be in $TOP/.toolbox/"
+  local f
+  in_toolbox "$(dirname -- "$1")" || result "fail --out must be in $TOP/.toolbox/"
   for f in "$@"; do
     [ ! -L "$f" ] || result "fail --out must be in $TOP/.toolbox/"
   done
+}
+
+# open_outputs <file>...: opens the review's three files as descriptors 3, 4 and
+# 5, from inside their folder once it passes the check, as a sandboxed command
+# could swap in a link meanwhile. Under noclobber a link put back fails the open.
+open_outputs() {
+  CDPATH='' cd -P -- "$(dirname -- "$1")" 2> /dev/null || result "fail cannot read or write $1"
+  in_toolbox || result "fail --out must be in $TOP/.toolbox/"
+  rm -f -- "${1##*/}" "${2##*/}" "${3##*/}" 2> /dev/null
+  set -C
+  { exec 3> "${1##*/}"; } 2> /dev/null || result "fail cannot read or write $1"
+  { exec 4> "${2##*/}"; } 2> /dev/null || result "fail cannot read or write $2"
+  { exec 5> "${3##*/}"; } 2> /dev/null || result "fail cannot read or write $3"
+  set +C
+  cd "$TOP" || result "fail cannot read or write $TOP"
 }
 
 outside_review() {
@@ -164,15 +183,9 @@ outside_review() {
   reviewer_check
   [ "$check" = no ] || result ok
 
-  out_check "$OUT" "$json" "$log"
-  { exec 3> "$OUT"; } 2> /dev/null || result "fail cannot read or write $OUT"
-  { exec 4> "$json"; } 2> /dev/null || result "fail cannot read or write $json"
-  { exec 5> "$log"; } 2> /dev/null || result "fail cannot read or write $log"
+  open_outputs "$OUT" "$json" "$log"
   LOG=$log
-  # reviewer_reply reads a file by its path, which may lead elsewhere by then.
-  REPLY_COPY=$(mktemp "${TMPDIR:-/tmp}/outside-review.XXXXXX") || result "fail cannot read or write ${TMPDIR:-/tmp}"
-  reviewer_run "$prompt" "$RESUME" > "$REPLY_COPY" 2>&5 3>&- 4>&- 5>&-
+  reviewer_run "$prompt" "$RESUME" >&4 2>&5 3>&- 4>&- 5>&-
   EXITED=$?
-  cat "$REPLY_COPY" >&4 || result "fail cannot read or write $json"
-  reviewer_reply "$REPLY_COPY"
+  reviewer_reply "$json"
 }

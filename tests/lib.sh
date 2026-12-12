@@ -78,7 +78,8 @@ new_repo() {
 # out_escape <way> <review folder>: prints an --out for a review into that folder,
 # under a working tree's .toolbox/, that leads out of .toolbox/ to
 # $TEST_TMP/outside, where mine.md holds "mine". The ways: outside, climbs,
-# linked-folder, linked-out and linked-json.
+# linked-folder, linked-out, linked-json, and linked-toolbox, which moves
+# .toolbox/ there and links it.
 out_escape() {
   local dir=$2 outside="$TEST_TMP/outside"
   mkdir -p "$outside" && printf 'mine\n' > "$outside/mine.md" || return 1
@@ -88,6 +89,8 @@ out_escape() {
     linked-folder) ln -s "$outside" "$dir/out" && printf '%s\n' "$dir/out/review.md" ;;
     linked-out) ln -s "$outside/mine.md" "$dir/review.md" && printf '%s\n' "$dir/review.md" ;;
     linked-json) ln -s "$outside/mine.md" "$dir/review.json" && printf '%s\n' "$dir/review.md" ;;
+    linked-toolbox) mv "${dir%/*}" "$outside/toolbox" && ln -s "$outside/toolbox" "${dir%/*}" &&
+      printf '%s\n' "$dir/review.md" ;;
     *) return 1 ;;
   esac
 }
@@ -104,10 +107,19 @@ out_swap() {
     "$1" "$TEST_TMP/moved-folder" "$outside" "$1"
 }
 
-# out_kept <review folder>: fails unless out_escape's folder outside holds only
-# mine.md, as it was, and the working tree's top no review file.
+# fake_linked_mktemp: a fake mktemp that, as a sandboxed command could, leaves a
+# link to $TEST_TMP/outside/mine.md, which holds "mine", where it says it made
+# the file.
+fake_linked_mktemp() {
+  mkdir -p "$TEST_TMP/outside" && printf 'mine\n' > "$TEST_TMP/outside/mine.md" || return 1
+  fake_command mktemp "ln -s '$TEST_TMP/outside/mine.md' '$TEST_TMP/copy' && printf '%s\n' '$TEST_TMP/copy'"
+}
+
+# out_kept <review folder>: fails unless $TEST_TMP/outside holds no file but
+# mine.md, as it was, and a prompt that out_escape moved there, and the working
+# tree's top no review file.
 out_kept() {
-  assert_eq mine.md "$(ls "$TEST_TMP/outside")" "the files outside"
+  assert_eq "" "$(find "$TEST_TMP/outside" -type f ! -name mine.md ! -name prompt-1.md)" "the files outside"
   assert_eq mine "$(cat "$TEST_TMP/outside/mine.md")" "the file outside"
   assert_eq "" "$(cd "$1/../.." && ls review.* 2> /dev/null)" "review files at the working tree's top"
 }

@@ -638,17 +638,28 @@ test_agy_review_refuses_an_out_that_climbs_out_of_toolbox() { ar_escape climbs; 
 test_agy_review_refuses_an_out_in_a_linked_folder() { ar_escape linked-folder; }
 test_agy_review_refuses_an_out_that_is_a_link() { ar_escape linked-out; }
 test_agy_review_refuses_a_linked_json() { ar_escape linked-json; }
+test_agy_review_refuses_a_linked_toolbox() { ar_escape linked-toolbox; }
 
-# A sandboxed session can swap the review's files for links while agy runs.
+# A sandboxed session can swap the review's files for links while agy runs. The
+# review then reads other text, and writes only where it checked.
 test_agy_review_writes_where_it_checked() {
   ar_setup || return 0
   STUB_AGY_DURING=$(out_swap "$AR_DIR" gemini-1.md) || { _fail out_swap; return 0; }
   export STUB_AGY_DURING
   ar_review
-  ar_expect_ok "ok conversation=conv-1"
-  assert_eq "Verdict: approved" "$(cat "$TEST_TMP/moved-file")" "the review"
+  ar_expect_fail "fail bad agy output: not JSON"
+  assert_eq "" "$(cat "$TEST_TMP/moved-file")" "the review"
   assert_eq conv-1 "$(jq -r .conversation_id "$TEST_TMP/moved-folder/gemini-1.json")" "agy's JSON"
-  assert_eq "ok conversation=conv-1" "$(tail -n 1 "$TEST_TMP/moved-folder/gemini-1.log")" "the log's last line"
+  assert_eq "fail bad agy output: not JSON" "$(tail -n 1 "$TEST_TMP/moved-folder/gemini-1.log")" "the log's last line"
+  out_kept "$AR_DIR"
+}
+
+# A copy of the reply where a sandboxed command can write could become a link.
+test_agy_review_makes_no_copy_a_link_could_replace() {
+  ar_setup || return 0
+  fake_linked_mktemp || { _fail fake_linked_mktemp; return 0; }
+  ar_review
+  ar_expect_ok "ok conversation=conv-1"
   out_kept "$AR_DIR"
 }
 

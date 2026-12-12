@@ -382,17 +382,28 @@ test_claude_review_refuses_an_out_that_climbs_out_of_toolbox() { cr_escape climb
 test_claude_review_refuses_an_out_in_a_linked_folder() { cr_escape linked-folder; }
 test_claude_review_refuses_an_out_that_is_a_link() { cr_escape linked-out; }
 test_claude_review_refuses_a_linked_json() { cr_escape linked-json; }
+test_claude_review_refuses_a_linked_toolbox() { cr_escape linked-toolbox; }
 
-# A sandboxed session can swap the review's files for links while claude runs.
+# A sandboxed session can swap the review's files for links while claude runs. The
+# review then reads other text, and writes only where it checked.
 test_claude_review_writes_where_it_checked() {
   cr_setup || return 0
   STUB_CLAUDE_DURING=$(out_swap "$CR_DIR" claude-1.md) || { _fail out_swap; return 0; }
   export STUB_CLAUDE_DURING
   cr_review
-  cr_expect_ok "ok conversation=conv-1"
-  assert_eq "Verdict: approved" "$(cat "$TEST_TMP/moved-file")" "the review"
+  cr_expect_fail "fail bad claude output: not JSON"
+  assert_eq "" "$(cat "$TEST_TMP/moved-file")" "the review"
   assert_eq conv-1 "$(jq -r .session_id "$TEST_TMP/moved-folder/claude-1.json")" "claude's JSON"
-  assert_eq "ok conversation=conv-1" "$(tail -n 1 "$TEST_TMP/moved-folder/claude-1.log")" "the log's last line"
+  assert_eq "fail bad claude output: not JSON" "$(tail -n 1 "$TEST_TMP/moved-folder/claude-1.log")" "the log's last line"
+  out_kept "$CR_DIR"
+}
+
+# A copy of the reply where a sandboxed command can write could become a link.
+test_claude_review_makes_no_copy_a_link_could_replace() {
+  cr_setup || return 0
+  fake_linked_mktemp || { _fail fake_linked_mktemp; return 0; }
+  cr_review
+  cr_expect_ok "ok conversation=conv-1"
   out_kept "$CR_DIR"
 }
 
