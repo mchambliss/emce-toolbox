@@ -4,7 +4,7 @@
 #
 # - Sessions run on the owner's account and settings, in the sandbox, with no
 #   approvals and no rules: no command leaves the sandbox. So `dive-in` can't
-#   commit its spec, and `parallel` waits for wave 2.
+#   commit its spec.
 # - harness_ready installs the built plugin from a local marketplace in $ROOT, turns
 #   off the owner's own emce-toolbox meanwhile, checks that Codex lists its skills
 #   as `emce-toolbox:<skill>`, and trusts the built plugin's hooks and no others. $ROOT/codex-added lists each of these before it's made, and
@@ -21,8 +21,7 @@
 #   reports them.
 
 HARNESS_COMMAND=codex
-HARNESS_SKIPS="dive-in
-parallel"
+HARNESS_SKIPS=dive-in
 HARNESS_OTHERS=agents
 MARKET=emce-toolbox-scenarios
 PLUGIN_ID=emce-toolbox@$MARKET

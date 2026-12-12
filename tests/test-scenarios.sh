@@ -644,6 +644,8 @@ test_codex_request_is_judged_by_the_files_its_commands_showed() {
     sx_end; } | sx_judge diagnose)" "wrong: it started nothing" "a command that failed to open the file"
   assert_contains "$({ sx_cmd "'cat /p/skills/diagnose/SKILL.md'"; sx_end; } | sx_judge diagnose)" "wrong: it started nothing" \
     "a skill of the project's own"
+  assert_eq right "$({ sx_plugin skills/build/SKILL.md; sx_plugin steps/parallel.md; } | sx_judge parallel)" \
+    "a parallel build that read the build skill first"
   assert_eq "unasked: steps/parallel.md" "$(sx_plugin steps/parallel.md | sx_judge build)"
   # Wave 2 adds steps/gemini.md to Codex's plugin.
   cp -R "$CODEX" plugin
@@ -1041,11 +1043,11 @@ test_codex_run_stopped_partway_takes_back_what_it_added() {
 
 test_each_harness_runs_the_requests_it_can_in_codex() {
   local name
-  for name in dive-in parallel compaction; do
+  for name in dive-in compaction; do
     sx_run --scenario "$name"
     assert_exit 2 $?
   done
   sx_run --scenario requests --runs 1
-  assert_eq "question big-idea feature rename bug mystery build ci parallel-plan outside-review" \
+  assert_eq "question big-idea feature rename bug mystery build ci parallel parallel-plan outside-review" \
     "$(sed -n 's/-1 .*//p' out | paste -s -d ' ' -)" "Codex's requests"
 }
