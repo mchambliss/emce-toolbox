@@ -138,13 +138,13 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
    ```
 
 4. {{leave-to-merge}}
-5. Check that this prints `main`:
+5. Check that this, run in `<main checkout>`, prints `main`:
 
    ```bash
    git -C "<main checkout>" branch --show-current
    ```
 
-   Only then merge:
+   Only then merge there:
 
    ```bash
    git -C "<main checkout>" merge --ff-only --no-overwrite-ignore "<branch>"
