@@ -1,1 +1,1 @@
-`"<plugin>/bin/codex-usage"`
+`get_usage_limits`

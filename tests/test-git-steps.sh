@@ -21,7 +21,7 @@ gs_use() {
 # command that runs in the worktree, GS_BIN what starts a script's name in a
 # command, GS_EDITOR is the GIT_EDITOR that the harness sets, if any, and GS_GIVEN
 # starts the name of the branch that it gives a stream. A harness that gives none
-# leaves its streams to make their own worktrees, and to archive them. GS_STAYS
+# starts a stream's worktree on a detached HEAD. GS_STAYS
 # is set when the session stays in the main checkout, and GS_WORKDIR when each
 # command runs in the folder that its step names, the worktree unless it says
 # `<main checkout>`.
@@ -847,23 +847,17 @@ gs_streams() {
   gs_stream a && GS_A=$GS_STREAM && gs_stream b && GS_B=$GS_STREAM
 }
 
-# gs_stream <stream> [<wave>]: a stream's worktree. The text's command makes it
-# from the main checkout, or else the harness makes it, on the branch that it
-# gives the stream, and then the text has it make any other. Sets GS_STREAM to
-# its path.
+# gs_stream <stream> [<wave>]: a stream's worktree. The harness makes it, on the
+# branch that it gives the stream or on a detached HEAD, and then the text has it
+# make any other. Sets GS_STREAM to its path.
 gs_stream() {
-  local add switch path
-  add=$(sed -n 's/.*`\(git worktree add [^`]*\)`.*/\1/p' "$GS_COORDINATION")
-  if [ -n "$add" ]; then
-    path=$(printf '%s\n' "$add" | sed -n 's/^git worktree add "\([^"]*\)".*/\1/p')
-    path=${path//<stream>/$1}
-    GS_STREAM="$GS_REPO/${path//<n>/${2:-1}}"
-    gs_run "$GS_REPO" "$add" stream "$1" n "${2:-1}"
-    assert_exit 0 "$GS_RC" && assert_file "$GS_STREAM"
-    return
-  fi
+  local switch
   GS_STREAM="$GS_REPO/.claude/worktrees/$1-${2:-1}"
-  git -C "$GS_REPO" worktree add -q -b "$GS_GIVEN${GS_STREAM##*/}" "$GS_STREAM" || return 1
+  if [ -n "$GS_GIVEN" ]; then
+    git -C "$GS_REPO" worktree add -q -b "$GS_GIVEN${GS_STREAM##*/}" "$GS_STREAM" || return 1
+  else
+    git -C "$GS_REPO" worktree add -q --detach "$GS_STREAM" main || return 1
+  fi
   switch=$(sed -n 's/.*`\(git switch -c [^`]*\)`.*/\1/p' "$GS_COORDINATION")
   [ -n "$switch" ] || return 0
   gs_run "$GS_STREAM" "$switch" stream "$1" n "${2:-1}"
@@ -883,22 +877,50 @@ gs_archive_check() {
     branch "$1" worktree "$2"
 }
 
-# gs_end_stream <worktree>: ends its stream as Antigravity does, which deletes the
-# worktree's folder but not git's record of it, and then runs the text's commands
-# for its branch. Where the harness gave it no branch, runs the text's commands
-# that remove its worktree and branch, in `<main checkout>`, where their step
-# says they run. Sets GS_BRANCH, the one it was on.
+# gs_end_stream <worktree>: ends its stream as its harness does, dirty or not, and
+# then runs the text's commands for its branch, in the main checkout. Antigravity
+# deletes the worktree's folder but not git's record of it, and the branch it gave
+# the stream. Codex's app deletes both, and the text waits until neither shows.
+# Sets GS_BRANCH, the one it was on.
 gs_end_stream() {
   GS_BRANCH=$(git -C "$1" branch --show-current)
-  if [ -z "$GS_GIVEN" ]; then
-    [ -z "$GS_WORKDIR" ] || gs_step_says_main "$GS_PARALLEL" 'worktree remove' || return 1
-    gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" |
-      grep -E '^git (-C "<main checkout>" )?.*(worktree remove|branch -d) ')" \
-      'main checkout' "$GS_REPO" worktree "$1" branch "$GS_BRANCH"
+  rm -rf "$1" || return 1
+  if [ -n "$GS_GIVEN" ]; then
+    git -C "$GS_REPO" branch -q -D "$GS_GIVEN${1##*/}" || return 1
+    gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" | grep -E '^git (worktree prune|branch -d)')" branch "$GS_BRANCH"
     return
   fi
-  rm -rf "$1" && git -C "$GS_REPO" branch -q -D "$GS_GIVEN${1##*/}" || return 1
-  gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" | grep -E '^git (worktree prune|branch -d)')" branch "$GS_BRANCH"
+  gs_step_says_main "$GS_PARALLEL" 'branch -d' && git -C "$GS_REPO" worktree prune || return 1
+  if gs_worktree_shown "$1"; then
+    _fail "the text waits on a worktree that the app removed"
+    return 1
+  fi
+  gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" | grep -E '^git branch -d ')" branch "$GS_BRANCH"
+}
+
+# gs_worktree_shown <worktree>: whether what the text waits on before it deletes a
+# stream's branch shows the worktree: its folder, or the archive step's
+# `git worktree list`, run in the main checkout.
+gs_worktree_shown() {
+  local list
+  list=$(awk '/^## When a stream finishes/ { on = 1 } on && /^4\. / { exit } on' "$GS_PARALLEL" |
+    tr -s '\n ' ' ' | grep -o '`git worktree list`' | tr -d '`')
+  if [ "$list" != "git worktree list" ]; then
+    _fail "parallel.md: the archive step doesn't wait on \`git worktree list\`"
+    return 0
+  fi
+  [ ! -e "$1" ] || return 0
+  gs_run "$GS_REPO" "$list"
+  case $GS_OUT in "$1 "* | *$'\n'"$1 "*) return 0 ;; esac
+  return 1
+}
+
+# gs_may_archive <branch> <worktree>: whether the text lets the coordinator
+# archive the stream: its check prints nothing but `!!` lines for files that can
+# be made again or are in `.toolbox/`. Here, only those in `.toolbox/` can.
+gs_may_archive() {
+  gs_archive_check "$1" "$2"
+  [ "$GS_RC" -eq 0 ] && ! printf '%s' "$GS_OUT" | grep -v '^$' | grep -qv '^!! \.toolbox/'
 }
 
 test_streams_merge_in_turn() {
@@ -949,7 +971,7 @@ test_waiting_stream_takes_main() {
   assert_eq $'Stream b\nA ruling' "$(git -C "$GS_B" log -2 --format=%s)" "a stream with commits"
 }
 
-# In Antigravity, ending a stream deletes its worktree and the branch it was given.
+# Ending a stream deletes its worktree, and in Antigravity the branch it was given.
 gs_unmerged_stream_ends() {
   gs_streams || return 1
   printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
@@ -1198,22 +1220,49 @@ gs_stream_keeps_an_ignored_file() {
 
 test_codex_stream_keeps_an_ignored_file() { gs_codex gs_stream_keeps_an_ignored_file; }
 
-# With status.showUntrackedFiles=no, git would remove a worktree that holds a new
-# file, unless the command shows untracked files.
-gs_stream_archive_keeps_an_untracked_file() {
+# Codex's app deletes an archived stream's worktree, dirty or not, ignored files
+# and all, so only the text's check keeps its work. With
+# status.showUntrackedFiles=no, git would hide a new file.
+gs_stream_archived_only_with_nothing_to_lose() {
+  local branch
   gs_streams || return 1
+  branch=$(git -C "$GS_A" branch --show-current)
   printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
+  gs_stream_work "$GS_A" "$(gs_command "$GS_BUILD" "${GS_CD}mkdir -p \".toolbox/")" name "$branch"
+  printf 'ledger\n' > "$GS_A/.toolbox/$branch/ledger.md"
+  ! gs_may_archive "$branch" "$GS_A" || _fail "archived with unmerged work"
   gs_stream_merge "$GS_A" '**Merge,**' '**A shared interface'
   assert_exit 0 "$GS_RC"
   git -C "$GS_REPO" config status.showUntrackedFiles no
   printf 'new\n' > "$GS_A/new"
-  gs_end_stream "$GS_A"
-  [ "$GS_RC" -ne 0 ] || _fail "git removed the worktree"
-  assert_eq new "$(cat "$GS_A/new")" "the untracked file"
-  assert_contains "$(git -C "$GS_REPO" branch --list "$GS_BRANCH")" "$GS_BRANCH" "the branch"
+  ! gs_may_archive "$branch" "$GS_A" || _fail "archived with an untracked file"
+  rm "$GS_A/new"
+  printf 'local.db\n' >> "$GS_REPO/.git/info/exclude"
+  printf 'data\n' > "$GS_A/local.db"
+  ! gs_may_archive "$branch" "$GS_A" || _fail "archived with an ignored file that can't be made again"
+  rm "$GS_A/local.db"
+  gs_may_archive "$branch" "$GS_A" || _fail "not archived with only its ledger in .toolbox/: [$GS_OUT]"
+  gs_end_stream "$GS_A" || return 1
+  assert_exit 0 "$GS_RC"
+  assert_eq "" "$(git -C "$GS_REPO" branch --list "$branch")" "the branch"
 }
 
-test_codex_stream_archive_keeps_an_untracked_file() { gs_codex gs_stream_archive_keeps_an_untracked_file; }
+test_codex_stream_archived_only_with_nothing_to_lose() { gs_codex gs_stream_archived_only_with_nothing_to_lose; }
+
+# The app deletes the worktree's folder before git's record of it, and git
+# refuses to delete the branch until it drops the record.
+gs_branch_waits_until_git_drops_the_worktree() {
+  gs_streams || return 1
+  printf 'a\n' > "$GS_A/a" && gs_commit "$GS_A" "Stream a"
+  gs_stream_merge "$GS_A" '**Merge,**' '**A shared interface'
+  assert_exit 0 "$GS_RC"
+  rm -rf "$GS_A"
+  gs_worktree_shown "$GS_A" || _fail "the wait ended while git still lists the worktree"
+  git -C "$GS_REPO" worktree prune
+  ! gs_worktree_shown "$GS_A" || _fail "the wait goes on once neither shows the worktree"
+}
+
+test_codex_stream_branch_waits_until_git_drops_the_worktree() { gs_codex gs_branch_waits_until_git_drops_the_worktree; }
 
 test_codex_stream_ended_early_keeps_its_work() { gs_codex gs_unmerged_stream_ends; }
 test_codex_merged_stream_leaves_only_its_work() { gs_codex gs_merged_stream_ends; }

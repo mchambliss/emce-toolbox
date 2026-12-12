@@ -1,3 +1,3 @@
-use `followup_task`, to the session id
-in the first row of Streams. Work on something else while you wait. With
-nothing else left, end your turn.
+first do whatever doesn't depend on its answer.
+Then end your turn with the message as your last words. The coordinator reads it
+there, and its answer starts your next turn.

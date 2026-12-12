@@ -28,7 +28,7 @@ test_every_skill_and_agent_the_text_names_exists() {
 }
 
 # Files that wave 2 of the Codex spec adds, which Codex's text already names.
-NM_LATER=" bin/codex-usage steps/gemini.md "
+NM_LATER=" steps/gemini.md "
 
 # nm_later <plugin> <path>: whether it is Codex's, and the file one that wave 2
 # adds.

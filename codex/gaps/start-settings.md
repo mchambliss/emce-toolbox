@@ -1,2 +1,2 @@
-| `task_name` | `stream_` and the stream's name, in lowercase letters, digits and underscores |
-| `fork_turns` | `"none"` |
+| `projectId`, in its project target | The id of the project whose folder is `<main checkout>` itself, not a folder above it |
+| `environment`, in its project target | `{"type": "worktree", "startingState": {"type": "branch", "branchName": "main"}}` |

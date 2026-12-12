@@ -1,3 +1,2 @@
- Every stream, the spare too, first makes its own worktree from the main
-checkout, with `git worktree add ".worktrees/wave-<n>-<stream>" -b "wave-<n>-<stream>" main`,
-and works only there. That folder is its `<worktree>`.
+ Every stream, the spare too, first runs
+`git switch -c "wave-<n>-<stream>"`, since its worktree starts with no branch.

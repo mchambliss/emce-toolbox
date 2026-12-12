@@ -1,1 +1,1 @@
-`"<plugin>/bin/codex-usage"` shows under 80% of the weekly limit used
+`get_usage_limits` shows under 80% used of the window of 10,080 minutes
