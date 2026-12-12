@@ -19,7 +19,7 @@ LAYERS_ANTIGRAVITY=(flash flash_lite
   conversationId rootConversationId "<plugin-root>" waiting_for_dependents
   lastStepTime)
 LAYERS_CODEX_PRODUCTS=(Codex codex GPT)
-LAYERS_CODEX=(spawn_agent followup_task wait_agent fork_turns reasoning_effort apply_patch
+LAYERS_CODEX=(agy-review spawn_agent followup_task wait_agent fork_turns reasoning_effort apply_patch
   write_stdin require_escalated CODEX_THREAD_ID additionalContextLimit "<plugin>"
   PLUGIN_ROOT claude-review PLUGIN_DATA codex-rules execpolicy workdir create_thread
   wait_threads read_thread send_message_to_thread set_thread_archived get_usage_limits)

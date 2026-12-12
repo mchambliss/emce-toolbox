@@ -1,3 +1,4 @@
+bin/agy-review
 bin/claude-review
 gaps/find-worktree.md
 gaps/leave-worktree.md
