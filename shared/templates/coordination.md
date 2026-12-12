@@ -104,14 +104,12 @@ the work you're given:
 **Tests.** Use your own copy of what can be copied, and take the lock for the rest.
 Your builders and your reviewers don't see this file, so put both in their prompts.
 
-Take a lock {{in-background}}:
+Run a command that needs a lock under it, {{in-background}}. It waits its turn.
+Commands that need the lock together run as one, such as `sh -c '<commands>'`.
 
-| To | macOS | Linux |
-|---|---|---|
-| Run one command. It waits its turn | `{{in-worktree}}lockf -k <lock> <command>` | `{{in-worktree}}flock -o <lock> <command>` |
-| Hold it across several. It prints `held`, or exits at once if the lock is taken | `{{in-worktree}}lockf -k -t 0 <lock> sh -c 'echo held; sleep 1800'` | `{{in-worktree}}flock -n -o <lock> sh -c 'echo held; sleep 1800'` |
-
-A held lock is yours for 30 minutes. Stop the command as soon as you're done.
+| macOS | Linux |
+|---|---|
+| `{{in-worktree}}lockf -k <lock> <command>` | `{{in-worktree}}flock -o <lock> <command>` |
 
 **Merge,** after the branch review:
 
