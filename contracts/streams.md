@@ -10,8 +10,9 @@ Beside the design, it holds:
   rule, with its home and the streams that use it;
 - the exact values and limits that more than one stream must respect;
 - the checks that span streams, and what "finished" means for each wave;
-- under `## Parallel streams`, the first wave cut in full, and each later wave
-  sketched, roughly what it builds, until it is cut.
+- under `## Parallel streams`, each finished wave as a summary, the current wave
+  cut in full, and each later wave sketched, roughly what it builds, until it is
+  cut.
 
 **A full cut:**
 
@@ -31,6 +32,10 @@ Beside the design, it holds:
 
 Approving the cut approves its seam outlines too, so their status lines change
 with it.
+
+**A finished wave's summary** takes the place of its cut. It names the commit on
+the default branch that the wave ended at, each stream with the requirements it
+built, and the wave's checkpoint, `docs/build/checkpoints/<wave>.md`.
 
 ## A stream's outline
 

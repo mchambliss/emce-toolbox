@@ -11,16 +11,16 @@
 # directory, and OUT, the file the review goes to. Either may be "". LOG is the
 # file that holds what reviewer_run wrote to stderr.
 #
-# A review-check sources it too, for codex_check and result.
+# A review-check sources it too, for result.
 
 LOG=""
 
-# result <line>: prints the line, appends it to $LOG once the run has set it,
+# result <line>: prints the line, appends it to $LOG once the run has opened it,
 # and exits 0 for "ok…" or 1.
 result() {
   printf '%s\n' "$1"
   if [ -n "$LOG" ]; then
-    { printf '%s\n' "$1" >> "$LOG"; } 2> /dev/null
+    { printf '%s\n' "$1" >&5; } 2> /dev/null
   fi
   case "$1" in
     ok*) exit 0 ;;
@@ -46,12 +46,6 @@ sandbox_check() {
   if ! err=$("$@" 2>&1 > /dev/null); then
     result "fail sandbox unavailable: $(printf '%s\n' "$err" | head -n 1)"
   fi
-}
-
-# codex_check: fails unless Codex is installed and signed in.
-codex_check() {
-  command -v codex > /dev/null 2>&1 || result 'fail codex not installed'
-  codex login status < /dev/null > /dev/null 2>&1 || result 'fail not signed in to codex: run codex login'
 }
 
 # one_object <json file>: whether it holds one JSON object, and nothing else.
@@ -89,8 +83,53 @@ reply_take() {
     [ -z "$denied" ] || result "fail denied $denied"
     result "fail empty review"
   fi
-  jq -r ".$3" "$1" > "$OUT" 2> /dev/null || result "fail cannot read or write $OUT"
+  jq -r ".$3" "$1" >&3 2> /dev/null || result "fail cannot read or write $OUT"
   result "ok conversation=$id"
+}
+
+# in_toolbox [<folder>]: whether the folder, or else the working folder, with
+# links resolved, is in the .toolbox/ folder of TOP itself, not one that a link
+# there leads to. /bin/pwd asks the system, where bash's pwd would trust $PWD.
+in_toolbox() {
+  local dir
+  dir=$({ [ "$#" -eq 0 ] || CDPATH='' cd -P -- "$1"; } 2> /dev/null && /bin/pwd -P) || return 1
+  case "$dir/" in "$TOP/.toolbox/"*) return 0 ;; esac
+  return 1
+}
+
+# review_name <file>: whether its name is as the plugins name a review, a word,
+# a hyphen, a number and .md, so that no other file in .toolbox/ is replaced.
+review_name() {
+  local stem=${1##*/}
+  stem=${stem%.md}
+  case "${stem%%-*}" in '' | *[!abcdefghijklmnopqrstuvwxyz]*) return 1 ;; esac
+  case "${stem#*-}" in '' | *[!0123456789]*) return 1 ;; esac
+}
+
+# out_check <file>...: fails unless the review's files are in TOP's .toolbox/,
+# named as a review, and none is a link. A rule may run a review outside the
+# sandbox, in any repository.
+out_check() {
+  local f
+  review_name "$1" && in_toolbox "$(dirname -- "$1")" || result "fail --out must be in $TOP/.toolbox/"
+  for f in "$@"; do
+    [ ! -L "$f" ] || result "fail --out must be in $TOP/.toolbox/"
+  done
+}
+
+# open_outputs <file>...: opens the review's three files as descriptors 3, 4 and
+# 5, from inside their folder once it passes the check, as a sandboxed command
+# could swap in a link meanwhile. Under noclobber a link put back fails the open.
+open_outputs() {
+  CDPATH='' cd -P -- "$(dirname -- "$1")" 2> /dev/null || result "fail cannot read or write $1"
+  in_toolbox || result "fail --out must be in $TOP/.toolbox/"
+  rm -f -- "${1##*/}" "${2##*/}" "${3##*/}" 2> /dev/null
+  set -C
+  { exec 3> "${1##*/}"; } 2> /dev/null || result "fail cannot read or write $1"
+  { exec 4> "${2##*/}"; } 2> /dev/null || result "fail cannot read or write $2"
+  { exec 5> "${3##*/}"; } 2> /dev/null || result "fail cannot read or write $3"
+  set +C
+  cd "$TOP" || result "fail cannot read or write $TOP"
 }
 
 outside_review() {
@@ -129,7 +168,15 @@ outside_review() {
     for f in "$OUT" "$json" "$log"; do
       [ ! "$prompt" -ef "$f" ] || result "fail $usage"
     done
+  fi
 
+  COMMON=""
+  if TOP=$(git rev-parse --show-toplevel 2> /dev/null) && cd "$TOP" 2> /dev/null; then
+    COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)
+  fi
+  TOP=$(pwd -P)
+
+  if [ "$check" = no ]; then
     [ -f "$prompt" ] && [ -r "$prompt" ] || result "fail cannot read or write $prompt"
     grep -q '[^[:space:]]' "$prompt" 2> /dev/null || result "fail empty prompt $prompt"
     for f in "$OUT" "$json" "$log"; do
@@ -140,21 +187,15 @@ outside_review() {
         [ -d "$d" ] && [ -w "$d" ] && [ -x "$d" ] || result "fail cannot read or write $f"
       fi
     done
+    out_check "$OUT" "$json" "$log"
   fi
 
-  COMMON=""
-  if TOP=$(git rev-parse --show-toplevel 2> /dev/null) && cd "$TOP" 2> /dev/null; then
-    COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)
-  fi
-  TOP=$(pwd -P)
   reviewer_check
   [ "$check" = no ] || result ok
 
-  for f in "$OUT" "$json" "$log"; do
-    { : > "$f"; } 2> /dev/null || result "fail cannot read or write $f"
-  done
+  open_outputs "$OUT" "$json" "$log"
   LOG=$log
-  reviewer_run "$prompt" "$RESUME" > "$json" 2> "$log"
+  reviewer_run "$prompt" "$RESUME" >&4 2>&5 3>&- 4>&- 5>&-
   EXITED=$?
   reviewer_reply "$json"
 }

@@ -8,6 +8,7 @@
 set -u
 
 . "$(dirname -- "${BASH_SOURCE[0]}")/../lib/outside-review.sh" || exit 1
+. "$(dirname -- "${BASH_SOURCE[0]}")/../lib/codex-check.sh" || exit 1
 
 SHAPE='length == 1 and (.[0] | type == "object"
   and (.allow | type == "array" and all(type == "string"))

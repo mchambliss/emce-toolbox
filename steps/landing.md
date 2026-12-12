@@ -37,24 +37,26 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
 3. Call `ExitWorktree` with `keep`. It does nothing in a session that didn't come in
    with `EnterWorktree`. Such a session stays in the worktree.
 
-4. Check that this prints the base branch. If it doesn't, ask the owner.
+4. Check that this, run in `<main checkout>`, prints the base branch. If it
+   doesn't, ask the owner.
 
    ```bash
    git -C "<main checkout>" branch --show-current
    ```
 
-5. Merge:
+5. Merge, in `<main checkout>`:
 
    ```bash
    git -C "<main checkout>" merge --ff-only --no-overwrite-ignore "<branch>"
    ```
 
 6. Only when the merge worked, and the ledger says this build made the worktree,
-   remove it and its branch. If you're still in it, leave both, and give the owner
-   this command instead:
+   remove it and then its branch, in `<main checkout>`. If you're still in the
+   worktree, leave both, and give the owner these commands instead:
 
    ```bash
-   git -C "<main checkout>" -c status.showUntrackedFiles=normal worktree remove "<worktree>" && git -C "<main checkout>" branch -d "<branch>"
+   git -C "<main checkout>" -c status.showUntrackedFiles=normal worktree remove "<worktree>"
+   git -C "<main checkout>" branch -d "<branch>"
    ```
 
 **When git refuses**

@@ -40,6 +40,10 @@ git merge --ff-only main
 git rebase main
 ```
 
+**Messages.** To message the coordinator, use `SendMessage`, to the session id
+in the first row of Streams. Work on something else while you wait. With
+nothing else left, end your turn.
+
 **Your outline.** A seam stream builds from its approved outline once woken. Any
 other stream writes its outline first:
 
@@ -85,9 +89,7 @@ the work you're given:
 - Decide what stays inside your own files, and record a ruling.
 - Message the coordinator about anything that reaches another stream's files, a
   shared interface or the spec. First run
-  `git show main:docs/build/coordination.md` again: your branch's copy is old. Then
-  use `SendMessage`, to the session id in the first row of Streams.
-- Work on something else while you wait. With nothing else left, end your turn.
+  `git show main:docs/build/coordination.md` again: your branch's copy is old.
 
 **Files**
 
@@ -128,7 +130,8 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
    git rebase main
    ```
 
-   If it took in new commits, run the tests for your changes again.
+   If it took in changes outside `docs/build/`, run the tests for your changes
+   again.
 
 3. Compare the files you changed with what you may touch. Ask the coordinator about
    any other.
@@ -140,13 +143,13 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
 4. Call `ExitWorktree` with `keep`. It does nothing in a session that didn't come in
    with `EnterWorktree`. If it took you out, go back with `EnterWorktree` before any
    more work on the branch, such as when `main` moved.
-5. Check that this prints `main`:
+5. Check that this, run in `<main checkout>`, prints `main`:
 
    ```bash
    git -C "<main checkout>" branch --show-current
    ```
 
-   Only then merge:
+   Only then merge there:
 
    ```bash
    git -C "<main checkout>" merge --ff-only --no-overwrite-ignore "<branch>"
@@ -167,8 +170,9 @@ review-prep branch --ledger "<ledger>" --part "<groups>"
 ```
 
 **When the coordinator asks for a follow-up,** there is no branch review and no
-report. Give it to a builder, and have it reviewed by one `emce-toolbox:reviewer`
-agent, with the prompt from this command. Handle its findings as for a group.
+report. Give it to a builder, and have it reviewed by one
+`emce-toolbox:reviewer` agent, with the prompt from this command. Handle its
+findings as for a group.
 
 ```bash
 review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
