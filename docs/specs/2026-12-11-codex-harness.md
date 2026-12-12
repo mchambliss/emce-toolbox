@@ -901,6 +901,9 @@ only as "What changes in the other two plugins" says. Group 3 needs groups 1 and
   the stream's worktree, dirty or not, ignored files and all.
 - **6.1, a security hole:** `agy-review`'s rule runs it outside Codex's sandbox.
   It must still hold Gemini in Antigravity's sandbox, as it does in Claude Code.
+  A rule lets `claude-review` and `agy-review` write their reply where `--out`
+  points, with no request, so both refuse an `--out` outside the working tree's
+  `.toolbox/`.
 
 ### Exact values
 
@@ -1062,6 +1065,8 @@ reviews can't run.
 - In Antigravity's: the `cd` and `GIT_EDITOR=true` bullets, back from
   `harness/worktree.md` to `harness/shell.md`.
 - Claude Code's `bin/agy-review` now comes from `common/`, unchanged.
+- In both, from task 6.1: `lib/outside-review.sh`, which refuses an `--out` outside
+  the working tree's `.toolbox/`. The plugins' own text never writes one.
 
 **`tests/test-layers.sh`:** Codex's words gain `PLUGIN_DATA` in task 1.1,
 `codex-rules` and `execpolicy` in 1.2, `workdir` in 3.1, `create_thread`,
@@ -1079,6 +1084,13 @@ installed plugin. `harness_done` removes that link when the run made its data
 folder, before it removes the run's empty folders. The judge counts a read through
 the link as a read of the file it names. From task 4.1, the live checks run the
 `parallel` request.
+
+**`lib/outside-review.sh`,** which `claude-review` and `agy-review` share in every
+plugin, from task 6.1: the folder of `--out`, with links resolved, must be inside
+the working tree's `.toolbox/`, with links resolved, and none of `--out` and the
+`.json` and `.log` beside it may be a link. Otherwise it prints
+`fail --out must be in <top>/.toolbox/`, where `<top>` is the working tree's top
+folder.
 
 **Codex's `steps/gemini.md`,** in Codex's own words, since the build copies a
 harness's own files as they are:
