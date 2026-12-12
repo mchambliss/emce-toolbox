@@ -402,7 +402,7 @@ throwaway `codex exec` in a scratch repository, today.
 | With an allow rule for `git commit`, from a session in the repository, `git commit` with `workdir` set to a worktree committed. `cd "<worktree>" && git commit` failed on `index.lock` with `Operation not permitted` | Ran both, today, with a temporary rule in `~/.codex/rules/` |
 | `codex execpolicy check -r <file> [-r <file>…] -- <command>…` needs at least one `-r`. On a match it prints JSON with `"decision":"allow"`, or `prompt` or `forbidden`, and the rules matched. With none it prints `{"matchedRules":[]}`. It exits 0 either way, and 1 when a rules file is missing. It doesn't look inside `bash -lc '<command>'` | Ran it, today, and https://learn.chatgpt.com/docs/agent-configuration/rules.md |
 | A command that matches an `allow` rule runs outside the sandbox with no request, and without `require_escalated`. When several rules match, `forbidden` beats `prompt`, which beats `allow` | The rules docs above. Ran it: a script that starts a sandbox of its own failed in Codex's sandbox, and ran once a rule named it |
-| Codex loads rules from `rules/` in each active config layer when a session starts, such as `~/.codex/rules/` and a trusted project's `.codex/rules/` | The rules docs above |
+| Codex loads rules from `rules/` in each active config layer when a session starts, such as `~/.codex/rules/` and a trusted project's `.codex/rules/`: each regular `*.rules` file, in name order, skipping links. When a rules file fails to parse, the session gets no rules at all | The rules docs above, and Codex's source at `rust-v0.177.1`, read in group 1's review |
 | At run time, Codex splits a shell script into commands only when it is a chain of plain words joined by `&&`, `\|\|`, `;` or `\|`, and checks each. A redirect, `$(…)`, an environment assignment, a wildcard or control flow leaves it whole, matched against the rules as `bash -lc '<script>'` | The rules docs above |
 | A rule matches a command whose arguments are quoted, such as `git commit -m "<message>"`. It doesn't match one whose script path is quoted, even with no space in it | Ran it, today |
 | A rule applies to a subagent's commands: a subagent's `git commit` in the repository failed in the sandbox with no rule, and committed with one | Ran it, today |
@@ -827,7 +827,7 @@ Status: approved 2026-12-11
   1. `<plugin>` holds only letters, digits, `.`, `_`, `-` and `/`, since no rule
      matches a script path that needs quotes;
   2. `codex` is installed;
-  3. `codex execpolicy check`, with `-r` for each `*.rules` file directly in
+  3. `codex execpolicy check`, with `-r` for each `*.rules` file, not a link, directly in
      `${CODEX_HOME:-$HOME/.codex}/rules`, then in the repository's
      `.codex/rules`, each in name order, gives `"decision":"allow"` for each
      sample command in Exact values. A sample no rule matches is missing. One
@@ -879,9 +879,11 @@ only as "What changes in the other two plugins" says. Group 3 needs groups 1 and
   repository, whatever follows its prefix.
   - One broader than the set, such as one for `lockf` or for `git -C`, would let
     any command run unsandboxed.
-  - `git rebase --exec <command>` would run that command unsandboxed, and
+  - `git rebase --exec <command>` would run that command unsandboxed.
     `git -c status.showUntrackedFiles=normal worktree remove --force` would drop a
-    dirty worktree. The plugin's text writes neither.
+    dirty worktree, `git branch -d -f` an unmerged branch, and
+    `git switch -c <branch> --discard-changes` the changes in a working tree. The
+    plugin's text writes none of them.
   - Each allowed git command runs the repository's own hooks unsandboxed. Where a
     project keeps its hooks, or their settings, in the working tree, as husky and
     the pre-commit framework do, a sandboxed command can change a hook that the
@@ -950,9 +952,9 @@ git -c core.editor=true revert --continue
 |---|---|
 | `fail the plugin's path needs quotes, so no rule can match its scripts: <plugin>` | Check 1 |
 | `fail codex not installed` | No `codex` |
-| `fail no rule lets <command> run: run <plugin>/bin/codex-rules > <rules>/emce-toolbox.rules` | A sample is missing |
+| `fail no rule lets <command> run: the owner installs the rules with mkdir -p "<rules>" && <plugin>/bin/codex-rules > "<rules>/emce-toolbox.rules"` | A sample is missing. A session quotes this line to the owner, and never runs it |
 | `fail a rule makes <command> <decision>, which the plugin's rules can't change` | A sample conflicts. `<decision>` is `prompt` or `forbidden` |
-| `fail codex execpolicy check failed: <the last line it printed to stderr>` | It exits with an error |
+| `fail codex execpolicy check failed: <its first line that starts with Error:, or its last line when none does>` | It exits with an error. A rules file that fails to parse makes Codex drop every rule, so the line names the file |
 | `fail usage: review-check claude\|gemini` | Any other argument. Until task 6.1, `review-check claude` |
 
 **Codex's `harness/shell.md`,** whose startup text then has 7,678 characters of
