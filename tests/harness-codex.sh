@@ -6,8 +6,8 @@
 #   approvals and no rules: no command leaves the sandbox. So `dive-in` can't
 #   commit its spec, and `parallel` waits for wave 2.
 # - harness_ready installs the built plugin from a local marketplace in $ROOT, turns
-#   off the owner's own emce-toolbox meanwhile, and trusts the built plugin's hooks
-#   and no others. $ROOT/codex-added lists each of these before it's made, and
+#   off the owner's own emce-toolbox meanwhile, checks that Codex lists its skills
+#   as `emce-toolbox:<skill>`, and trusts the built plugin's hooks and no others. $ROOT/codex-added lists each of these before it's made, and
 #   harness_done takes back each one, and nothing else: by name, or Codex's
 #   baseline of a trusted hook file by its content.
 # - A request's session ends at the first skill or steps file it reads, as in
@@ -95,6 +95,8 @@ harness_ready() {
     '{pluginName: "emce-toolbox", marketplacePath: $path}')" || return
 
   sample "$project" > "$project.sample.log" 2>&1 || { printf 'no sample project\n'; return; }
+  why=$(codex_skills "$project")
+  [ -z "$why" ] || { printf '%s\n' "$why"; return; }
   why=$(codex_trust "$project")
   [ -z "$why" ] || { printf '%s\n' "$why"; return; }
   why=$(codex_session "$project" "$project.stream.jsonl" 'Run nothing. Your shell rules say what `<plugin>` is. Reply with that path and nothing else.' nothing)
@@ -102,6 +104,17 @@ harness_ready() {
   codex_transcript "$project.stream.jsonl" '
     if $answer | contains($root) then empty else "its sessions do not get the startup text" end' \
     --arg root "$(cat "$ROOT/codex-root")"
+}
+
+# codex_skills <project>: prints what is wrong, if Codex doesn't list the built
+# plugin's skills as `emce-toolbox:` and each folder in its skills/.
+codex_skills() {
+  local skills want
+  skills=$(codex_rpc skills/list "$(jq -nc --arg cwd "$1" '{cwds: [$cwd], forceReload: true}')") ||
+    { printf '%s\n' "$skills"; return; }
+  skills=$(jq -r --arg id "$PLUGIN_ID" '[.data[].skills[] | select(.pluginId == $id) | .name] | sort | join(", ")' <<< "$skills")
+  want=$(ls "$PLUGIN/skills" | jq -nrR '[inputs | "emce-toolbox:\(.)"] | sort | join(", ")')
+  [ "$skills" = "$want" ] || printf 'Codex lists the plugin'"'"'s skills as %s, not %s\n' "${skills:-nothing}" "$want"
 }
 
 # codex_trust <project>: trusts the hooks that Codex lists for the project, if they

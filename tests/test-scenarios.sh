@@ -786,6 +786,10 @@ if [ "$1" = app-server ]; then
             | select(.pluginId == null or $c.plugins[.pluginId] != null)
             | .trustStatus = (if $c.hooks.state[.key].trusted_hash == .currentHash then "trusted" else "untrusted" end)]}]}' \
           "$state/hooks.json") ;;
+      skills/list)
+        result=$(jq -c --slurpfile config "$state/config.json" --arg cwd "$(jq -r '.cwds[0]' <<< "$params")" '
+          $config[0] as $c | {data: [{$cwd, errors: [], skills: [.[] | select(.pluginId == null or $c.plugins[.pluginId] != null)]}]}' \
+          "$state/skills.json") ;;
       *) printf '{"id":%s,"error":{"message":"unknown method %s"}}\n' "$id" "$method"; continue ;;
     esac
     printf '{"id":%s,"result":%s}\n' "$id" "$result"
@@ -819,6 +823,7 @@ STUB
   mkdir -p home/.codex/.hook-trust
   printf 'sha256:o' > home/.codex/.hook-trust/owner
   sx_hooks > home/codex/hooks.json
+  [ -e home/codex/skills.json ] || sx_skills > home/codex/skills.json
   rm -f home/sessions home/codex/calls
   CODEX_HOME="$TEST_TMP/home/.codex" sc_scenarios --harness codex "$@"
 }
@@ -829,6 +834,13 @@ sx_config() {
   jq -n '{marketplaces: {mine: {source_type: "local", source: "/m"}},
     plugins: {"emce-toolbox@mine": {enabled: true}, "marker@mine": {enabled: true}},
     hooks: {state: {"/u/hooks.json:session_start:0:0": {enabled: true, trusted_hash: "sha256:u"}}}}'
+}
+
+# sx_skills: the skills of the built plugin, as Codex names them, and one of another.
+sx_skills() {
+  ls "$CODEX/skills" | jq -nR '[inputs | {name: "emce-toolbox:\(.)", pluginId: "emce-toolbox@emce-toolbox-scenarios",
+    path: "/c/emce-toolbox/skills/\(.)/SKILL.md", scope: "user", enabled: true, description: "d"}]
+    + [{name: "marker:mark", pluginId: "marker@mine", path: "/m/skills/mark/SKILL.md", scope: "user", enabled: true, description: "d"}]'
 }
 
 # sx_hooks: the owner's trusted hook, an untrusted marker hook in another plugin, and
@@ -892,6 +904,16 @@ test_codex_run_takes_back_what_it_added_when_its_setup_fails() {
   assert_exit 1 $?
   assert_contains "$(cat out)" "not all from the built plugin"
   assert_not_contains "$(cat home/codex/calls)" '"upsert"' "trust for a changed plugin"
+  sx_config_kept
+}
+
+test_codex_run_needs_the_skills_named_by_the_plugin() {
+  mkdir -p home/codex
+  sx_skills | jq '(.[] | select(.name == "emce-toolbox:build")).name = "build"' > home/codex/skills.json
+  sx_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "No session can start: Codex lists the plugin's skills as build, emce-toolbox:brainstorm,"
+  assert_no_file home/sessions
   sx_config_kept
 }
 
