@@ -20,6 +20,7 @@ that loads it.
 | `.claude-plugin/` | The marketplace file, which points Claude Code at the branch `claude-code` |
 
 - Three harnesses: `claude-code`, `antigravity` and `codex`.
+- Codex installs from the branch `codex`, through `codex/plugin/.agents/plugins/marketplace.json`.
 - A harness has one name everywhere, such as `claude-code`: its folder, its
   branch and the scripts' argument. Its files stay two folders down, since
   Antigravity would take folders at the first level for a set of plugins.
@@ -67,7 +68,8 @@ build leaves forms alone. Each line of another harness's `<harness>/forms` is a
 form, a tab, and what the build writes instead. It leaves the words in a gap's
 file alone. Codex's `forms` write
 `${CLAUDE_PLUGIN_ROOT}/`, the plugin's agents and its `bin/` scripts as its own
-paths and words. Antigravity's `forms` write `${CLAUDE_PLUGIN_ROOT}/` and `@ROOT@/`,
+paths and words, and then `git -C "<main checkout>" ` as `git `, since its commands
+run with `workdir` set. Antigravity's `forms` write `${CLAUDE_PLUGIN_ROOT}/` and `@ROOT@/`,
 and leave out `emce-toolbox:`.
 
 | Form | Only in | Since |
@@ -171,7 +173,8 @@ reads in procedures are the same in each. The rest belongs to the harness:
 | Check one of them: `gemini` or `claude` | `tests/live-smoke.sh <reviewer>` |
 | Check requests, agents and compaction in real sessions, on the owner's Claude account | `tests/scenarios.sh` |
 | Check requests and agents in Antigravity, on the owner's account there | `tests/scenarios.sh --harness antigravity` |
-| Check requests and agents in Codex, on the owner's account there: it installs the built plugin and takes back only what it added | `tests/scenarios.sh --harness codex` |
+| Check requests and agents in Codex, `parallel` too, on the owner's account there: it installs the built plugin and takes back only what it added | `tests/scenarios.sh --harness codex` |
+| Check parallel sessions in the Codex desktop app, which run as Desktop chats and nowhere else | The owner has a Desktop chat follow `tests/codex-parallel-run.md` |
 | Run part of one: `requests`, one request such as `bug`, `agents`, or `compaction` in Claude Code | `tests/scenarios.sh --scenario <name>` |
 | Change how often each runs, or how many sessions run at once | `tests/scenarios.sh --runs <n> --jobs <n>` |
 
@@ -202,10 +205,11 @@ plugins have the same one, in `claude-code/plugin/.claude-plugin/plugin.json`,
 Once that is on `main`, and only on the owner's word:
 
 1. `tools/release <harness>` commits that harness's plugin, built from `HEAD`, to the
-   local branch of its name. Run it for `claude-code` and for `antigravity`. Nothing
-   else ever goes on those branches.
-2. Push all three. They land together or not at all:
+   local branch of its name. Run it for `claude-code`, `antigravity` and `codex`.
+   Nothing else ever goes on those branches. The branch `codex` holds Codex's
+   marketplace file, so its plugin installs from there.
+2. Push all four. They land together or not at all:
 
    ```bash
-   git push --atomic origin main claude-code antigravity
+   git push --atomic origin main claude-code antigravity codex
    ```
