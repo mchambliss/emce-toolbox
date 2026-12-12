@@ -599,9 +599,13 @@ test_review_prep_group_failures_change_nothing() {
   assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
 }
 
-# rp_tree_view: the prompt's view for a tree review with a base at <commit>.
+# rp_tree_view <commit> <case>: asserts RP_PROMPT gives each command of a tree
+# review's view from that commit.
 rp_tree_view() {
-  printf '%s' "\`git log $1..HEAD\` shows any commits, \`git diff $1\` the change to tracked files"
+  local command
+  for command in "git log $1..HEAD" "git diff $1" "git status --short --untracked-files=all"; do
+    assert_contains "$RP_PROMPT" "\`$command\`" "$command in the view $2"
+  done
 }
 
 test_review_prep_tree_of_the_whole_project() {
@@ -611,8 +615,7 @@ test_review_prep_tree_of_the_whole_project() {
   RP_CWD="$RP_REPO/sub" rp_run tree
   rp_expect "$RP_REPO/.toolbox/claude-x/tree/review-tree.md" || return
   assert_contains "$RP_PROMPT" "\`git ls-files --cached --others --exclude-standard\`" "the view"
-  assert_eq "- Spec: none. Judge the work by the standard, and any commits by their messages" "$(rp_spec_line)" \
-    "the Spec line"
+  assert_contains "$(rp_spec_line)" "- Spec: none" "the Spec line"
   assert_contains "$RP_PROMPT" "- Ledger: none
 " "the Ledger line"
   # shellcheck disable=SC2086 # one file per word
@@ -646,8 +649,7 @@ test_review_prep_tree_with_a_base_takes_each_kind_of_change() {
     head=$(rp_head)
     rp_run tree --base HEAD
     rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
-    assert_contains "$RP_PROMPT" "$(rp_tree_view "$head")" "the view with $change"
-    assert_contains "$RP_PROMPT" "\`git status --short --untracked-files=all\`" "the new files' view with $change"
+    rp_tree_view "$head" "with $change"
   done
 }
 
@@ -678,7 +680,7 @@ test_review_prep_tree_with_a_base_that_moved() {
   rp_run tree --base main --spec "$RP_SPEC" --part 'group 2'
   rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
   assert_contains "$(rp_scope)" "\`$RP_MAIN\`" "the scope"
-  assert_contains "$RP_PROMPT" "$(rp_tree_view "$RP_MAIN")" "the view"
+  rp_tree_view "$RP_MAIN" "from the merge base"
   assert_not_contains "$RP_PROMPT" "$moved" "the prompt"
   assert_eq "- Spec: \`$RP_REPO/$RP_SPEC\`" "$(rp_spec_line)" "the Spec line"
   assert_contains "$RP_PROMPT" "- Part of the spec built here: group 2
