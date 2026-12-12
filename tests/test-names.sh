@@ -117,7 +117,7 @@ test_antigravity_includes_the_startup_text() {
 
 # nm_scripts <plugin>: the script names at the start of each command in its text,
 # after "block" or "backticks" for where they are, and after "path" those it names
-# by the plugin's path, as Codex's does. A script has a hyphen in its name, and no
+# by the plugin's path, quoted or not, as Codex's does. A script has a hyphen in its name, and no
 # other command in the text has one.
 nm_scripts() {
   local text
@@ -131,7 +131,7 @@ nm_scripts() {
       }'
     printf '%s\n' "$text" | grep -oE '`([^`]*&& )?[a-z]+(-[a-z]+)+[` ]' |
       sed -E 's/[` ]$//; s/^.*(`|&& )/backticks /'
-    printf '%s\n' "$text" | grep -oE '"<plugin>/bin/[a-z]+(-[a-z]+)+"' | sed -E 's/^"<plugin>.bin./path /; s/"$//'
+    printf '%s\n' "$text" | grep -oE '<plugin>/bin/[a-z]+(-[a-z]+)+' | sed -E 's/^<plugin>.bin./path /'
   } | grep -E ' [a-z]+(-[a-z]+)+$' | grep -vE ' (must|should)-fix$' | sort -u
 }
 

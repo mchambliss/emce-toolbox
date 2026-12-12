@@ -1,13 +1,11 @@
 bin/claude-review
-gaps/agent-worktree.md
 gaps/enter-worktree.md
 gaps/find-worktree.md
-gaps/in-worktree.md
 gaps/leave-to-merge.md
 gaps/leave-worktree.md
+gaps/locks.md
 gaps/prompt-worktree.md
 gaps/resume-worktree.md
-gaps/return-to-worktree.md
 gaps/reviewer-effort.md
 gaps/third-name.md
 gaps/third.md

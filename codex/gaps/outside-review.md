@@ -1,1 +1,1 @@
-"<plugin>/bin/claude-review"
+<plugin>/bin/claude-review

@@ -62,7 +62,7 @@ Do all of this in the same turn. {{before-start}}
    `docs/build/coordination.md`. For a later wave, update the copy you have.
    - Fill in everything above "Rules for every stream". {{own-id}}
    - In the rules, fill in only `<main checkout>` and the default branch's name.
-   - If there are locks, run `mkdir -p ~/.local/state/emce-toolbox`.
+   - If there are locks, run `mkdir -p {{locks}}`.
 3. Commit them. A stream starts from what is committed.
 4. Call {{start-tool}} for every stream in the wave, and for one spare:
 

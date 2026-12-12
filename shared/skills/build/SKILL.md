@@ -52,7 +52,7 @@ lines.
    If that prints nothing, git doesn't ignore the folder yet:
 
    ```bash
-   printf '\n{{worktrees}}/\n' >> "$(git rev-parse --git-path info/exclude)"
+   {{ignore-worktrees}}
    ```
 
    Then create it:

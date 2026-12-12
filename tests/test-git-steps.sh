@@ -19,9 +19,12 @@ gs_use() {
 
 # Claude Code's plugin, unless a test says otherwise. GS_CD is what starts each
 # command that runs in the worktree, GS_BIN what starts a script's name in a
-# command, GS_EDITOR is the GIT_EDITOR that the harness sets, and GS_GIVEN starts
-# the name of the branch that it gives a stream. A harness that gives none
-# leaves its streams to make their own worktrees, and to archive them.
+# command, GS_EDITOR is the GIT_EDITOR that the harness sets, if any, and GS_GIVEN
+# starts the name of the branch that it gives a stream. A harness that gives none
+# leaves its streams to make their own worktrees, and to archive them. GS_STAYS
+# is set when the session stays in the main checkout, and GS_WORKDIR when each
+# command runs in the folder that its step names, the worktree unless it says
+# `<main checkout>`.
 gs_use "$PLUGIN"
 GS_CD=""
 GS_BIN=""
@@ -29,6 +32,8 @@ GS_WORKTREES=.claude/worktrees
 GS_REVIEWER=agy
 GS_EDITOR=true
 GS_GIVEN=claude/
+GS_STAYS=""
+GS_WORKDIR=""
 
 # gs_owners_work: when the session stays in the main checkout, the owner's work
 # there is as it was.
@@ -48,30 +53,34 @@ gs_antigravity() {
   GS_REVIEWER=claude
   GS_EDITOR=false
   GS_GIVEN=subagent-
+  GS_STAYS=yes
   "$1" || return
   gs_owners_work
 }
 
 # gs_codex <test>: that test, of Codex's plugin, which runs each script by its
-# path, here one with a space and an &. Its session and its streams stay in the
-# main checkout, where the owner has uncommitted work that they must not touch.
+# path, here one with a space and an &, and sets no GIT_EDITOR. Its session and
+# its streams stay in the main checkout, where the owner has uncommitted work that
+# they must not touch, and run each command in the folder that its step names.
 gs_codex() {
   local plugin="$TEST_TMP/x & y/codex plugin"
   mkdir -p "${plugin%/*}" && cp -R "$CODEX" "$plugin" || return 1
   gs_use "$plugin"
-  GS_CD='cd "<worktree>" && '
-  GS_BIN='"<plugin>/bin/'
+  GS_CD=""
+  GS_BIN='<plugin>/bin/'
   GS_WORKTREES=.worktrees
   GS_REVIEWER=claude
-  GS_EDITOR=false
+  GS_EDITOR=""
   GS_GIVEN=""
+  GS_STAYS=yes
+  GS_WORKDIR=yes
   "$1" || return
   gs_owners_work
 }
 
 # gs_named <script>: how the text names the script in a command.
 gs_named() {
-  if [ -n "$GS_BIN" ]; then printf '%s%s"' "$GS_BIN" "$1"; else printf '%s' "$1"; fi
+  printf '%s%s' "$GS_BIN" "$1"
 }
 
 # gs_commands <file> <from> <to>: the lines of every bash block between the first
@@ -96,14 +105,16 @@ gs_command() {
 
 # gs_run <folder> <commands> [<placeholder> <value>]...: runs the commands there,
 # one shell each as an agent would, up to the first that fails, with <plugin>
-# filled in. Sets GS_OUT and GS_RC.
+# filled in, quoted when its path needs it. An editor that a harness doesn't set
+# fails. Sets GS_OUT and GS_RC.
 gs_run() {
-  local dir="$1" commands="$2" line out
+  local dir="$1" commands="$2" plugin=$GS_PLUGIN line out
   shift 2
   GS_OUT="" GS_RC=0
   [ -n "$commands" ] || { _fail "no commands to run"; return 1; }
   shopt -u patsub_replacement 2> /dev/null
-  commands=${commands//"<plugin>"/$GS_PLUGIN}
+  case $plugin in *[!A-Za-z0-9._/-]*) plugin="\"$plugin\"" ;; esac
+  commands=${commands//"<plugin>"/$plugin}
   while [ "$#" -gt 0 ]; do
     commands=${commands//"<$1>"/$2}
     shift 2
@@ -113,7 +124,11 @@ gs_run() {
       _fail "a placeholder is left in [$line]"
       return 1
     fi
-    out=$(cd "$dir" && GIT_EDITOR="$GS_EDITOR" bash -c "$line" 2>&1 < /dev/null) || GS_RC=$?
+    if [ -n "$GS_EDITOR" ]; then
+      out=$(cd "$dir" && GIT_EDITOR="$GS_EDITOR" bash -c "$line" 2>&1 < /dev/null) || GS_RC=$?
+    else
+      out=$(cd "$dir" && env -u GIT_EDITOR VISUAL=false EDITOR=false bash -c "$line" 2>&1 < /dev/null) || GS_RC=$?
+    fi
     GS_OUT+=$out$'\n'
     [ "$GS_RC" -eq 0 ] || return 0
   done <<< "$commands"
@@ -135,6 +150,50 @@ gs_work() {
   gs_stream_work "$GS_TREE" "$@"
 }
 
+# gs_located <file> <from> <to>: gs_commands, each after "main" and a tab when
+# the prose of its step, before it, says that it runs in `<main checkout>`, or
+# else after "tree" and a tab. A step starts at a numbered or bold line, or a
+# heading.
+gs_located() {
+  awk -v from="$2" -v to="$3" '
+    !on { if ((on = index($0, from))) prose = $0; next }
+    index($0, to) { exit }
+    /^ *```/ { code = !code && /```bash$/; next }
+    code {
+      sub(/^ +/, "")
+      said = prose
+      gsub(/[ \t]+/, " ", said)
+      print (index(said, "in `<main checkout>`") ? "main" : "tree") "\t" $0
+      next
+    }
+    /^([0-9]+\. |\*\*|#)/ { prose = "" }
+    { prose = prose " " $0 }' "$1"
+}
+
+# gs_steps <file> <from> <to> <worktree> [<placeholder> <value>]...: the commands
+# between the two lines, for that worktree, from the folder that the session is
+# in, or else each in the folder that its step names. Sets GS_OUT and GS_RC.
+gs_steps() {
+  local file=$1 from=$2 to=$3 tree=$4 lines where line out=""
+  shift 4
+  if [ -z "$GS_WORKDIR" ]; then
+    gs_stream_work "$tree" "$(gs_commands "$file" "$from" "$to")" "$@"
+    return
+  fi
+  lines=$(gs_located "$file" "$from" "$to")
+  [ -n "$lines" ] || { _fail "no commands between [$from] and [$to]"; return 1; }
+  while IFS=$'\t' read -r where line; do
+    if [ "$where" = main ]; then
+      gs_run "$GS_REPO" "$line" "$@" worktree "$tree"
+    else
+      gs_run "$tree" "$line" "$@" worktree "$tree"
+    fi
+    out+=$GS_OUT
+    [ "$GS_RC" -eq 0 ] || break
+  done <<< "$lines"
+  GS_OUT=$out
+}
+
 gs_commit() {
   git -C "$1" add -A && git -C "$1" commit -q -m "$2"
 }
@@ -149,9 +208,14 @@ gs_repo() {
   printf '# Thing\n' > "$GS_REPO/docs/specs/thing.md"
   printf 'one\ntwo\nthree\n' > "$GS_REPO/shared"
   gs_commit "$GS_REPO" "The spec and the code" || return 1
-  [ -n "$GS_CD" ] || return 0
+  [ -n "$GS_STAYS" ] || return 0
   GS_OWNED=yes
   printf 'mine\n' | tee "$GS_REPO/README.md" > "$GS_REPO/owners"
+}
+
+# gs_ignore: the build skill's command that has git ignore its worktrees.
+gs_ignore() {
+  gs_commands "$GS_BUILD" "doesn't ignore the folder yet" 'Then create it'
 }
 
 # gs_start: gs_repo, and a worktree of it with a ledger, made as the build skill
@@ -159,7 +223,7 @@ gs_repo() {
 gs_start() {
   gs_repo || return 1
   GS_TREE="$GS_REPO/$GS_WORKTREES/thing"
-  gs_run "$GS_REPO" "$(gs_command "$GS_BUILD" "printf ")
+  gs_run "$GS_REPO" "$(gs_ignore)
 $(gs_command "$GS_BUILD" 'git worktree add')" name thing
   assert_exit 0 "$GS_RC" || { printf '%s\n' "$GS_OUT"; return 1; }
   gs_start_ledger
@@ -169,7 +233,7 @@ $(gs_command "$GS_BUILD" 'git worktree add')" name thing
 # gs_start_ledger [<base>]: the ledger's folder, made as the build skill says, and
 # the ledger of the build named thing, with no Finished line. Sets GS_LEDGER.
 gs_start_ledger() {
-  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}mkdir ")" name thing
+  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}mkdir -p \".toolbox/")" name thing
   GS_LEDGER=$(awk '/^## The ledger/ { on = 1 } on' "$GS_LEDGER_CONTRACT" | sed -n 's/^`\(\.toolbox\/[^`]*\)`.*/\1/p')
   GS_LEDGER="$GS_TREE/${GS_LEDGER//<name>/thing}"
   gs_ledger "$@" | grep -v '^Finished' > "$GS_LEDGER"
@@ -195,11 +259,16 @@ gs_set_aside() {
 
 # The merge's steps before the session leaves the worktree.
 gs_land_in_worktree() {
-  gs_work "$(gs_commands "$GS_LANDING" '## Merge' '4. Check that')" base main
+  gs_steps "$GS_LANDING" '## Merge' '4. Check that' "$GS_TREE" base main
 }
 
-# gs_landing_step <from> <to> [<folder>]: the commands between the two lines.
+# gs_landing_step <from> <to> [<folder>]: the commands between the two lines, from
+# the folder that the session is in, the main checkout unless given.
 gs_landing_step() {
+  if [ -n "$GS_WORKDIR" ]; then
+    gs_steps "$GS_LANDING" "$1" "$2" "$GS_TREE" 'main checkout' "$GS_REPO" branch thing
+    return
+  fi
   gs_run "${3:-$GS_REPO}" "$(gs_commands "$GS_LANDING" "$1" "$2")" \
     'main checkout' "$GS_REPO" branch thing worktree "$GS_TREE"
 }
@@ -247,13 +316,30 @@ test_worktree_starts_from_the_local_commit_and_is_ignored() {
   printf 'x\n' > "$GS_REPO/mine"
   gs_run "$GS_REPO" "$check" name thing
   assert_eq $'\n' "$GS_OUT" "check-ignore before"
-  gs_run "$GS_REPO" "$(gs_command "$GS_BUILD" 'printf ')"
+  gs_run "$GS_REPO" "$(gs_ignore)"
   gs_run "$GS_REPO" "$check" name thing
   assert_contains "$GS_OUT" "$GS_WORKTREES/thing" "check-ignore after"
   gs_run "$GS_REPO" "$(gs_command "$GS_BUILD" 'git worktree add')" name thing
   assert_eq "$(git -C "$GS_REPO" rev-parse main)" \
     "$(git -C "$GS_REPO/$GS_WORKTREES/thing" rev-parse thing)" "where the branch starts"
   assert_eq "" "$(git -C "$GS_REPO" status --short)" "the main checkout's status"
+}
+
+# Codex ignores its worktrees from inside their folder, since its sandbox can't
+# write in .git.
+test_codex_ignoring_worktrees_keeps_other_lines() {
+  local check
+  gs_use "$CODEX"
+  export GIT_CONFIG_GLOBAL=/dev/null
+  GS_REPO=$(new_repo) || return 1
+  check=$(gs_command "$GS_BUILD" 'git check-ignore') || return 1
+  mkdir "$GS_REPO/.worktrees" && printf 'old\nnotes' > "$GS_REPO/.worktrees/.gitignore"
+  gs_run "$GS_REPO" "$(gs_ignore)"
+  assert_exit 0 "$GS_RC"
+  assert_eq $'old\nnotes\n*' "$(cat "$GS_REPO/.worktrees/.gitignore")" "the lines that were there, and the new one"
+  gs_run "$GS_REPO" "$check" name thing
+  assert_contains "$GS_OUT" ".worktrees/thing" "check-ignore after"
+  assert_eq "" "$(git -C "$GS_REPO" status --short --untracked-files=normal)" "the main checkout's status"
 }
 
 test_worktree_never_replaces_a_branch() {
@@ -512,8 +598,18 @@ test_set_aside_with_nothing_to_stash() {
   assert_contains "$(git -C "$GS_REPO" stash list)" "On other: set aside: Task 1.2" "the other build's stash"
 }
 
+# gs_editor_rule: the example in the plugin's shell rules of a git command that
+# would open an editor.
+gs_editor_rule() {
+  local rule
+  rule=$(tr -s '\n ' ' ' < "$GS_PLUGIN/harness/shell.md" | grep -oE 'such as `[^`]*git[^`]* rebase --continue`')
+  rule=${rule#such as \`}
+  [ -n "$rule" ] || { _fail "no rule for a git command that would open an editor"; return 1; }
+  printf '%s\n' "${rule%\`}"
+}
+
 test_set_aside_when_the_revert_conflicts() {
-  local go_on
+  local go_on editor
   gs_start || return 1
   printf 'one\nTWO\nthree\n' > "$GS_TREE/shared" && gs_commit "$GS_TREE" "Task 1.2"
   printf 'one\nTWO\nTHREE\n' > "$GS_TREE/shared" && gs_commit "$GS_TREE" "Task 1.3"
@@ -521,8 +617,12 @@ test_set_aside_when_the_revert_conflicts() {
   gs_set_aside HEAD~1
   assert_contains "$GS_OUT" "CONFLICT" "the revert"
   go_on=$(sed -n 's/.*`\('"$GS_CD"'git revert --continue[^`]*\)`.*/\1/p' "$GS_BUILD")
-  # Antigravity's shell rule, since the harness sets an editor that fails.
-  [ "$GS_EDITOR" = true ] || go_on=${go_on/git revert/GIT_EDITOR=true git revert}
+  # Where the harness sets no editor that succeeds, its shell rule gives one.
+  if [ "$GS_EDITOR" != true ]; then
+    editor=$(gs_editor_rule) || return 1
+    editor=${editor/rebase/revert}
+    go_on=${go_on/git revert --continue/$editor}
+  fi
   printf 'one\ntwo\nTHREE\n' > "$GS_TREE/shared"
   gs_work "${GS_CD}git add shared
 $go_on"
@@ -764,7 +864,7 @@ gs_stream() {
 
 # gs_stream_merge <worktree> <from> <to>: the merge's commands between the two lines.
 gs_stream_merge() {
-  gs_stream_work "$1" "$(gs_commands "$GS_COORDINATION" "$2" "$3")" \
+  gs_steps "$GS_COORDINATION" "$2" "$3" "$1" \
     'main checkout' "$GS_REPO" branch "$(git -C "$1" branch --show-current)"
 }
 
@@ -778,12 +878,14 @@ gs_archive_check() {
 # gs_end_stream <worktree>: ends its stream as Antigravity does, which deletes the
 # worktree's folder but not git's record of it, and then runs the text's commands
 # for its branch. Where the harness gave it no branch, runs the text's commands
-# that remove its worktree and branch. Sets GS_BRANCH, the one it was on.
+# that remove its worktree and branch, in `<main checkout>`, where their step
+# says they run. Sets GS_BRANCH, the one it was on.
 gs_end_stream() {
   GS_BRANCH=$(git -C "$1" branch --show-current)
   if [ -z "$GS_GIVEN" ]; then
+    [ -z "$GS_WORKDIR" ] || gs_step_says_main "$GS_PARALLEL" 'worktree remove' || return 1
     gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" |
-      grep -E '^git -C "<main checkout>" .*(worktree remove|branch -d) ')" \
+      grep -E '^git (-C "<main checkout>" )?.*(worktree remove|branch -d) ')" \
       'main checkout' "$GS_REPO" worktree "$1" branch "$GS_BRANCH"
     return
   fi
@@ -884,6 +986,18 @@ gs_later_stream_takes_the_name() {
 
 test_antigravity_later_stream_takes_an_earlier_ones_name() { gs_antigravity gs_later_stream_takes_the_name; }
 
+# gs_step_says_main <file> <text>: the step that first holds the text says that it
+# runs in `<main checkout>`. A step starts at a numbered or bold line, or a heading.
+gs_step_says_main() {
+  GS_TEXT=$2 perl -0777 -ne '
+    for (split /^(?=[0-9]+\. |\*\*|#)/m) {
+      next if index($_, $ENV{GS_TEXT}) < 0;
+      s/\s+/ /g;
+      exit(index($_, "in `<main checkout>`") < 0 ? 1 : 0);
+    }
+    exit 1' "$1" || _fail "${1##*/}: the step that holds [$2] doesn't say it runs in \`<main checkout>\`"
+}
+
 # gs_text_commands <file>: what its text holds in bash blocks, line by line, and in
 # backticks, each on a line.
 gs_text_commands() {
@@ -906,7 +1020,7 @@ gs_strays() {
   for file in "$@"; do commands+=$(gs_text_commands "$file")$'\n'; done
   printf '%s' "$commands" | grep -v '^cd "<worktree>" && ' |
     sed 's/git -C "<main checkout>"/in-main-checkout/g' |
-    grep -E '(^|[;&|] *)([A-Z_]+=[^ ]* +)*(git|review-prep|review-check|claude-review|codex|"<plugin>/bin/[a-z-]+")( |$)' |
+    grep -E '(^|[;&|] *)([A-Z_]+=[^ ]* +)*(git|review-prep|review-check|claude-review|codex)( |$)' |
     grep -vxF "$exceptions"
 }
 
@@ -934,35 +1048,96 @@ claude-review'
     "commands that don't go to the worktree"
 }
 
-# A Codex session and a Codex stream both stay in the main checkout, where a
-# command meant for the worktree could take the owner's work.
-test_codex_commands_go_to_the_worktree() {
-  local file commands="" exceptions
-  gs_use "$CODEX"
-  for file in "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW" "$GS_COORDINATION"; do
+# gs_unplain <rules file>: a line for each command on stdin that must leave
+# Codex's sandbox, a git command that writes or a script that a rule names, and
+# doesn't run alone or matches no prefix_rule of the file. Codex matches a rule
+# only against a plain command, and a quoted script path never.
+gs_unplain() {
+  perl -MText::ParseWords=shellwords -e '
+    open my $in, "<", $ARGV[0] or die "$ARGV[0]: $!\n";
+    my @rules = grep { @$_ } map { [/^prefix_rule\(pattern=\[(.*?)\]/ ? $1 =~ /"((?:[^"\\]|\\.)*)"/g : ()] } <$in>;
+    my %reads = map { $_ => 1 } qw(status log diff show rev-parse for-each-ref check-ignore merge-base);
+    while (my $command = <STDIN>) {
+      chomp $command;
+      my $script = $command =~ m{\b(review-check|claude-review|agy-review)\b};
+      unless ($script) {
+        next unless $command =~ /(?:^|[;&|] *|=\S* +)git( .*)?$/;
+        my @words = shellwords($1 // "");
+        shift @words, shift @words while @words && $words[0] =~ /^-[Cc]$/;
+        next unless @words;
+        my ($sub, $next) = @words;
+        next if $reads{$sub} || ($sub =~ /^(worktree|stash)$/ && ($next // "") eq "list")
+          || ($sub eq "branch" && grep { /^--(show-current|list)$/ } @words);
+      }
+      (my $bare = $command) =~ s/"(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27//g;
+      $bare =~ s/<[a-z][a-z ]*>//g;
+      my $why = $command =~ /^cd\b/ ? "starts with cd"
+        : $command =~ /\bgit -C\b/ ? "runs git -C"
+        : $command =~ /^[A-Za-z_][A-Za-z0-9_]*=/ ? "sets the environment"
+        : $command =~ /["\x27]<plugin>/ ? "quotes its script path"
+        : $command =~ /\$\(|`/ ? "runs \$(...)"
+        : $bare =~ /[<>]/ ? "has a redirect"
+        : $bare =~ /&&|\|\||[;|&]/ ? "is joined to another"
+        : "";
+      unless ($why) {
+        my @words = shellwords($command);
+        $why = "matches no rule" unless grep {
+          my @rule = @$_;
+          @rule <= @words && !grep { $rule[$_] ne $words[$_] } 0 .. $#rule;
+        } @rules;
+      }
+      print "$why: $command\n" if $why;
+    }' "$1"
+}
+
+# gs_codex_rules: the rules that Codex's codex-rules prints, with <plugin> for the
+# plugin's path, as the text names it.
+gs_codex_rules() {
+  local plugin="$TEST_TMP/plugin"
+  ln -s "$CODEX" "$plugin" || return 1
+  shopt -u patsub_replacement 2> /dev/null
+  bash "$plugin/bin/codex-rules" | while IFS= read -r rule; do printf '%s\n' "${rule//"$plugin"/<plugin>}"; done
+}
+
+# A Codex command that writes outside the sandbox runs there only when a rule lets
+# it, and a rule matches only a plain command.
+test_codex_commands_that_leave_the_sandbox_are_plain_and_match_a_rule() {
+  local file commands=""
+  gs_codex_rules > "$TEST_TMP/rules" || return 1
+  while IFS= read -r file; do
     commands+=$(gs_text_commands "$file")$'\n'
-  done
-  assert_contains "$commands" $'\ncd "<worktree>" && git rebase "<base>"\n' "commands in blocks"
-  assert_contains "$commands" $'\ncd "<worktree>" && git switch -c "<branch>"\n' "commands in backticks"
-  assert_contains "$commands" $'\ncd "<worktree>" && "<plugin>/bin/review-prep" spec --doc "<outline>"\n' \
-    "a stream's commands"
-  assert_contains "$commands" $'\ncd "<worktree>" && git merge --ff-only main\n' "a stream's first command"
-  # Making and listing worktrees, what the text forbids, scripts it only names,
-  # build-status, which lists every worktree's builds from the main checkout, and
-  # what a stream reads from main, where its worktree's copy may be old.
-  exceptions='git check-ignore ".worktrees/<name>"
-git worktree add ".worktrees/<name>" -b "<name>" HEAD
-git worktree list
-git worktree remove --force
-git branch -D
-"<plugin>/bin/review-prep"
-"<plugin>/bin/review-check"
-"<plugin>/bin/claude-review"
-"<plugin>/bin/build-status"
-git show main:docs/build/coordination.md
-git worktree add ".worktrees/wave-<n>-<stream>" -b "wave-<n>-<stream>" main'
-  assert_eq "" "$(gs_strays "$exceptions" "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW" "$GS_COORDINATION")" \
-    "commands that don't go to the worktree"
+  done < <(find "$CODEX" -name '*.md' ! -path "$CODEX/README.md")
+  assert_contains "$commands" $'\ngit merge --ff-only --no-overwrite-ignore "<branch>"\n' "a command in a block"
+  assert_contains "$commands" $'\ngit switch -c "<branch>"\n' "a command in backticks"
+  assert_contains "$commands" $'\n<plugin>/bin/claude-review --prompt "<prompt>"' "a script"
+  assert_contains "$commands" $'\ngit -c core.editor=true rebase --continue\n' "the shell rule's example"
+  # What the text forbids.
+  assert_eq "" "$(printf '%s' "$commands" | grep -vxF 'git worktree remove --force
+git branch -D' | gs_unplain "$TEST_TMP/rules")" "commands that no rule lets leave the sandbox"
+}
+
+test_plain_check_finds_each_fault() {
+  printf '%s\n' 'prefix_rule(pattern=["git", "commit"], decision="allow")' \
+    'prefix_rule(pattern=["git", "-c", "core.editor=true", "rebase", "--continue"], decision="allow")' \
+    'prefix_rule(pattern=["<plugin>/bin/review-check"], decision="allow")' > "$TEST_TMP/rules"
+  assert_eq 'starts with cd: cd "<worktree>" && git commit -m a
+runs git -C: git -C "<main checkout>" commit -m a
+sets the environment: GIT_EDITOR=true git commit
+quotes its script path: "<plugin>/bin/review-check" claude
+runs $(...): git commit -m "$(cat <message>)"
+has a redirect: <plugin>/bin/review-check claude > "<folder>/log"
+is joined to another: git commit -m a; git log
+is joined to another: git add a && git commit -m a
+matches no rule: git add a
+matches no rule: git rebase --continue
+matches no rule: <plugin>/bin/claude-review --check' "$(printf '%s\n' \
+    'cd "<worktree>" && git commit -m a' 'git -C "<main checkout>" commit -m a' 'GIT_EDITOR=true git commit' \
+    '"<plugin>/bin/review-check" claude' 'git commit -m "$(cat <message>)"' \
+    '<plugin>/bin/review-check claude > "<folder>/log"' 'git commit -m a; git log' \
+    'git add a && git commit -m a' 'git add a' 'git rebase --continue' '<plugin>/bin/claude-review --check' \
+    'git commit -m "a; b > c"' 'git -c core.editor=true rebase --continue' '<plugin>/bin/review-check claude' \
+    'git status --short' 'git -C "<worktree>" status' 'git worktree list' 'git stash list' \
+    'git branch --show-current' 'git' "lockf -k <lock> <command>" | gs_unplain "$TEST_TMP/rules")" "the findings"
 }
 
 # An ignored file in the worktree outlives every command of a build, from the

@@ -1,1 +1,1 @@
-as a background command, outside the sandbox
+as a background command

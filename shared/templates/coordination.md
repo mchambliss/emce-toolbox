@@ -23,7 +23,7 @@ the owner made it. Where it differs from a skill or steps file, follow this file
 | What | Use |
 |---|---|
 | <what can be copied> | Your own copy: `<name>-<stream>` |
-| <what can't be copied> | The lock `~/.local/state/emce-toolbox/<name>.lock` |
+| <what can't be copied> | The lock `{{locks}}/<name>.lock` |
 
 ## Rulings that reach more than one stream
 
