@@ -15,14 +15,22 @@ The plugins work the same way, and are built from one source. Don't run any of t
 alongside another plugin with its own workflow skills or startup rules: they conflict.
 The sections that name a harness say only what differs.
 
+## Reviews on Linux
+
+- Claude's reviews, run by `claude-review`, need `bubblewrap`, `socat` and
+  unprivileged user namespaces allowed, or they don't run. The filter from
+  `npm install -g @anthropic-ai/sandbox-runtime` is needed too: without it, a review
+  can reach programs outside its sandbox.
+- Gemini's reviews, run by `agy-review`, need `unshare`, with unprivileged user
+  namespaces allowed.
+
 ## Claude Code
 
 ### What it needs
 
 - Claude Code 2.1.339 or later, on macOS or Linux, with `git` and `jq`.
 - Auto mode. In other modes, Claude asks before it opens the plugin's files.
-- For Gemini's reviews, the Antigravity CLI, signed in once by running `agy`. On
-  Linux they also need `unshare`, with unprivileged user namespaces allowed. Without
+- For Gemini's reviews, the Antigravity CLI, signed in once by running `agy`. Without
   Gemini, Claude reviews alone and says so. In Claude Code, Claude is the session's
   own reviewer and Gemini the outside one.
 - For parallel sessions, the Claude desktop app.
@@ -82,9 +90,6 @@ loses Claude Code's built-in rules.
 - In Antigravity, Gemini is the session's own reviewer and Claude the outside one.
   For Claude's reviews, `claude`, signed in with a subscription. Without it, Gemini
   reviews alone and says so.
-- On Linux, Claude's reviews also need `bubblewrap`, `socat` and unprivileged user
-  namespaces allowed, or they don't run. The filter from `npm install -g @anthropic-ai/sandbox-runtime` is needed too: without
-  it, a review can reach programs outside its sandbox.
 - A parallel stream is a subagent, so parallel sessions need no desktop app.
 
 ### Install
@@ -113,8 +118,8 @@ agy plugin install /path/to/emce-toolbox/.build/antigravity
 
 ### What it needs
 
-- The Codex CLI, signed in with `codex login`, on macOS or Linux, with `git`, `jq` and
-  `perl`.
+- Codex 0.177.1 or later, signed in with `codex login`, on macOS or Linux, with `git`,
+  `jq` and `perl`.
 - Claude's reviews need `claude`, signed in with a subscription. Gemini's, which you
   ask for, need `agy`, signed in. Without them, Codex reviews alone and says so.
 - For parallel sessions, the Codex desktop app.
@@ -128,8 +133,9 @@ codex plugin marketplace add mchambliss/emce-toolbox --ref codex
 codex plugin add emce-toolbox@emce-toolbox
 ```
 
-Then trust the plugin's three hooks in the desktop app's Settings, under Hooks, and
-start a session. Ask it to run `review-check claude`. Until the rules are installed
+Then trust the plugin's three hooks in the desktop app's Settings, under Hooks, or
+with `/hooks` in the CLI. Untrusted hooks give a session no startup text. Start a
+session. Ask it to run `review-check claude`. Until the rules are installed
 it fails, with the command that installs them for this install: run that command in
 a shell, not in the session. Its path holds a hash, so it can't be given here. Codex
 loads rules when a session starts, so later sessions use them.
@@ -190,7 +196,7 @@ The paths are those in a plugin as it's installed.
 | `hooks/` | In Claude Code and Codex, gives sessions and agents the text they start with, and shows an unfinished build after a compaction. In Antigravity, it holds only `compacted` |
 | `rules/` | In Antigravity, `rules/AGENTS.md` gives sessions and agents the text they start with |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
-| `steps/` | Later stages, read when the session gets there: reviews, the closing report and landing. Also parallel sessions and Codex |
+| `steps/` | Later stages, read when the session gets there: reviews, the closing report and landing. Also parallel sessions and the third reviewer |
 | `templates/` | The review prompts, and the documents for parallel sessions |
 | `agents/` | The builder and the reviewer. In Claude Code each has its own model, effort and tools. In Antigravity, only its tools |
 | `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules in Claude Code, Codex's rules in Codex, and that a reviewer can run in Antigravity, and `agy-review` or `claude-review` runs one in a read-only sandbox |
