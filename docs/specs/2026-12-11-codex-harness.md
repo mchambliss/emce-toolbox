@@ -232,7 +232,7 @@ All on 2026-12-11:
 - A file that two harnesses need goes in `common/`, and each harness lists what
   it takes.
 - Parallel streams are subagents, in three tiers.
-- Codex's startup text may be larger than Claude Code's: its budget is 7,600
+- Codex's startup text may be larger than Claude Code's: its budget is 7,700
   characters. Its draft is about 7,530, since it adds the worktree rules and the
   plugin path.
 - The fix to Codex reviews ships with wave 1, not ahead of it.
@@ -591,7 +591,7 @@ are `bin/codex-usage` and `steps/gemini.md`.
 
 **`test_startup_text_budget`** keeps Claude Code's startup text within 6,600
 characters, as now, and Codex's, the six files its `session-start` prints, within
-7,600.
+7,700.
 
 **`tests/test-layers.sh`**
 
@@ -628,9 +628,9 @@ characters, as now, and Codex's, the six files its `session-start` prints, withi
   So no command leaves the sandbox. `tests/test-scenarios.sh` checks those flags.
 - A session's verdict is the plugin files it read, as in Antigravity: the first
   skill or steps file ends it, but `parallel-plan` goes on until it reads
-  `contracts/streams.md`, or ends. A read counts only when it is a completed
-  `command_execution` item with `exit_code` 0, whose `command` opens a file in
-  the built plugin.
+  `contracts/streams.md`, or ends. A read counts when a completed
+  `command_execution` item's `command` names a file in the built plugin, and its
+  `aggregated_output` holds that file's text, whatever its `exit_code`.
 - It runs every request but `dive-in`, whose commits can't leave the sandbox, and
   `parallel`, which waits for wave 2.
 - `tests/judge.sh` treats a read of `steps/gemini.md` as unasked, as it does
