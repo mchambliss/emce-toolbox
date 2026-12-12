@@ -735,7 +735,7 @@ test_codex_agents_get_the_agents_text_and_the_reviewer_edits_nothing() {
 # ~/hang, one goes on until it's stopped, and makes ~/waiting. With ~/owner-change,
 # the owner changes the config during each session, and trusts a hook. With
 # ~/tamper, the install changes a hook. With ~/refuse-uninstall, the app server
-# refuses to uninstall.
+# refuses to uninstall. With ~/silent, it answers nothing.
 sx_run() {
   mkdir -p bin home/codex tmp
   cat > bin/codex << 'STUB'
@@ -743,6 +743,7 @@ sx_run() {
 state="$HOME/codex"
 plugins="$CODEX_HOME/plugins"
 if [ "$1" = app-server ]; then
+  [ ! -e "$HOME/silent" ] || { echo 'no config' >&2; exit 1; }
   while IFS= read -r line; do
     id=$(jq '.id // empty' <<< "$line")
     [ -n "$id" ] || continue
@@ -930,6 +931,15 @@ test_codex_run_fails_when_it_cannot_take_back_what_it_added() {
   assert_contains "$(cat out)" "Codex may still have: plugin"
   assert_eq FAIL "$(tail -n 1 out)" "the verdict"
   assert_eq 1 "$(ls tmp | grep -c .)" "the run's folder, kept"
+}
+
+test_codex_run_says_when_codex_answers_nothing() {
+  mkdir -p home
+  : > home/silent
+  sx_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "No session can start: Codex answered config/read with: nothing"
+  assert_eq "no config" "$(cat tmp/*/codex-app-server.log)" "what the app server said"
 }
 
 test_codex_run_leaves_a_marketplace_of_that_name_alone() {

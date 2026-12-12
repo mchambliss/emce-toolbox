@@ -25,9 +25,10 @@ MARKET=emce-toolbox-scenarios
 PLUGIN_ID=emce-toolbox@$MARKET
 
 # codex_rpc <method> <params>: asks Codex's app server, and prints the result. Prints
-# why not, and fails, if it can't.
+# why not, and fails, if it can't. What the app server says otherwise goes to
+# $ROOT/codex-app-server.log.
 codex_rpc() {
-  local request reply
+  local request reply why
   request=$(jq -nc --arg method "$1" --argjson params "$2" '{id: 2, $method, $params}') || return
   reply=$(perl -MIPC::Open2 -MJSON::PP -e '
     my $pid = open2(my $out, my $in, qw(codex app-server --stdio));
@@ -41,11 +42,12 @@ codex_rpc() {
     }
     kill "TERM", $pid;
     waitpid $pid, 0;
-  ' "$request" 2> /dev/null)
+  ' "$request" 2>> "$ROOT/codex-app-server.log")
   if printf '%s' "$reply" | jq -e 'has("result")' > /dev/null 2>&1; then
     printf '%s' "$reply" | jq -c .result
   else
-    printf 'Codex answered %s with: %s\n' "$1" "$(printf '%s' "$reply" | jq -r '.error.message' 2> /dev/null || echo nothing)"
+    why=$(printf '%s' "$reply" | jq -r '.error.message // empty' 2> /dev/null)
+    printf 'Codex answered %s with: %s\n' "$1" "${why:-nothing}"
     return 1
   fi
 }
