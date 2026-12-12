@@ -28,8 +28,8 @@ that loads it.
   `<harness>/takes` names, `README.md` and `LICENSE`. A taken `gaps/<name>.md`
   fills that gap instead. It fails when both folders hold the same file, when
   `takes` names a path `common/` doesn't hold, when a taken file is also in
-  `shared/` or `<harness>/plugin/`, when a gap has two fills, and when a taken
-  fill or taken Markdown has no gap, an unfilled gap or a stray `{{`.
+  `shared/` or `<harness>/plugin/`, when a gap has two fills, when a taken fill
+  fills no gap, and when taken Markdown has an unfilled gap or a stray `{{`.
 - Never edit a built plugin. Change its source, and build again.
 - In the sections after this one, a plugin's file goes by its path in a built
   plugin.
@@ -49,10 +49,11 @@ only one harness has, the others would miss it.
 
 ### Gaps
 
-- A gap is `{{<name>}}` in a Markdown file in `shared/`. Its name has lowercase
-  letters, digits and hyphens.
-- In every harness, `<harness>/gaps/<name>.md` holds the words that fill it. The
-  build fails when a gap has no such file, or a file has no gap.
+- A gap is `{{<name>}}` in a Markdown file in `shared/`, or in a taken Markdown file
+  of `common/`. Its name has lowercase letters, digits and hyphens.
+- In every harness, `<harness>/gaps/<name>.md` holds the words that fill it, or a
+  taken `common/gaps/<name>.md` does. The build fails when a gap has no such file,
+  or a file has no gap.
 - Any other `{{` in that Markdown fails the build too.
 - A gap holds only what a harness forces: a tool, a command, a path or a setting.
   The rule around it stays in the shared text.
@@ -64,13 +65,14 @@ only one harness has, the others would miss it.
 A form is how shared Markdown names a plugin's file, skill or agent. Claude Code's
 build leaves forms alone. Each line of another harness's `<harness>/forms` is a
 form, a tab, and what the build writes instead. It leaves the words in a gap's
-file alone. Codex's `forms` write the plugin's agents and `bin/` scripts as its own
-words and paths, and `${CLAUDE_PLUGIN_ROOT}/`. Antigravity's also write `@ROOT@/`
+file alone. Codex's `forms` write
+`${CLAUDE_PLUGIN_ROOT}/`, the plugin's agents and its `bin/` scripts as its own
+paths and words. Antigravity's `forms` write `${CLAUDE_PLUGIN_ROOT}/` and `@ROOT@/`,
 and leave out `emce-toolbox:`.
 
 | Form | Only in | Since |
 |---|---|---|
-| `${CLAUDE_PLUGIN_ROOT}/` | Skills | Antigravity counts folders up from there |
+| `${CLAUDE_PLUGIN_ROOT}/` | Skills | Antigravity and Codex count folders up from there |
 | `@ROOT@/` | `rules.md` and `habits.md` | The `hooks/session-start` of Claude Code and Codex fills it in, only in the startup text |
 
 ## Architecture
@@ -170,7 +172,7 @@ reads in procedures are the same in each. The rest belongs to the harness:
 | Check requests, agents and compaction in real sessions, on the owner's Claude account | `tests/scenarios.sh` |
 | Check requests and agents in Antigravity, on the owner's account there | `tests/scenarios.sh --harness antigravity` |
 | Check requests and agents in Codex, on the owner's account there: it installs the built plugin and takes back only what it added | `tests/scenarios.sh --harness codex` |
-| Run part of either: `requests`, one request such as `bug`, `agents`, or `compaction` in Claude Code | `tests/scenarios.sh --scenario <name>` |
+| Run part of one: `requests`, one request such as `bug`, `agents`, or `compaction` in Claude Code | `tests/scenarios.sh --scenario <name>` |
 | Change how often each runs, or how many sessions run at once | `tests/scenarios.sh --runs <n> --jobs <n>` |
 
 Only the owner, or a session running a build that calls for them, runs
