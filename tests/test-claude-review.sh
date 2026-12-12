@@ -568,5 +568,17 @@ test_codex_review_check_quotes_an_error_reading_the_rules() {
   printf 'prefix_rule(pattern=["git"], decision="allow")\n' > "$CODEX_HOME/rules/locked.rules"
   chmod 000 "$CODEX_HOME/rules/locked.rules"
   cr_check claude
-  cr_expect_fail "fail codex execpolicy check failed: Permission denied (os error 13)"
+  cr_expect_fail "fail codex execpolicy check failed: Error: failed to read policy at $CODEX_HOME/rules/locked.rules"
+}
+
+# A rules file that fails to parse makes Codex drop every rule.
+test_codex_review_check_names_a_rules_file_that_fails_to_parse() {
+  cr_setup || return 0
+  cr_codex || return 0
+  printf '# The owner'"'"'s\nprefix_rule(pattern=["git", "status"], decision="allow")\ngarbage(\n' > "$CODEX_HOME/rules/mine.rules"
+  cr_check claude
+  cr_expect_fail "fail codex execpolicy check failed: Error: failed to parse policy at $CODEX_HOME/rules/mine.rules"
+  fake_command codex 'printf "warming up\n  the end  \n\n" >&2; exit 3'
+  cr_check claude
+  cr_expect_fail "fail codex execpolicy check failed: the end  "
 }

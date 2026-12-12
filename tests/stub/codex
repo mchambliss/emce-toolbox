@@ -7,7 +7,8 @@
 #       exits ${STUB_CODEX_LOGIN_EXIT:-0}.
 #   execpolicy check -r <file>... -- <command>...
 #       prints what the prefix_rule lines of the files decide for the command, as
-#       Codex does, or fails as Codex does on a file it can't read.
+#       Codex does, or fails as Codex does on a file it can't read or parse: one
+#       with a line that is no prefix_rule, comment or blank.
 #   exec ... resume ... --sandbox ...
 #       exits 2, as Codex refuses --sandbox after resume.
 #   exec ... (a review)
@@ -39,6 +40,13 @@ if [ "$1 ${2:-}" = 'execpolicy check' ]; then
     why='No such file or directory (os error 2)'
     [ ! -e "$file" ] || why='Permission denied (os error 13)'
     printf 'Error: failed to read policy at %s\n\nCaused by:\n    %s\n' "$file" "$why" >&2
+    exit 1
+  done
+  for file in "${files[@]}"; do
+    line=$(grep -nvE '^[[:space:]]*(#.*)?$|^prefix_rule\(.*\)$' "$file" | head -n 1 | cut -d : -f 1)
+    [ -n "$line" ] || continue
+    printf 'Error: failed to parse policy at %s\n\nCaused by:\n    starlark error: error: Parse error: unexpected new line, expected expression\n    --> %s:%s:1\n     |\n     |\n    \n' \
+      "$file" "$file" "$line" >&2
     exit 1
   done
   sed -n 's/^prefix_rule(pattern=\(\[.*\]\), decision="\([a-z]*\)")$/{"pattern": \1, "decision": "\2"}/p' "${files[@]}" |

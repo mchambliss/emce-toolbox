@@ -35,6 +35,13 @@ missing() {
   result "fail no rule lets $1 run: the owner installs the rules with mkdir -p \"$RULES\" && $plugin/bin/codex-rules > \"$RULES/emce-toolbox.rules\""
 }
 
+# codex_error <output>: its first line that starts with Error:, which names a rules
+# file that Codex can't read or parse, or else its last line.
+codex_error() {
+  printf '%s\n' "$1" | grep -m 1 '^Error:' ||
+    printf '%s\n' "$1" | last_line | sed 's/^[[:space:]]*//'
+}
+
 # rules_check: fails unless the rules files that Codex loads from its home and from
 # this repository let each sample run.
 rules_check() {
@@ -49,7 +56,7 @@ rules_check() {
   while IFS= read -r sample; do
     # shellcheck disable=SC2086 # a sample is split into its words
     out=$(codex execpolicy check "${files[@]}" -- $sample < /dev/null 2>&1) ||
-      result "fail codex execpolicy check failed: $(printf '%s\n' "$out" | last_line | sed 's/^[[:space:]]*//')"
+      result "fail codex execpolicy check failed: $(codex_error "$out")"
     decision=$(printf '%s\n' "$out" | last_line | jq -r 'if .matchedRules == [] then "none" else .decision end' 2> /dev/null)
     case $decision in
       allow) ;;
