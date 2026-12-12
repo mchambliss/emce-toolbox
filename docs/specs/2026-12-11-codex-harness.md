@@ -297,6 +297,8 @@ All on 2026-12-11:
   the plugin writes with, and its scripts.
 - The owner accepts that every git command a rule allows runs the repository's
   own hooks outside the sandbox, as marked risk 1.2 of wave 2 says.
+- Goal 6 counts the command that installs the rules, and an update that adds a
+  rule asks the owner to install them again, so no permission grows unseen.
 - Codex's parallel sessions ship after one live two-stream run in the desktop
   app, not after the proposal's repeated release gates.
 - Codex's startup text may be larger than Claude Code's: its budget is 7,700
@@ -801,7 +803,7 @@ versions are 0.8.0.
 
 ## Wave 2 outline
 
-Status: draft
+Status: approved 2026-12-11
 
 **Size:** Medium, 10 tasks. It builds on wave 1's branch, once wave 1 has landed.
 
