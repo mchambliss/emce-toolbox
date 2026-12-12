@@ -345,9 +345,9 @@ test_claude_review_interrupted() {
   local signal pid
   for signal in INT TERM HUP; do
     rm -f "$STUB_CLAUDE_HANG"
-    # A job in the background starts with INT ignored, so Perl restores it.
+    # A job in the background starts with INT ignored, and the runner may ignore TERM or HUP.
     (
-      cd "$CR_CWD" && exec perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' \
+      cd "$CR_CWD" && exec perl -e '$SIG{$_} = "DEFAULT" for qw(INT TERM HUP); exec @ARGV' \
         bash "$ANTIGRAVITY/bin/claude-review" --prompt "$CR_DIR/prompt-1.md" --out "$CR_DIR/claude-1.md"
     ) > /dev/null 2>&1 &
     pid=$!
