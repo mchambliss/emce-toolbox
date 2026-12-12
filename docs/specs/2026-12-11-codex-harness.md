@@ -882,7 +882,8 @@ only as "What changes in the other two plugins" says. Group 3 needs groups 1 and
   - `git rebase --exec <command>` would run that command unsandboxed.
     `git -c status.showUntrackedFiles=normal worktree remove --force` would drop a
     dirty worktree, `git branch -d -f` an unmerged branch, and
-    `git switch -c <branch> --discard-changes` the changes in a working tree. The
+    `git switch -c <branch> --discard-changes <start point>` the changes in a
+    working tree. The
     plugin's text writes none of them.
   - Each allowed git command runs the repository's own hooks unsandboxed. Where a
     project keeps its hooks, or their settings, in the working tree, as husky and
