@@ -79,7 +79,7 @@ the work you're given:
 | Runs the full check, at Start and at Finish | Skip it: it runs on `main` once every stream has merged. Run the tests for your changes |
 | Stops, or asks the owner | Message the coordinator |
 | Writes the next wave's outline | Skip that |
-| Writes the closing report | Settle your open `must-fix` lines first, as **Merge** says. Write it to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
+| Writes the closing report | Settle your open `Open:` lines first, as **Merge** says. Write it to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
 | Adds the `Finished:` line, then lands | Merge as below, without asking. Add the line after your last merge |
 
 **Questions**
@@ -113,8 +113,8 @@ Commands that need the lock together run as one, such as `sh -c '<commands>'`.
 | `{{in-worktree}}lockf -k <lock> <command>` | `{{in-worktree}}flock -o <lock> <command>` |
 
 **Merge,** after the branch review. Before the report, if you write one, and before
-any merge: take to the coordinator each `Open:` ledger line that holds a `must-fix`
-and has no `Ruling:` line recording the coordinator's decision, and wait. Record
+any merge: take to the coordinator each `Open:` ledger line, whatever its grade,
+that has no `Ruling:` line recording the coordinator's decision, and wait. Record
 each decision as a `Ruling:` line that names the finding and says it is the
 coordinator's decision. A ruling you made yourself, earlier or later, doesn't count.
 If the decision is to fix it, build and review the fix as a follow-up, and add the
