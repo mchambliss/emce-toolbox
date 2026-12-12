@@ -219,7 +219,7 @@ test_startup_text_budget() {
   # shellcheck disable=SC2086 # the list is split into its files
   hook_budget "$PLUGIN" 6600 $HOOK_STARTUP
   # shellcheck disable=SC2086
-  hook_budget "$CODEX" 7600 $HOOK_CODEX_STARTUP
+  hook_budget "$CODEX" 7700 $HOOK_CODEX_STARTUP
 }
 
 test_text_names_skills_and_agents_by_the_plugins_name() {

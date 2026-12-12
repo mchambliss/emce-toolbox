@@ -306,7 +306,7 @@ judge_agents() {
       else first(started("builder"; "medium"), started("reviewer"; "xhigh"),
                  got("builder"; "BUILDER"), got("reviewer"; "REVIEWER")) // empty end' \
     --arg gets "$(cd "$PLUGIN" && sed -n 's/^## //p' habits.md contracts/standard.md harness/worktree.md harness/shell.md)" \
-    --arg lacks "$(cd "$PLUGIN" && sed -n 's/^## //p' harness/rules.md rules.md | head -n 2)")
+    --arg lacks "$(cd "$PLUGIN" && sed -n 's/^## //p' harness/rules.md && sed -n 's/^## //p' rules.md | head -n 1)")
   if [ -z "$why" ]; then
     changed=$(git -C "$2" diff --name-only HEAD | paste -s -d ' ' -)
     [ -z "$changed" ] || why="the reviewer changed $changed"
