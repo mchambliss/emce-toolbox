@@ -637,18 +637,8 @@ test_set_aside_with_nothing_to_stash() {
   assert_contains "$(git -C "$GS_REPO" stash list)" "On other: set aside: Task 1.2" "the other build's stash"
 }
 
-# gs_editor_rule: the example in the plugin's shell rules of a git command that
-# would open an editor.
-gs_editor_rule() {
-  local rule
-  rule=$(tr -s '\n ' ' ' < "$GS_PLUGIN/harness/shell.md" | grep -oE 'such as `[^`]*git[^`]* rebase --continue`')
-  rule=${rule#such as \`}
-  [ -n "$rule" ] || { _fail "no rule for a git command that would open an editor"; return 1; }
-  printf '%s\n' "${rule%\`}"
-}
-
 test_set_aside_when_the_revert_conflicts() {
-  local go_on editor
+  local go_on
   gs_start || return 1
   printf 'one\nTWO\nthree\n' > "$GS_TREE/shared" && gs_commit "$GS_TREE" "Task 1.2"
   printf 'one\nTWO\nTHREE\n' > "$GS_TREE/shared" && gs_commit "$GS_TREE" "Task 1.3"
@@ -656,12 +646,6 @@ test_set_aside_when_the_revert_conflicts() {
   gs_set_aside HEAD~1
   assert_contains "$GS_OUT" "CONFLICT" "the revert"
   go_on=$(sed -n 's/.*`\('"$GS_CD"'git revert --continue[^`]*\)`.*/\1/p' "$GS_BUILD")
-  # Where the harness sets no editor that succeeds, its shell rule gives one.
-  if [ "$GS_EDITOR" != true ]; then
-    editor=$(gs_editor_rule) || return 1
-    editor=${editor/rebase/revert}
-    go_on=${go_on/git revert --continue/$editor}
-  fi
   printf 'one\ntwo\nTHREE\n' > "$GS_TREE/shared"
   gs_work "${GS_CD}git add shared
 $go_on"

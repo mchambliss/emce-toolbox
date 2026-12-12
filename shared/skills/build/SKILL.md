@@ -179,7 +179,7 @@ Stop only for:
    ```
 
    On a conflict, keep what later tasks need, `{{in-worktree}}git add` the files, and run
-   `{{in-worktree}}git revert --continue`.
+   `{{in-worktree}}git revert --continue --no-edit`.
 5. Run the tests for the code the revert touched, and confirm that they pass.
 6. Add the `set aside` line, with the stash's commit in its why. Do the same for
    every task that depends on this one.
