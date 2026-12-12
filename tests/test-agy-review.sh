@@ -747,6 +747,17 @@ test_agy_review_refuses_a_linked_workspace_plugin() {
   ar_refused _agents/plugins/p
 }
 
+test_agy_review_refuses_a_plugins_folder_it_cannot_scan() {
+  ar_setup || return 0
+  mkdir -p "$AR_REPO/_agent/plugins" || { _fail "plugins folder"; return 0; }
+  fake_command find 'echo "find: _agent/plugins: Permission denied" >&2; exit 1'
+  ar_run --check
+  ar_expect_fail "fail cannot read $AR_REPO/_agent/plugins"
+  ar_review
+  ar_expect_fail "fail cannot read $AR_REPO/_agent/plugins"
+  assert_eq 0 "$(ar_count)" "stub calls"
+}
+
 test_agy_review_usage() {
   ar_setup || return 0
   local args

@@ -154,8 +154,10 @@ workspace_check() {
     for f in "$root/hooks.json" "$root/mcp_config.json" "$root/plugins.json"; do
       [ ! -e "$f" ] && [ ! -L "$f" ] || result "fail agy would run the commands in $TOP/$f outside its sandbox"
     done
-    f=$(find -H "$root/plugins" -mindepth 1 -maxdepth 1 -exec test -d {} \; -print 2> /dev/null | head -n 1)
-    [ -z "$f" ] || result "fail agy would run the commands in $TOP/$f outside its sandbox"
+    [ -e "$root/plugins" ] || [ -L "$root/plugins" ] || continue
+    f=$(find -H "$root/plugins" -mindepth 1 -maxdepth 1 -exec test -d {} \; -print 2> /dev/null) \
+      || result "fail cannot read $TOP/$root/plugins"
+    [ -z "$f" ] || result "fail agy would run the commands in $TOP/${f%%"$NL"*} outside its sandbox"
   done
 }
 
