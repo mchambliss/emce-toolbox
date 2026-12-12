@@ -409,6 +409,7 @@ throwaway `codex exec` in a scratch repository, today.
 | A Desktop chat started after a rule was added used it | Desktop spikes 2, section 3c |
 | A sandboxed command in `codex exec`, with the owner's settings, may write under `/tmp` | Ran it, today. A Desktop chat: the live run checks it |
 | Codex sets no `GIT_EDITOR` for its commands: they get the environment Codex started with. git ranks `GIT_EDITOR` above `core.editor`, and `core.editor` above `VISUAL` and `EDITOR` | Ran `codex exec` with `GIT_EDITOR` unset, today: its commands had only the owner's `EDITOR` and `VISUAL`. https://git-scm.com/docs/git-var |
+| On a review, agy 1.5.29 runs a working tree's `.agents/hooks.json` hooks, a workspace plugin's hooks, and the MCP servers in `.agents/mcp_config.json` and in a plugin's `mcp_config.json`, outside its sandbox, trusted folder or not. Its settings name no key that turns them off, and it refuses a key it doesn't know | Wave 2's branch review, live, with markers written under `~/.cache`. https://antigravity.google/docs/hooks?tab=cli, https://antigravity.google/docs/cli-settings, https://antigravity.google/docs/build-plugins.md |
 | `git commit` runs the repository's `pre-commit` and `commit-msg` hooks, `git switch` and `git worktree add` its `post-checkout`, `git merge` its `post-merge`, `git rebase` its `pre-rebase` and `post-rewrite`, and every command that changes a branch its `reference-transaction` | `man githooks`, git 2.56.1 |
 | In Desktop, the plugin's skills and startup text reached a Local chat, a worktree chat from `create_thread` and a worktree chat the owner opened. Fresh subagents got the four agents' headings | Desktop spikes 2, section 1 |
 | A Desktop chat started by `create_thread` ran the build skill, and started a builder at `medium` and a reviewer at `xhigh`, on the plugin's text alone, in 4 of 4 builds. None refused because another chat started it | Desktop spikes 2, section 2 |
@@ -904,6 +905,10 @@ only as "What changes in the other two plugins" says. Group 3 needs groups 1 and
   A rule lets `claude-review` and `agy-review` write their reply where `--out`
   points, with no request, so both refuse an `--out` outside the working tree's
   `.toolbox/`.
+  agy runs a working tree's own hooks, MCP servers and plugins outside its
+  sandbox on a review, and no setting turns them off, so `agy-review` refuses a
+  working tree that holds any of them. A sandboxed command could still write one
+  between the check and agy's start, as with the git hooks risk of 1.2.
 
 ### Exact values
 
@@ -1067,6 +1072,9 @@ reviews can't run.
 - Claude Code's `bin/agy-review` now comes from `common/`, unchanged.
 - In both, from task 6.1: `lib/outside-review.sh`, which refuses an `--out` outside
   the working tree's `.toolbox/`. The plugins' own text never writes one.
+- In Claude Code's, from task 6.1: `bin/agy-review` refuses a working tree whose
+  `.agents/` holds `hooks.json`, `mcp_config.json` or any plugin, since agy runs
+  their commands outside its sandbox.
 
 **`tests/test-layers.sh`:** Codex's words gain `PLUGIN_DATA` in task 1.1,
 `codex-rules` and `execpolicy` in 1.2, `workdir` in 3.1, `create_thread`,
