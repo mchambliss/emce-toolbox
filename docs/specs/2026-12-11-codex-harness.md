@@ -232,8 +232,9 @@ All on 2026-12-11:
 - A file that two harnesses need goes in `common/`, and each harness lists what
   it takes.
 - Parallel streams are subagents, in three tiers.
-- Codex's startup text may be larger than Claude Code's, since it adds the
-  worktree rules and the plugin path.
+- Codex's startup text may be larger than Claude Code's: its budget is 7,700
+  characters, since it adds the worktree rules, the plugin path and the rule on
+  planning parallel specs.
 - The fix to Codex reviews ships with wave 1, not ahead of it.
 - Codex's marketplace file sits on the branch `codex`, not on `main`, and the
   install names the branch. So neither Antigravity nor a change in the order in
