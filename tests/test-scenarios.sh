@@ -737,6 +737,12 @@ test_codex_agents_get_the_agents_text_and_the_reviewer_edits_nothing() {
 # ~/tamper, the install changes a hook. With ~/refuse-uninstall, the app server
 # refuses to uninstall. With ~/silent, it answers nothing.
 sx_run() {
+  sx_prepare
+  CODEX_HOME="$TEST_TMP/home/.codex" sc_scenarios --harness codex "$@"
+}
+
+# sx_prepare: sets up the fake codex and the owner's files that sx_run uses.
+sx_prepare() {
   mkdir -p bin home/codex tmp
   cat > bin/codex << 'STUB'
 #!/bin/bash
@@ -830,7 +836,6 @@ STUB
   sx_hooks > home/codex/hooks.json
   [ -e home/codex/skills.json ] || sx_skills > home/codex/skills.json
   rm -f home/sessions home/codex/calls
-  CODEX_HOME="$TEST_TMP/home/.codex" sc_scenarios --harness codex "$@"
 }
 
 # sx_config: the owner's config, with their own emce-toolbox, another plugin, and a
@@ -965,14 +970,15 @@ test_codex_run_stopped_partway_takes_back_what_it_added() {
   mkdir -p home
   : > home/hang
   sx_start > home/right.jsonl
-  # So that the runner is a child of this one, and not this one itself.
-  { sx_run --scenario question --runs 1; :; } &
+  sx_prepare
+  CODEX_HOME="$TEST_TMP/home/.codex" HOME="$TEST_TMP/home" TMPDIR="$TEST_TMP/tmp" PATH="$TEST_TMP/bin:$PATH" SECRET=1 \
+    bash "$REPO_ROOT/tests/scenarios.sh" --jobs 12 --harness codex --scenario question --runs 1 > out 2>&1 &
   runner=$!
   for ((tries = 0; tries < 300; tries++)); do
     [ ! -f home/waiting ] || break
     /bin/sleep 0.1
   done
-  kill -TERM "$(pgrep -P "$runner" -f tests/scenarios.sh)"
+  kill -TERM "$runner"
   wait "$runner"
   assert_contains "$(cat out)" "Stopped."
   assert_eq stopped "$(cat home/stopped 2> /dev/null)" "the session"
