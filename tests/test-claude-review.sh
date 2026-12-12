@@ -410,7 +410,8 @@ cr_check() {
 
 # cr_missing <command>: what review-check says when no rule lets it run.
 cr_missing() {
-  printf 'fail no rule lets %s run: run %s/bin/codex-rules > %s/rules/emce-toolbox.rules' "$1" "$CR_PLUGIN" "$CODEX_HOME"
+  printf 'fail no rule lets %s run: the owner installs the rules with mkdir -p "%s" && %s/bin/codex-rules > "%s/emce-toolbox.rules"' \
+    "$1" "$CODEX_HOME/rules" "$CR_PLUGIN" "$CODEX_HOME/rules"
 }
 
 # The commands that review-check asks Codex about, one for each rule.
@@ -532,7 +533,7 @@ test_codex_review_check_reads_every_rules_file() {
   rm -r "$CR_REPO/.codex"
   CR_OUT=$(cd "$CR_REPO" && env -u CODEX_HOME HOME="$home" bash "$CR_PLUGIN/bin/review-check" claude)
   CR_RC=$?
-  cr_expect_fail "fail no rule lets git revert --no-edit a run: run $CR_PLUGIN/bin/codex-rules > $home/.codex/rules/emce-toolbox.rules"
+  cr_expect_fail "fail no rule lets git revert --no-edit a run: the owner installs the rules with mkdir -p \"$home/.codex/rules\" && $CR_PLUGIN/bin/codex-rules > \"$home/.codex/rules/emce-toolbox.rules\""
 }
 
 test_codex_review_check_names_a_conflicting_rule() {

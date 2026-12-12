@@ -29,9 +29,10 @@ $plugin/bin/claude-review --check"
 
 RULES="${CODEX_HOME:-$HOME/.codex}/rules"
 
-# missing <command>: fails, as no rule lets the command run.
+# missing <command>: fails, as no rule lets the command run. Codex makes its rules
+# folder only when it first saves a rule of its own.
 missing() {
-  result "fail no rule lets $1 run: run $plugin/bin/codex-rules > $RULES/emce-toolbox.rules"
+  result "fail no rule lets $1 run: the owner installs the rules with mkdir -p \"$RULES\" && $plugin/bin/codex-rules > \"$RULES/emce-toolbox.rules\""
 }
 
 # rules_check: fails unless the rules files that Codex loads from its home and from
