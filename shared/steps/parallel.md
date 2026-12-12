@@ -94,11 +94,11 @@ Do all of this in the same turn. {{before-start}}
   that others need goes into the coordination doc first.
 - **Approve an outline** that stays in its stream's scope and has no `critical`
   finding open, without reading the whole of it. Decide a `critical` finding still
-  open after its last round by the standard. Decide by the standard each `must-fix`
-  that a stream brings from its ledger before it merges. It records your decision
-  as a `Ruling:` line. When an outline would be larger than
+  open after its last round by the standard. When an outline would be larger than
   Medium, split its stream in the cut, and give the rest to another stream or the
   spare.
+- **Decide by the standard** each `must-fix` that a stream brings from its ledger
+  before it merges. The stream records your decision as a `Ruling:` line.
 - **Shared work found while outlining:** record the unit in the spec, and give it to
   the stream that owns its files, or to the spare. Streams that use it wait for it
   to merge. Who owns a file, or may add to it, is your call too.
