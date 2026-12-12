@@ -1088,7 +1088,10 @@ the link as a read of the file it names. From task 4.1, the live checks run the
 **`lib/outside-review.sh`,** which `claude-review` and `agy-review` share in every
 plugin, from task 6.1: the folder of `--out`, with links resolved, must be inside
 `<top>/.toolbox/`, where `.toolbox` may not be a link, and none of `--out` and the
-`.json` and `.log` beside it may be a link. It opens the three while it holds
+`.json` and `.log` beside it may be a link. The name of `--out` must be a word of
+lowercase letters, a hyphen, a number and `.md`, such as `outside-1.md` or
+`gemini-2.md`, the only names the plugins' text writes, so that no ledger or other
+file there can be replaced. It opens the three while it holds
 that folder as its working folder, creating each anew so that a link put in its
 place fails the open, and writes only through them. Otherwise it prints
 `fail --out must be in <top>/.toolbox/`, where `<top>` is the working tree's top
