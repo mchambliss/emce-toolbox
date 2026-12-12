@@ -57,8 +57,8 @@ other stream writes its outline first:
    status line by the streams contract, commit, and merge at once, as below, while
    your branch holds nothing but the outline. There is no branch review and no
    report, since no code moves.
-4. End your turn. When the coordinator wakes you, build, taking the outline as
-   your spec.
+4. End your turn. When the coordinator wakes you, take what is new on `main` by the
+   Start commands, then build, taking the outline as your spec.
 
 When the coordinator changes what your outline relies on, such as an interface or
 the work you're given:
