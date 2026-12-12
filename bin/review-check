@@ -1,0 +1,79 @@
+#!/bin/bash
+# review-check: checks that Codex's rules let the plugin's commands run outside its
+# sandbox, and that the reviewer can run: Claude, or Gemini through agy.
+#   review-check claude|gemini
+# Prints one line, "ok" (exit 0) or "fail <reason>" (exit 1).
+
+set -u
+
+plugin=$(CDPATH= cd -L -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -L) || exit 1
+. "$plugin/lib/outside-review.sh" || exit 1
+. "$plugin/lib/plugin-path.sh" || exit 1
+
+# One for each rule that codex-rules prints, in its order, as the plugin's text
+# writes it.
+SAMPLES="git switch -c wave-1-a
+git add a
+git commit -m a
+git worktree add .worktrees/a -b a HEAD
+git -c status.showUntrackedFiles=normal worktree remove .worktrees/a
+git merge --ff-only --no-overwrite-ignore a
+git rebase main
+git revert --no-edit a
+git stash push --include-untracked -m a
+git branch -d a
+git -c core.editor=true rebase --continue
+git -c core.editor=true revert --continue
+$plugin/bin/review-check claude
+$plugin/bin/claude-review --check
+$plugin/bin/agy-review --check"
+
+RULES="${CODEX_HOME:-$HOME/.codex}/rules"
+
+# missing <command>: fails, as no rule lets the command run. Codex makes its rules
+# folder only when it first saves a rule of its own.
+missing() {
+  result "fail no rule lets $1 run: the owner installs the rules with mkdir -p \"$RULES\" && $plugin/bin/codex-rules > \"$RULES/emce-toolbox.rules\""
+}
+
+# codex_error <output>: its first line that starts with Error:, which names a rules
+# file that Codex can't read or parse, or else its last line.
+codex_error() {
+  printf '%s\n' "$1" | grep -m 1 '^Error:' ||
+    printf '%s\n' "$1" | last_line | sed 's/^[[:space:]]*//'
+}
+
+# rules_check: fails unless the rules files that Codex loads from its home and from
+# this repository let each sample run.
+rules_check() {
+  local top file files=() sample out decision
+  top=$(git rev-parse --show-toplevel 2> /dev/null) || top=""
+  for file in "$RULES"/*.rules ${top:+"$top/.codex/rules"/*.rules}; do
+    # Codex loads each regular file, and no link.
+    [ ! -f "$file" ] || [ -L "$file" ] || files+=(-r "$file")
+  done
+  [ "${#files[@]}" -gt 0 ] || missing "${SAMPLES%%$'\n'*}"
+  command -v jq > /dev/null 2>&1 || result 'fail jq not installed'
+  while IFS= read -r sample; do
+    # shellcheck disable=SC2086 # a sample is split into its words
+    out=$(codex execpolicy check "${files[@]}" -- $sample < /dev/null 2>&1) ||
+      result "fail codex execpolicy check failed: $(codex_error "$out")"
+    decision=$(printf '%s\n' "$out" | last_line | jq -r 'if .matchedRules == [] then "none" else .decision end' 2> /dev/null)
+    case $decision in
+      allow) ;;
+      none) missing "$sample" ;;
+      prompt | forbidden) result "fail a rule makes $sample $decision, which the plugin's rules can't change" ;;
+      *) result "fail codex execpolicy check failed: $(printf '%s\n' "$out" | last_line)" ;;
+    esac
+  done <<< "$SAMPLES"
+}
+
+case "$#:${1:-}" in
+  1:claude) reviewer=claude-review ;;
+  1:gemini) reviewer=agy-review ;;
+  *) result 'fail usage: review-check claude|gemini' ;;
+esac
+! needs_quotes "$plugin" || result "fail the plugin's path needs quotes, so no rule can match its scripts: $plugin"
+command -v codex > /dev/null 2>&1 || result 'fail codex not installed'
+rules_check
+exec bash "$plugin/bin/$reviewer" --check

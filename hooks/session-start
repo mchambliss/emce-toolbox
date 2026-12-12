@@ -1,0 +1,10 @@
+#!/bin/bash
+# session-start: prints the startup text, with @ROOT@ filled in with the path that
+# names the plugin, from the folder above this script's.
+root=$(CDPATH= cd -- "${0%/*}/.." && pwd) || exit 1
+. "$root/lib/startup.sh" || exit 1
+. "$root/lib/plugin-path.sh" || exit 1
+root=$(plugin_link "$root")
+startup_text "$root" rules.md harness/rules.md harness/worktree.md harness/shell.md habits.md contracts/standard.md
+quotes_notice "$root"
+exit 0

@@ -1,0 +1,89 @@
+## The form of a spec
+
+A spec is the shortest that meets its requirements. It says each thing once: it
+points at a doc it builds on instead of quoting it, and its tasks don't repeat
+the design or the shape.
+
+| Size | Form |
+|---|---|
+| Small: up to 5 tasks | The small form |
+| Medium: up to about 12 tasks | The full form |
+| Larger | The full form, built in waves |
+
+**Waves.** The spec covers the whole design and says roughly what each wave
+builds. A wave that one session builds is at most Medium. Only the next wave has
+a full outline, or, in a parallel plan the owner asked for, a full cut into
+streams.
+
+**Status lines.** A spec starts at `Status: draft`. It reads
+`Status: approved <date>` once the owner approves it, or `Status: dive in <date>`
+when the owner waived approval. A wave's outline has a status line of its own.
+Approving the spec approves the first wave's outline too, so both lines change.
+
+**Small:** status, what, why, the decisions, the outside facts and the build
+outline.
+
+**Full:**
+
+- status, intent and why, goals, non-goals, anti-goals and constraints. An
+  anti-goal is a way it would have failed even if it works;
+- the approach picked, and why;
+- the design. It says how the relevant code is divided today, and how the work
+  changes it. On a new project, it lays out the initial architecture for the
+  product. The units themselves, with their interfaces, go in the outline's
+  shape, which both forms have;
+- the author's own calls, kept apart from the owner's decisions;
+- the outside facts;
+- what is left to the builder;
+- the build outline.
+
+**In both forms:**
+
+- Every requirement has one reading. A builder never has to guess where a wrong
+  guess would change the result, and no two sections contradict each other.
+- Each choice about an interface, a dependency, a data format or a migration is
+  a stated decision.
+- No placeholders, such as TBD, TODO, "handle appropriately" or "as needed".
+- A plan that breaks the standard is a shortcut.
+- Independent subsystems get specs of their own.
+
+**Outside facts** are a table: the fact, a link or command that shows it, and
+the date it was checked. It holds every fact a decision rests on, such as
+versions, APIs, platform capabilities and limits. One that can't be checked
+says `unverified`, and becomes a spike or a question for the owner. With none,
+the section says so.
+
+**The build outline:**
+
+- its size;
+- the shape, before the tasks:
+  - each unit the work adds or extracts, with its responsibility, its interface,
+    its home and the tasks that use it. The first group builds the shared ones;
+  - each data format that two tasks share, such as a file or a message, with its
+    home and the tasks that use it;
+  - each new rule, and the unit that owns it;
+  - each file a task changes that has grown unwieldy, and how it splits;
+  - the code the work touches that is copied or tangled, and the extraction that
+    fixes it, with a unit for the whole of each copy, where the work warrants
+    one;
+  - how tests control time, input and outside services, and where that lives;
+- the groups of tasks, in order, with the files each touches. Tasks are numbered
+  `<group>.<task>`. A task is one change that a reviewer could accept or reject
+  alone. A refactor and a behavior change are separate tasks. Every requirement
+  reaches a task, and every task traces to a requirement. A group is tasks that
+  share code, not tasks of the same kind. Each group fits one builder and one
+  review, and builds and passes its checks without needing a later group. A task
+  with a marked risk stays out of a group of routine tasks;
+- the marked risks, by task. A task is marked for a risk of data loss, a
+  security hole or a concurrency bug, and for no other;
+- how each requirement is checked, by the cheapest check that proves it, and who
+  runs that check: a test, an agent run, or a person, as a hand check. Then what
+  "finished" means;
+- the exact values and limits that every builder must respect;
+- the inputs most likely to break it, each with its test.
+
+When the project has no quick way to run one test, or no CI that runs the same
+commands, the first group sets that up, or the spec says why not.
+
+The outline gives names, interfaces and homes. It never gives a function's body,
+the steps to write one, or a copy of the code it builds on.
