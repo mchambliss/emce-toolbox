@@ -59,9 +59,10 @@ gs_antigravity() {
 }
 
 # gs_codex <test>: that test, of Codex's plugin, which runs each script by its
-# path, here one with a space and an &, and sets no GIT_EDITOR. Its session and
-# its streams stay in the main checkout, where the owner has uncommitted work that
-# they must not touch, and run each command in the folder that its step names.
+# path, here one with a space and an &, and sets no GIT_EDITOR. Its session stays
+# in the main checkout, where the owner has uncommitted work that it must not
+# touch, and runs each command in the folder that its step names. A stream works
+# in its own worktree.
 gs_codex() {
   local plugin="$TEST_TMP/x & y/codex plugin"
   mkdir -p "${plugin%/*}" && cp -R "$CODEX" "$plugin" || return 1
