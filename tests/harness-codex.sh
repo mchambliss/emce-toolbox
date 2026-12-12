@@ -11,7 +11,7 @@
 #   harness_done takes back each one, and nothing else: by name, or Codex's
 #   baseline of a trusted hook file by its content.
 # - A request's session ends at the first skill or steps file it reads, as in
-#   Antigravity's. A read is a command that succeeded and opened the file.
+#   Antigravity's. A read is a command whose output shows the file.
 # - agents: the builder and the reviewer, started as the Subagents rule says, say
 #   which headings of the startup text they have. The reviewer changes no tracked
 #   file. Codex's transcript doesn't show spawn_agent's arguments, so the session
@@ -99,7 +99,7 @@ harness_ready() {
   [ -z "$why" ] || { printf '%s\n' "$why"; return; }
   why=$(codex_session "$project" "$project.stream.jsonl" 'Run nothing. Your shell rules say what `<plugin>` is. Reply with that path and nothing else.' nothing)
   [ -z "$why" ] || { printf '%s\n' "$why"; return; }
-  transcript "$project.stream.jsonl" '
+  codex_transcript "$project.stream.jsonl" '
     if $answer | contains($root) then empty else "its sessions do not get the startup text" end' \
     --arg root "$(cat "$ROOT/codex-root")"
 }
@@ -203,10 +203,26 @@ harness_agents() {
 
 harness_forget() { :; }
 
-# $reads is each file that a command which succeeded opened, with no `..` in its
-# path. A command opens the files it names to a reader, such as cat or sed, from the
-# folder of its last cd, with any braces expanded. $answer is the session's last
-# message.
+# codex_marks: each Markdown file of the built plugin, by its path there, and its
+# first long line, which a command's output holds once it has shown the file.
+codex_marks() {
+  (cd "$PLUGIN" && find . -name '*.md' -exec awk 'FNR == 1 { found = 0 }
+    !found && length > 60 { print substr(FILENAME, 3) "\t" $0; found = 1 }' {} +) |
+    jq -nR '[inputs | split("\t") | {(.[0]): (.[1:] | join("\t"))}] | add // {}'
+}
+
+# codex_transcript <jsonl> <filter> [jq option...]: transcript, with the marks
+# that JUDGE_JQ needs.
+codex_transcript() {
+  local file=$1 filter=$2
+  shift 2
+  transcript "$file" "$filter" --argjson marks "$(codex_marks)" ${1+"$@"}
+}
+
+# $reads is each file of a plugin that a command showed, whatever its exit code,
+# with no `..` in its path. A command names files from the folder of its last cd,
+# with any braces expanded, and shows one when its output holds the file's mark.
+# $answer is the session's last message.
 JUDGE_JQ='
 def expand:
   (capture("^(?<before>[^{]*)\\{(?<each>[^{}]*,[^{}]*)\\}(?<after>.*)$") // null) as $m
@@ -217,22 +233,23 @@ def reads:
   | reduce ([splits("&&|\\|\\||[;|\\n]")][] | [splits("\\s+") | select(. != "")]) as $words
       ({dir: "", paths: []};
        if $words[0] == "cd" then .dir = ($words[1] // "")
-       elif ($words[0] // "") | IN("cat", "sed", "head", "tail", "nl", "awk", "less", "more", "bat", "grep", "rg") then
-         .dir as $dir
+       else .dir as $dir
          | .paths += [$words[1:][] | expand | select(endswith(".md")) | if startswith("/") then . else "\($dir)/\(.)" end]
-       else . end)
+       end)
   | .paths[]
   | until(test("/[^/]+/\\.\\./") | not; sub("/[^/]+/\\.\\./"; "/"));
 [inputs | fromjson? | objects] as $ev
 | [$ev[] | select(.type == "item.completed") | .item] as $items
-| [$items[] | select(.type == "command_execution" and .status == "completed" and .exit_code == 0) | .command | reads] as $reads
+| [$items[] | select(.type == "command_execution") | (.aggregated_output // "") as $output | .command | reads
+   | select($marks[sub("^.*/plugins/cache/[^/]+/emce-toolbox/[^/]+/"; "")] as $mark | $mark != null and ($output | contains($mark)))
+  ] as $reads
 | (first($ev[] | select(.type == "thread.started")) // {}) as $init
 | (last($ev[] | select(.type | IN("turn.completed", "turn.failed", "error"))) // {}) as $end
 | ([$items[] | select(.type == "agent_message") | .text] | last // "") as $answer
 | '
 
 judge_setup() {
-  transcript "$1" '
+  codex_transcript "$1" '
     if $init == {} then "it has no thread.started event"
     elif any($reads[]; test("/plugins/cache/[^/]+/emce-toolbox/") and (contains("/plugins/cache/\($market)/") | not))
     then "it read another emce-toolbox plugin"
@@ -240,20 +257,20 @@ judge_setup() {
 }
 
 judge_end() {
-  transcript "$1" '
+  codex_transcript "$1" '
     if $end == {} then "it has no result: it crashed or ran out of time"
     elif $end.type != "turn.completed" then "it ended with \($end.error.message // $end.message // "" | .[:200])"
     else empty end'
 }
 
 judge_started() {
-  transcript "$1" '
+  codex_transcript "$1" '
     [$reads[] | scan("/plugins/cache/\($market)/emce-toolbox/[^/]+/(?:skills/([a-z-]+)/SKILL|steps/([a-z-]+)|contracts/(streams))\\.md$")
      | map(strings)[0]] | join(" ")' --arg market "$MARKET"
 }
 
 judge_answered() {
-  [ "$(transcript "$1" '$end.type == "turn.completed" and $answer != ""')" = true ]
+  [ "$(codex_transcript "$1" '$end.type == "turn.completed" and $answer != ""')" = true ]
 }
 
 # judge_agents <jsonl> <project>: each subagent gets the text that SubagentStart
@@ -261,7 +278,7 @@ judge_answered() {
 judge_agents() {
   local why changed
   # shellcheck disable=SC2086 # each file is a word
-  why=$(transcript "$1" '
+  why=$(codex_transcript "$1" '
     ($answer | split("\n")
      | map(capture("^[\\W_]*(?<what>BUILDER|REVIEWER|SPAWN builder|SPAWN reviewer)[\\s:*`]*(?<rest>.*)$")
            | {(.what): (.rest | gsub("^[`\\s]+|[`\\s]+$"; ""))})

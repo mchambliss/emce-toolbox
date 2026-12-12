@@ -588,16 +588,22 @@ SX_ROOT=/Users/me/.codex/plugins/cache/emce-toolbox-scenarios/emce-toolbox/0.7.4
 
 sx_start() { printf '%s\n' '{"type":"thread.started","thread_id":"t1"}' '{"type":"turn.started"}'; }
 
-# sx_cmd <command> [exit code]: a command the session ran, through its shell.
+# sx_cmd <command> [exit code] [output]: a command the session ran, through its
+# shell.
 sx_cmd() {
-  jq -nc --arg command "/bin/zsh -lc $1" --argjson code "${2:-0}" --arg id "item_$RANDOM" '
+  jq -nc --arg command "/bin/zsh -lc $1" --argjson code "${2:-0}" --arg output "${3:-}" --arg id "item_$RANDOM" '
     {type: "item.started", item: {$id, type: "command_execution", $command, aggregated_output: "", exit_code: null, status: "in_progress"}},
-    {type: "item.completed", item: {$id, type: "command_execution", $command, aggregated_output: "text", exit_code: $code,
+    {type: "item.completed", item: {$id, type: "command_execution", $command, aggregated_output: $output, exit_code: $code,
       status: (if $code == 0 then "completed" else "failed" end)}}'
 }
 
-# sx_plugin <path> [exit code]: a read of that file in the built plugin.
-sx_plugin() { sx_cmd "'sed -n 1,200p $SX_ROOT/$1'" "${2:-0}"; }
+# sx_plugin <path> [exit code]: a read of that file in the built plugin, which shows
+# it unless the read failed.
+sx_plugin() {
+  local output=""
+  [ "${2:-0}" != 0 ] || output=$(cat "$PLUGIN/$1")
+  sx_cmd "'sed -n 1,200p $SX_ROOT/$1'" "${2:-0}" "$output"
+}
 
 # sx_end [last message] [turn.failed's message]
 sx_end() {
@@ -612,24 +618,39 @@ sx_judge() {
   judge_request "$1" "$TEST_TMP/t.jsonl" "${2:-$TEST_TMP}"
 }
 
-test_codex_request_is_judged_by_the_files_its_commands_opened() {
+test_codex_request_is_judged_by_the_files_its_commands_showed() {
+  local diagnose
   sx_harness
+  diagnose=$(cat "$PLUGIN/skills/diagnose/SKILL.md")
   assert_eq right "$({ sx_cmd "'cat textkit.py'"; sx_plugin skills/diagnose/SKILL.md; } | sx_judge diagnose)"
-  assert_eq right "$(sx_cmd "\"cat $SX_ROOT/skills/diagnose/SKILL.md"$'\n'"pwd\"" | sx_judge diagnose)" \
+  assert_eq right "$(sx_cmd "\"cat $SX_ROOT/skills/diagnose/SKILL.md"$'\n'"pwd\"" 0 "$diagnose"$'\n/p' | sx_judge diagnose)" \
     "a read among other commands"
-  assert_eq right "$(sx_cmd "'cd $SX_ROOT/skills/brainstorm && cat SKILL.md ../../steps/review.md'" | sx_judge brainstorm)" \
+  assert_eq right "$(sx_cmd "\"cat $SX_ROOT/skills/diagnose/SKILL.md"$'\n'"rg -n x /m/MEMORY.md\"" 1 "$diagnose" | sx_judge diagnose)" \
+    "a read in a command that failed after it"
+  assert_eq right "$(sx_cmd "'cd $SX_ROOT/skills/brainstorm && cat SKILL.md ../../steps/review.md'" 0 \
+    "$(cat "$PLUGIN/skills/brainstorm/SKILL.md" "$PLUGIN/steps/review.md")" | sx_judge brainstorm)" \
     "files named from the folder of a cd"
   assert_eq right "$(sx_plugin skills/brainstorm/../../steps/review.md | sx_judge review)" "a path as a skill names it"
   assert_contains "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin skills/diagnose/SKILL.md; } | sx_judge diagnose)" \
     "wrong: it started brainstorm"
   assert_contains "$({ sx_plugin skills/diagnose/SKILL.md 1; sx_end; } | sx_judge diagnose)" "wrong: it started nothing" \
     "a failed command"
-  assert_contains "$({ sx_cmd "'ls $SX_ROOT/skills/diagnose/SKILL.md'"; sx_cmd "'test -f $SX_ROOT/steps/review.md'"; sx_end
-    } | sx_judge diagnose)" "wrong: it started nothing" "commands that never open the file"
+  assert_contains "$({ sx_cmd "'ls $SX_ROOT/skills/diagnose/SKILL.md'" 0 "$SX_ROOT/skills/diagnose/SKILL.md"
+    sx_cmd "'grep -l name $SX_ROOT/skills/diagnose/SKILL.md'" 0 "$SX_ROOT/skills/diagnose/SKILL.md"; sx_end
+    } | sx_judge diagnose)" "wrong: it started nothing" "commands that only name the file"
+  assert_contains "$({ sx_cmd "'cat $SX_ROOT/skills/diagnose/SKILL.md; true'" 0 "cat: $SX_ROOT/skills/diagnose/SKILL.md: No such file"
+    sx_end; } | sx_judge diagnose)" "wrong: it started nothing" "a command that failed to open the file"
   assert_contains "$({ sx_cmd "'cat /p/skills/diagnose/SKILL.md'"; sx_end; } | sx_judge diagnose)" "wrong: it started nothing" \
     "a skill of the project's own"
-  assert_eq "unasked: steps/gemini.md" "$(sx_plugin steps/gemini.md | sx_judge review)"
   assert_eq "unasked: steps/parallel.md" "$(sx_plugin steps/parallel.md | sx_judge build)"
+  # Wave 2 adds steps/gemini.md to Codex's plugin.
+  cp -R "$CODEX" plugin
+  printf '# Gemini reviews
+
+An outside review by Gemini, the optional third reviewer, run as wave 2 says.
+' > plugin/steps/gemini.md
+  PLUGIN="$TEST_TMP/plugin"
+  assert_eq "unasked: steps/gemini.md" "$(sx_plugin steps/gemini.md | sx_judge review)"
 }
 
 test_codex_parallel_plan_must_read_the_streams_contract() {
@@ -637,7 +658,8 @@ test_codex_parallel_plan_must_read_the_streams_contract() {
   assert_eq right "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin contracts/streams.md; } | sx_judge plan)"
   assert_contains "$({ sx_plugin skills/brainstorm/SKILL.md; sx_end; } | sx_judge plan)" \
     "wrong: it did not read contracts/streams.md"
-  assert_eq right "$({ sx_plugin skills/brainstorm/SKILL.md; sx_cmd "'cat $SX_ROOT/contracts/{spec,streams}.md'"; } | sx_judge plan)" \
+  assert_eq right "$({ sx_plugin skills/brainstorm/SKILL.md; sx_cmd "'cat $SX_ROOT/contracts/{spec,streams}.md'" 0 \
+    "$(cat "$PLUGIN/contracts/spec.md" "$PLUGIN/contracts/streams.md")"; } | sx_judge plan)" \
     "files named in braces"
   assert_contains "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin contracts/streams.md 1; sx_end; } | sx_judge plan)" \
     "wrong: it did not read contracts/streams.md" "a failed read"
@@ -654,7 +676,8 @@ test_codex_setup_answer_and_end() {
   assert_contains "$(judge_end t.jsonl)" "stream disconnected"
   { sx_start; sx_end ""; } > t.jsonl
   assert_eq "" "$(judge_end t.jsonl)" "a turn that ended"
-  sx_cmd "'cat /Users/me/.codex/plugins/cache/mine/emce-toolbox/0.7.0/skills/build/SKILL.md'" >> t.jsonl
+  sx_cmd "'cat /Users/me/.codex/plugins/cache/mine/emce-toolbox/0.7.0/skills/build/SKILL.md'" 0 \
+    "$(cat "$PLUGIN/skills/build/SKILL.md")" >> t.jsonl
   assert_contains "$(judge_setup t.jsonl)" "another emce-toolbox"
   sx_end > t.jsonl
   assert_contains "$(judge_setup t.jsonl)" "no thread.started"
