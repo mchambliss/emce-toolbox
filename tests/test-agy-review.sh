@@ -675,39 +675,76 @@ test_agy_review_makes_no_copy_a_link_could_replace() {
   out_kept "$AR_DIR"
 }
 
-# ar_commands <file> [<named>]: with <file> in the working tree, the check and a
-# review fail before agy runs, naming <named>, or else <file>. agy runs the
-# commands of a project's hooks, MCP servers and workspace plugins outside every
-# sandbox, and no flag or setting turns them off.
-ar_commands() {
-  local named
-  ar_setup || return 0
-  named="$AR_REPO/${2:-$1}"
-  mkdir -p "$AR_REPO/${1%/*}" && printf '{}\n' > "$AR_REPO/$1" || { _fail "ar_commands $1"; return 0; }
+# ar_put <file>: an empty JSON object at <file> in the working tree.
+ar_put() {
+  mkdir -p "$AR_REPO/${1%/*}" && printf '{}\n' > "$AR_REPO/$1" || _fail "ar_put $1"
+}
+
+# ar_refused <named>: the check and a review fail before agy runs, naming <named>.
+# agy runs the commands of a project's hooks, MCP servers and workspace plugins
+# outside every sandbox, and no flag or setting turns them off.
+ar_refused() {
   ar_run --check
-  ar_expect_fail "fail agy would run the commands in $named outside its sandbox"
+  ar_expect_fail "fail agy would run the commands in $AR_REPO/$1 outside its sandbox"
   ar_review
-  ar_expect_fail "fail agy would run the commands in $named outside its sandbox"
+  ar_expect_fail "fail agy would run the commands in $AR_REPO/$1 outside its sandbox"
   assert_eq 0 "$(ar_count)" "stub calls"
 }
 
-test_agy_review_refuses_a_project_with_hooks() { ar_commands .agents/hooks.json; }
-test_agy_review_refuses_a_project_with_mcp_servers() { ar_commands .agents/mcp_config.json; }
-test_agy_review_refuses_a_workspace_plugin() { ar_commands .agents/plugins/p/plugin.json .agents/plugins/p; }
+# ar_commands <file> [<named>]: with <file> in the working tree, agy-review
+# refuses it, naming <named>, or else <file>.
+ar_commands() {
+  ar_setup || return 0
+  ar_put "$1" || return 0
+  ar_refused "${2:-$1}"
+}
+
+# ar_root <root>: agy reads each of its customization roots at the top of the
+# working tree. Hooks, MCP servers, a plugins.json and a plugin folder in <root>
+# are each refused, and Codex's marketplace file in its plugins/ isn't.
+ar_root() {
+  local file
+  ar_setup || return 0
+  for file in hooks.json mcp_config.json plugins.json plugins/p/plugin.json; do
+    ar_use_repo "$(new_repo)" && ar_put "$1/$file" || { _fail "ar_root $1/$file"; continue; }
+    ar_refused "$1/${file%/plugin.json}"
+  done
+  ar_use_repo "$(new_repo)" && ar_put "$1/plugins/marketplace.json" || { _fail "ar_root $1"; return 0; }
+  ar_run --check
+  ar_expect_ok ok
+}
+
+test_agy_review_refuses_commands_in_dot_agents() { ar_root .agents; }
+test_agy_review_refuses_commands_in_dot_agent() { ar_root .agent; }
+test_agy_review_refuses_commands_in_underscore_agents() { ar_root _agents; }
+test_agy_review_refuses_commands_in_underscore_agent() { ar_root _agent; }
+
 test_agy_review_refuses_a_workspace_plugin_with_its_manifest_in_a_folder() {
   ar_commands .agents/plugins/p/.antigravity-plugin/plugin.json .agents/plugins/p
 }
-test_agy_review_refuses_a_hidden_workspace_plugin() { ar_commands .agents/plugins/.p/plugin.json .agents/plugins/.p; }
+test_agy_review_refuses_a_hidden_workspace_plugin() { ar_commands _agent/plugins/.p/plugin.json _agent/plugins/.p; }
 test_agy_review_refuses_a_workspace_plugin_named_with_two_dots() {
   ar_commands .agents/plugins/..p/plugin.json .agents/plugins/..p
 }
 
-# Codex's marketplace file sits in .agents/plugins/, and agy loads nothing from it.
-test_agy_review_runs_beside_a_marketplace_file() {
+test_agy_review_refuses_hooks_in_a_linked_root() {
   ar_setup || return 0
-  mkdir -p "$AR_REPO/.agents/plugins" && printf '{}\n' > "$AR_REPO/.agents/plugins/marketplace.json"
-  ar_run --check
-  ar_expect_ok ok
+  mkdir "$TEST_TMP/elsewhere" && printf '{}\n' > "$TEST_TMP/elsewhere/hooks.json" \
+    && ln -s "$TEST_TMP/elsewhere" "$AR_REPO/_agents" || { _fail "linked root"; return 0; }
+  ar_refused _agents/hooks.json
+}
+
+test_agy_review_refuses_a_dangling_plugins_json() {
+  ar_setup || return 0
+  mkdir "$AR_REPO/.agent" && ln -s "$TEST_TMP/missing" "$AR_REPO/.agent/plugins.json" || { _fail "dangling link"; return 0; }
+  ar_refused .agent/plugins.json
+}
+
+test_agy_review_refuses_a_linked_workspace_plugin() {
+  ar_setup || return 0
+  mkdir -p "$TEST_TMP/elsewhere" "$AR_REPO/_agents/plugins" \
+    && ln -s "$TEST_TMP/elsewhere" "$AR_REPO/_agents/plugins/p" || { _fail "linked plugin"; return 0; }
+  ar_refused _agents/plugins/p
 }
 
 test_agy_review_usage() {
