@@ -357,16 +357,22 @@ test_review_prep_fills_in_any_character() {
   rp_expect "$RP_REPO/.toolbox/$name/review-branch.md" "$RP_MAIN..$(rp_head)" || return
   assert_contains "$RP_PROMPT" "\`$RP_LEDGER\`" "the ledger's path"
   assert_contains "$RP_PROMPT" "$part" "the part"
+  rp_run tree --spec "$RP_SPEC" --part "$part"
+  rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
+  assert_contains "$RP_PROMPT" "\`$RP_REPO/docs/specs/$name.md\`" "the spec's path in a tree prompt"
+  assert_contains "$RP_PROMPT" "$part" "the part in a tree prompt"
 }
 
 test_review_prep_failures_change_nothing() {
   local args
   rp_setup || return 1
   for args in "" "other" "spec" "spec --doc" "spec --doc $RP_SPEC --wave" "spec --doc $RP_SPEC --wave ../x" \
-    "spec --base main" "branch --base main --wave 1"; do
+    "spec --base main" "branch --base main --wave 1" "tree --ledger $RP_SPEC" "tree --doc $RP_SPEC" \
+    "tree --wave 1" "tree --group 1" "tree --tip HEAD" "tree --base"; do
     # shellcheck disable=SC2086 # each case is split into its arguments
     rp_run $args
     rp_expect_fail "usage: review-prep "
+    assert_contains "$RP_OUT" "tree [--base <ref>] [--spec <spec>] [--part <text>]" "the usage line for $args"
   done
   rp_run spec --doc docs/specs/none.md
   rp_expect_fail "docs/specs/none.md"
@@ -376,6 +382,10 @@ test_review_prep_failures_change_nothing() {
   rp_expect_fail "docs/specs/none.md"
   rp_run branch --base no-such-ref
   rp_expect_fail "no-such-ref"
+  rp_run tree --spec docs/specs/none.md
+  rp_expect_fail "docs/specs/none.md"
+  rp_run tree --base no-such-ref
+  assert_eq "fail no common commit of no-such-ref and HEAD" "$RP_OUT" "the fail line for a tree review"
   assert_no_file "$RP_REPO/.toolbox"
 
   rp_ledger 'Part: all of it'
@@ -587,4 +597,118 @@ test_review_prep_group_failures_change_nothing() {
   rp_run group --ledger "$RP_LEDGER" --group 1
   rp_expect_fail "uncommitted"
   assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/thing")" "files beside the ledger"
+}
+
+# rp_tree_view: the prompt's view for a tree review with a base at <commit>.
+rp_tree_view() {
+  printf '%s' "\`git log $1..HEAD\` shows any commits, \`git diff $1\` the change to tracked files"
+}
+
+test_review_prep_tree_of_the_whole_project() {
+  rp_setup || return 1
+  git -C "$RP_REPO" checkout -q -b claude/x || return 1
+  printf 'new\n' > "$RP_REPO/sub/new.txt"
+  RP_CWD="$RP_REPO/sub" rp_run tree
+  rp_expect "$RP_REPO/.toolbox/claude-x/tree/review-tree.md" || return
+  assert_contains "$RP_PROMPT" "\`git ls-files --cached --others --exclude-standard\`" "the view"
+  assert_eq "- Spec: none. Judge the work by the standard, and any commits by their messages" "$(rp_spec_line)" \
+    "the Spec line"
+  assert_contains "$RP_PROMPT" "- Ledger: none
+" "the Ledger line"
+  # shellcheck disable=SC2086 # one file per word
+  rp_holds "$PLUGIN" tree $RP_BRANCH_FILLS
+  assert_eq "?? sub/new.txt" "$(git -C "$RP_REPO" status --porcelain --untracked-files=all)" "git status"
+  assert_eq "$(printf '.gitignore\nclaude-x')" "$(ls -A "$RP_REPO/.toolbox")" "files in .toolbox"
+
+  git -C "$RP_REPO" checkout -q --detach
+  rp_run tree
+  rp_expect "$RP_REPO/.toolbox/detached/tree/review-tree.md"
+}
+
+test_review_prep_tree_of_a_project_with_no_commits() {
+  RP_REPO="$TEST_TMP/unborn"
+  git init -q -b main "$RP_REPO" || return 1
+  printf 'one\n' > "$RP_REPO/one.txt"
+  rp_run tree
+  rp_expect "$RP_REPO/.toolbox/main/tree/review-tree.md"
+}
+
+test_review_prep_tree_with_a_base_takes_each_kind_of_change() {
+  local change head
+  for change in "a new file" "a new file in a new folder" "a staged change" "a deleted file"; do
+    rp_setup || return 1
+    case "$change" in
+      "a new file") printf 'new\n' > "$RP_REPO/new.txt" ;;
+      "a new file in a new folder") mkdir -p "$RP_REPO/new/deeper" && printf 'new\n' > "$RP_REPO/new/deeper/f.txt" ;;
+      "a staged change") printf 'changed\n' > "$RP_REPO/one.txt" && git -C "$RP_REPO" add one.txt ;;
+      "a deleted file") rm "$RP_REPO/one.txt" ;;
+    esac
+    head=$(rp_head)
+    rp_run tree --base HEAD
+    rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
+    assert_contains "$RP_PROMPT" "$(rp_tree_view "$head")" "the view with $change"
+    assert_contains "$RP_PROMPT" "\`git status --short --untracked-files=all\`" "the new files' view with $change"
+  done
+}
+
+test_review_prep_tree_with_a_base_from_a_subfolder_that_hides_new_files() {
+  rp_setup || return 1
+  git -C "$RP_REPO" config status.showUntrackedFiles no
+  printf 'new\n' > "$RP_REPO/top.txt"
+  RP_CWD="$RP_REPO/sub" rp_run tree --base HEAD
+  rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md"
+}
+
+test_review_prep_tree_with_a_base_that_moved() {
+  local moved
+  rp_setup || return 1
+  git -C "$RP_REPO" checkout -q main
+  printf 'two\n' > "$RP_REPO/two.txt"
+  rp_commit "add two"
+  moved=$(rp_head)
+  git -C "$RP_REPO" checkout -q feat/x
+  rp_run tree --base main --spec "$RP_SPEC" --part 'group 2'
+  rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
+  assert_contains "$(rp_scope)" "\`$RP_MAIN\`" "the scope"
+  assert_contains "$RP_PROMPT" "$(rp_tree_view "$RP_MAIN")" "the view"
+  assert_not_contains "$RP_PROMPT" "$moved" "the prompt"
+  assert_eq "- Spec: \`$RP_REPO/$RP_SPEC\`" "$(rp_spec_line)" "the Spec line"
+  assert_contains "$RP_PROMPT" "- Part of the spec built here: group 2
+" "the part"
+}
+
+test_review_prep_tree_with_nothing_changed() {
+  rp_setup || return 1
+  printf '*.log\n' > "$RP_REPO/.gitignore"
+  rp_commit "ignore logs"
+  printf 'log\n' > "$RP_REPO/sub/run.log"
+  rp_run tree --base HEAD
+  assert_eq "fail nothing changed since HEAD" "$RP_OUT" "the fail line"
+  assert_exit 1 "$RP_RC"
+  assert_no_file "$RP_REPO/.toolbox"
+}
+
+test_review_prep_tree_with_a_base_of_another_history() {
+  rp_setup || return 1
+  git -C "$RP_REPO" checkout -q --orphan alone
+  rp_commit "start again"
+  git -C "$RP_REPO" checkout -q feat/x
+  printf 'new\n' > "$RP_REPO/new.txt"
+  rp_run tree --base alone
+  assert_eq "fail no common commit of alone and HEAD" "$RP_OUT" "the fail line"
+  assert_exit 1 "$RP_RC"
+  assert_no_file "$RP_REPO/.toolbox"
+}
+
+test_review_prep_tree_and_branch_keep_their_own_prompts() {
+  local branch="$TEST_TMP/branch.md"
+  rp_setup || return 1
+  rp_run branch --base main
+  rp_expect "$RP_REPO/.toolbox/feat-x/review-branch.md" "$RP_MAIN..$(rp_head)" || return
+  printf '%s\n' "$RP_PROMPT" > "$branch"
+  rp_run tree --base main
+  rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
+  assert_eq "$(cat "$branch")" "$(cat "$RP_REPO/.toolbox/feat-x/review-branch.md")" "the branch prompt"
+  rp_run branch --base main
+  assert_eq "$RP_PROMPT" "$(cat "$RP_REPO/.toolbox/feat-x/tree/review-tree.md")" "the tree prompt"
 }

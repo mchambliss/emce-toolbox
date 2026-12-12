@@ -1,4 +1,4 @@
-# Review a branch
+# Review code
 
 - Scope: @SCOPE@
 - Spec: @SPEC@
@@ -10,19 +10,21 @@
 
 @SANDBOX@
 
-## Before the diff
+## Before you check
 
-Read the spec. It is the authority. What lies outside the part built here is
-built elsewhere: don't report it as missing, but check the interfaces with it.
+When a spec is named above, read it. It is the authority. What lies outside the
+part built here is built elsewhere: don't report it as missing, but check the
+interfaces with it.
 
-Read the code that the change touches and builds on. The code is the
+Read the code that the work under review touches and builds on. The code is the
 architecture.
 
 Read every test file the work under review adds or changes in full, not only its
-diff. When output is cut off, the rest is unread: open it.
+diff. In a review of the whole project, read in full instead the test files of
+the code you report on. When output is cut off, the rest is unread: open it.
 
-Read the ledger, the record of the build. For a `Ruling:` line that looks
-wrong, quote it and say what it costs.
+When a ledger is named above, read it: it is the record of the build. For a
+`Ruling:` line that looks wrong, quote it and say what it costs.
 
 The builders worked to the standard:
 
@@ -64,5 +66,6 @@ Write it in this order and nothing else, in plain words:
    a sandbox can't do, and the full check, which runs after review.
 5. **Approach:** a clearly simpler or sounder approach than the spec's, or `None`.
    It never changes the verdict.
-6. **Tests read:** each test file the work under review adds or changes, and
+6. **Tests read:** each test file the work under review adds or changes, or in a
+   review of the whole project each test file of the code you report on, and
    whether you read it in full.
