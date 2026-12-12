@@ -107,12 +107,13 @@ PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '/\.claude/plugins/' | paste 
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/toolbox-scenarios.XXXXXX") && ROOT=$(cd "$ROOT" && pwd -P) || exit 2
 
-# finish: set REMOVE_ROOT to remove $ROOT, unless harness_done fails.
+# finish: removes $ROOT if REMOVE_ROOT is set. If harness_done fails, the run
+# fails, and $ROOT stays.
 REMOVE_ROOT=""
 finish() {
   if ! harness_done; then
-    printf 'What it left is listed in %s\n' "$ROOT"
-    REMOVE_ROOT=""
+    printf 'What it left is listed in %s\nFAIL\n' "$ROOT"
+    exit 1
   fi
   [ -z "$REMOVE_ROOT" ] || rm -rf "$ROOT"
 }

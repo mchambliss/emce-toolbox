@@ -732,7 +732,8 @@ test_codex_agents_get_the_agents_text_and_the_reviewer_edits_nothing() {
 # is gets the plugin's folder. With ~/exec-fails, a session prints nothing. With
 # ~/hang, one goes on until it's stopped, and makes ~/waiting. With ~/owner-change,
 # the owner changes the config during each session, and trusts a hook. With
-# ~/tamper, the install changes a hook.
+# ~/tamper, the install changes a hook. With ~/refuse-uninstall, the app server
+# refuses to uninstall.
 sx_run() {
   mkdir -p bin home/codex tmp
   cat > bin/codex << 'STUB'
@@ -774,6 +775,7 @@ if [ "$1" = app-server ]; then
         jq --arg id "emce-toolbox@$market" '.plugins[$id] = {enabled: true}' \
           "$state/config.json" > "$state/new" && mv "$state/new" "$state/config.json" ;;
       plugin/uninstall)
+        [ ! -e "$HOME/refuse-uninstall" ] || { printf '{"id":%s,"error":{"message":"refused"}}\n' "$id"; continue; }
         plugin=$(jq -r .pluginId <<< "$params")
         rm -rf "$plugins/cache/${plugin#*@}/${plugin%@*}"
         jq --arg id "$plugin" 'del(.plugins[$id])' "$state/config.json" > "$state/new" && mv "$state/new" "$state/config.json" ;;
@@ -915,6 +917,17 @@ test_codex_run_needs_the_skills_named_by_the_plugin() {
   assert_contains "$(cat out)" "No session can start: Codex lists the plugin's skills as build, emce-toolbox:brainstorm,"
   assert_no_file home/sessions
   sx_config_kept
+}
+
+test_codex_run_fails_when_it_cannot_take_back_what_it_added() {
+  mkdir -p home
+  : > home/refuse-uninstall
+  sx_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "Codex answered plugin/uninstall with: refused"
+  assert_contains "$(cat out)" "Codex may still have: plugin"
+  assert_eq FAIL "$(tail -n 1 out)" "the verdict"
+  assert_eq 1 "$(ls tmp | grep -c .)" "the run's folder, kept"
 }
 
 test_codex_run_leaves_a_marketplace_of_that_name_alone() {
