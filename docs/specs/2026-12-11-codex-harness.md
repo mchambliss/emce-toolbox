@@ -69,8 +69,16 @@ For parallel streams in Codex:
 
 | | Approach | Verdict |
 |---|---|---|
-| P1 | Subagents in three tiers: coordinator, stream, then the stream's builder and reviewer | Picked by the owner |
+| P1 | Subagents in three tiers: coordinator, stream, then the stream's builder and reviewer | Picked first, then dropped by the owner for P3: a subagent misses the startup text, shares one limit of 6 with every stream, and can't be steered |
 | P2 | Top-level threads started with `codex exec --worktree` | Dropped: the threads didn't show in the desktop app, and nothing wakes the coordinator when one ends |
+| P3 | Desktop chats, made with the app's `create_thread`, each with its own builder and reviewer subagents | Picked by the owner for wave 2, after the Desktop spikes |
+
+For approvals outside Codex's sandbox:
+
+| | Approach | Verdict |
+|---|---|---|
+| R1 | Auto-review, helped by the owner's grants in prose | Dropped: a model judges each request, and identical ones went through once in three |
+| R2 | Plain commands, with `workdir`, that a narrow rule set the owner installs lets run | Picked by the owner |
 
 ## Design
 
@@ -192,33 +200,68 @@ owner's settings, which can no longer turn it off. So `steps/codex.md` passes
 | Wave | Builds | Version |
 |---|---|---|
 | 1 | `common/`, and Codex's plugin with all its text, its hooks and its checks. Its parallel text is written but not yet proven. Claude Code's and Antigravity's plugins are released | 0.8.0 |
-| 2 | Parallel sessions proven in Codex, with the quota script and the thread limit. Gemini reviews. The marketplace file. Codex's plugin is released | 0.9.0 |
+| 2 | Approvals by rule: Codex's commands become plain, with `workdir`, and a narrow rule set lets them run. Parallel streams as Desktop chats. Gemini reviews. The marketplace file. Codex's plugin is released | 0.9.0 |
 
 Codex's branch is released only after wave 2. Wave 1's text names
-`bin/codex-usage` and `steps/gemini.md`, which wave 2 builds.
+`bin/codex-usage` and `steps/gemini.md`. Wave 2 builds `steps/gemini.md`, and
+drops `bin/codex-usage` for the app's `get_usage_limits`.
 
-**Wave 2, roughly:**
+### Wave 2: approvals by rule
 
-- `bin/codex-usage` asks Codex's app server, with `account/rateLimits/read`, for
-  the window of 10,080 minutes, and prints the share of it used. A test covers
-  the 80% threshold.
-- The live run settles what wave 1's parallel text could only design: how a
-  stream asks the coordinator a question and gets its answer, which may need a
-  gap of its own beside `message`, how the owner reaches the coordinator
-  while it waits, how git comes to ignore a stream's worktree, and which startup
-  text a stream gets. A stream needs the Subagents rule, which only SessionStart
-  prints in wave 1.
-- `tests/scenarios.sh --harness codex --scenario parallel`, and an agent run of a
-  two-stream plan in Codex.
-- `codex/plugin/steps/gemini.md`, `review-check gemini`, and `agy-review` moved to
-  `common/`.
-- `codex/plugin/.agents/plugins/marketplace.json`, named `emce-toolbox`, with one
-  entry: the plugin, from a `local` source at `./`. The branch `codex` is then
-  its own marketplace. The install is
-  `codex plugin marketplace add mchambliss/emce-toolbox --ref codex`, then
-  `codex plugin add emce-toolbox@emce-toolbox`.
-- `README.md` gives Codex's install, update, hook trust, `auto_review` and
-  `agents.max_concurrent_threads_per_session`. The push adds `codex`.
+In wave 1's live checks, Codex's auto-review refused the outside review twice, and
+in the Desktop spikes it refused branch creation in two builds of three. It is a
+model judging who authorized what. A prefix rule in `~/.codex/rules/` decides
+instead, and runs the command outside the sandbox, but only when the command is
+plain: with an allow rule for `git commit`, a `git commit` run with `workdir` set
+to a worktree committed, and `cd "<worktree>" && git commit` was still refused.
+
+- **Plain commands.** In Codex's text, a command that belongs in another folder
+  runs with `workdir` set to it: no `cd … &&`, no `git -C`, no environment
+  prefix, and no `&&` between two commands that write. Codex's
+  `harness/shell.md` says so. The shared text names the folder where a command
+  runs, with "in the main checkout" or the worktree it's in. A Codex form drops
+  `-C "<main checkout>"` from the commands it writes that way.
+- **A narrow rule set,** which the owner installs once: exactly the git commands
+  the plugin writes with, and the plugin's three scripts that run outside the
+  sandbox. `bin/codex-rules` prints it, with this install's paths.
+- **A fixed path.** The installed plugin's folder holds its version. Codex's
+  startup hook keeps `$PLUGIN_DATA/current` linked to the installed plugin, and
+  fills in `@ROOT@` with that link, so `<plugin>` and the rules name a path that
+  stays the same across updates.
+- **A check.** Codex's `review-check` asks `codex execpolicy check` whether the
+  owner's rules let each of the plugin's commands run, and fails with the fix
+  when one doesn't. It is Codex's version of Claude Code's check of its auto mode
+  rules.
+
+Auto-review is left to judge only what no rule covers.
+
+### Wave 2: parallel streams as Desktop chats
+
+The owner's proposal, `docs/specs/2026-12-11-codex-parallel-sessions.md`, and its
+evidence, with the Desktop spikes in
+`docs/reports/2026-12-11-codex-desktop-spikes-2.md`, give the design. Codex's
+fills map Claude Code's session tools onto the app's chat tools:
+
+| Claude Code | Codex Desktop |
+|---|---|
+| `start_session`, in a worktree | `create_thread`, with a worktree environment from `main` |
+| `SendMessage` to a stream | `send_message_to_thread` |
+| A stream's `SendMessage` to the coordinator | The stream ends its turn with its question. The coordinator reads it with `read_thread` |
+| The app wakes the coordinator | The coordinator waits with `wait_threads`, and keeps its turn |
+| `get_usage` | `get_usage_limits` |
+| `archive_session` | `set_thread_archived`, after the status check. The app then removes the worktree, but not the branch |
+| `get_session` with `"self"` | `CODEX_THREAD_ID` |
+
+- A stream's worktree starts on a detached HEAD. Like Antigravity's, a stream
+  first runs `git switch -c "wave-<n>-<stream>"`, and the coordinator records the
+  branch git reports.
+- The coordinator asks the owner, at kickoff, for leave to create the wave's chats
+  and send them assignments, decisions and follow-ups until the pause. The app's
+  messaging needs that grant from the owner's own message.
+- Lock files go under `/tmp/emce-toolbox/`, where a sandboxed chat may write,
+  instead of `~/.local/state/emce-toolbox/`.
+- Parallel sessions stay opt-in, as in the other harnesses, and run only in the
+  Codex desktop app. In the CLI the start check fails, and says so.
 
 ## The owner's decisions
 
@@ -231,7 +274,14 @@ All on 2026-12-11:
   step installs them into `~/.codex/agents/`.
 - A file that two harnesses need goes in `common/`, and each harness lists what
   it takes.
-- Parallel streams are subagents, in three tiers.
+- Parallel streams are subagents, in three tiers. Later the same day, after the
+  Desktop spikes: streams are Desktop chats instead (P3), each with its own
+  builder and reviewer subagents.
+- Codex's commands that write outside the sandbox become plain, with `workdir`,
+  so that rules can let them run (R2). The rule set is narrow: the git commands
+  the plugin writes with, and its scripts.
+- Codex's parallel sessions ship after one live two-stream run in the desktop
+  app, not after the proposal's repeated release gates.
 - Codex's startup text may be larger than Claude Code's: its budget is 7,700
   characters, since it adds the worktree rules, the plugin path and the rule on
   planning parallel specs.
@@ -320,6 +370,19 @@ Checked on 2026-12-11, with Codex 0.177.1. "Spike n" is a section of
 | `-c` is deprecated | `codex --help` |
 | In a project with `.agents/plugins/marketplace.json` beside a workspace plugin, an Antigravity 1.5.29 session loaded the plugin, nothing from the file, and gave no warning. `agy plugin list` shows no workspace plugin | Ran `agy -p` in a scratch repository, today |
 | In a worktree on a detached HEAD, `git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads/` lists only the local branches at its commit: one, several, or none once it has moved on. `git branch --points-at HEAD` adds a line for the detached HEAD | Ran both, today |
+| In a live build, auto-review refused `claude-review`, as sending the repository's spec and diff to an outside destination the owner hadn't authorized | Wave 1's agent run of "A build runs in Codex" |
+| With an allow rule for `git commit`, from a session in the repository, `git commit` with `workdir` set to a worktree committed. `cd "<worktree>" && git commit` failed on `index.lock` with `Operation not permitted` | Ran both, today, with a temporary rule in `~/.codex/rules/` |
+| `codex execpolicy check` matches a rule to a plain command only. Given `bash -lc '<command>'`, it matches none, even for one plain command | Ran it, today |
+| In Desktop, the plugin's skills and startup text reached a Local chat, a worktree chat from `create_thread` and a worktree chat the owner opened. Fresh subagents got the four agents' headings | Desktop spikes 2, section 1 |
+| A Desktop chat started by `create_thread` ran the build skill, and started a builder at `medium` and a reviewer at `xhigh`, on the plugin's text alone, in 4 of 4 builds. None refused because another chat started it | Desktop spikes 2, section 2 |
+| Auto-review in a chat that `create_thread` started judged against the starting chat's history, and refused branch creation in 2 builds of 3 | Desktop spikes 2, section 2 |
+| `claude-review` ran when the owner's first message granted sending the spec and diff to Claude, or when a rule named its installed path. The app offers no button to approve a refused command | Desktop spikes 2, section 3 |
+| `create_thread` takes `"environment": {"type": "worktree", "startingState": {"type": "branch", "branchName": "main"}}` and returns a pending id. `wait_threads` resolves one pending id at a time; two at once gave `targets: Invalid input`. It returns completions by thread and turn, with a cursor that reuse leaves unchanged. `read_thread`, `list_threads`, `send_message_to_thread`, `set_thread_archived` and `get_usage_limits` work from the coordinator's chat | `docs/specs/2026-12-11-codex-parallel-sessions-evidence.md`, sections 1 to 3 and 7, and Desktop spikes 2 |
+| `send_message_to_thread` needs the owner's explicit permission, and a request from another chat doesn't count. Under one grant, the coordinator sent every follow-up | The evidence, section 2 |
+| A worktree chat starts on a detached HEAD under `~/.codex/worktrees`. About a minute after `set_thread_archived`, the app removes the worktree, dirty or not. It keeps tracked edits in a commit under `refs/codex/snapshots/`, but not ignored files. A branch survives | Desktop spikes 2, section 4 |
+| The app's chat tools aren't in OpenAI's docs. Issues report the ones that act missing from some Desktop builds and contexts | [openai/codex#30233](https://github.com/openai/codex/issues/30233), [#40852](https://github.com/openai/codex/issues/40852), [#26907](https://github.com/openai/codex/issues/26907) |
+| A hook can keep a link at `$PLUGIN_DATA/current` to the installed plugin, and `$PLUGIN_DATA` is the same folder across versions | `unverified`: task 1.1 checks it first. If not, the rules name the installed path, and `review-check` says to run `bin/codex-rules` again after each update |
+| A Desktop chat's sandbox may write under `/tmp` | `unverified`: the live run checks it. If not, a lock command needs approval |
 
 ## Left to the builder
 
@@ -700,3 +763,199 @@ versions are 0.8.0.
 | A Codex transcript that names a plugin file in a failed command, or in one that never opens it | In `tests/test-scenarios.sh`: not a read |
 | A build started in a detached worktree made from `feature`, which is a commit ahead of `main`, while the main checkout is on `main` | In `tests/test-git-steps.sh`: by the text, its `Base:` is `feature`, its branch review covers only its own commits, its landing stops when the main checkout isn't on `feature`, and the worktree stays |
 | A detached worktree whose commit two branches share, or none | In `tests/test-git-steps.sh`: the text's command lists both, or nothing, so the build asks the owner |
+
+## Wave 2 outline
+
+Status: draft
+
+**Size:** Medium, 9 tasks. It builds on wave 1's branch, once wave 1 has landed.
+
+### Shape
+
+- **`$PLUGIN_DATA/current`:** a link to the installed plugin's folder, which
+  Codex's `session-start` and `agent-start` keep current, and with which they fill
+  in `@ROOT@`. Group 1. Every later group names scripts through it.
+- **`codex/plugin/bin/codex-rules`:** prints the rule set, one `prefix_rule` a
+  line, with this install's `<plugin>` path. Group 1. `review-check` and the
+  README use it.
+- **Codex's `bin/review-check claude|gemini`:** first checks, with
+  `codex execpolicy check -r <each file in ~/.codex/rules>`, that each rule
+  `codex-rules` prints is in force. Then it runs the reviewer's own `--check`.
+  Group 1 for `claude`, group 4 for `gemini`.
+- **New gaps,** each filled with today's words in Claude Code and Antigravity:
+  `ignore-worktrees`, `locks`, `stream-message`, `to-coordinator` and
+  `kickoff-grant`. Groups 2 and 3.
+- **`tests/codex-parallel-run.md`:** the brief for the owner's live two-stream run
+  in the desktop app. Group 3.
+- **New rules and their owners:** that Codex's writing commands are plain and each
+  matches a rule, `tests/test-git-steps.sh`; that the rules are in force,
+  Codex's `review-check`; the rule set, `bin/codex-rules`.
+- **Unwieldy files and copied code:** none.
+- **Tests** of `review-check` and `codex-rules` use `tests/stub/codex`, which gains
+  `execpolicy check`. Those of the link give the hooks a `PLUGIN_DATA` of their
+  own, at a path with a space.
+
+### Groups
+
+| Task | What | Files |
+|---|---|---|
+| 1.1 | Codex's hooks keep `$PLUGIN_DATA/current`, and fill in `@ROOT@` with it. First check the unverified fact live | `codex/plugin/hooks/`, `tests/test-codex-hooks.sh` |
+| 1.2 | `bin/codex-rules`, and `review-check claude` checks the rules | `codex/plugin/bin/`, `tests/stub/codex`, `tests/test-claude-review.sh` |
+| 2.1 | Shared text names where main-checkout commands run, and gets `ignore-worktrees` and `locks`. `harness/worktree.md` keeps only the `<worktree>` bullet. Claude Code's and Antigravity's text change only as listed | `shared/`, `common/`, both `gaps/`, `antigravity/plugin/harness/shell.md`, `tests/test-git-steps.sh` |
+| 2.2 | Codex's commands become plain: its fills, its form and its `harness/shell.md`. Every writing command in its built text is plain and matches a rule | `codex/`, `tests/test-git-steps.sh`, `tests/test-hooks.sh` |
+| 3.1 | Parallel sessions as Desktop chats: the new gaps `stream-message`, `to-coordinator` and `kickoff-grant`, and Codex's parallel fills | `shared/steps/parallel.md`, `shared/templates/coordination.md`, all `gaps/`, `tests/test-names.sh`, `tests/test-layers.sh`, `tests/test-git-steps.sh` |
+| 3.2 | The owner's brief for the live two-stream run | `tests/codex-parallel-run.md` |
+| 4.1 | Gemini reviews in Codex: `steps/gemini.md`, `review-check gemini`, and `agy-review` moved to `common/` | `codex/plugin/steps/gemini.md`, `common/bin/agy-review`, both `takes`, `codex/plugin/bin/`, `tests/test-names.sh`, `tests/test-claude-review.sh` |
+| 5.1 | The marketplace file on the branch `codex`, and the README's Codex section | `codex/plugin/.agents/plugins/marketplace.json`, `README.md` |
+| 5.2 | `AGENTS.md`, and version 0.9.0 of all three plugins | `AGENTS.md`, the three manifests |
+
+Task 2.1 is a refactor. Group 2 needs group 1's link, and group 3 needs group 2.
+
+### Marked risks
+
+- **1.2, a security hole:** each rule runs a command outside the sandbox, in any
+  repository. One broader than the plugin needs, such as one for `lockf` or for
+  `git -C`, would let any command run unsandboxed. Even the narrow set allows
+  what follows its prefix: `git rebase --exec <command>` would run that command
+  unsandboxed, and `git -c status.showUntrackedFiles=normal worktree remove
+  --force` would drop a dirty worktree. The plugin's text never writes either.
+  The owner's own `git -c` rule already allows more than both.
+- **2.2, data loss:** with no `cd` in its text, a command whose `workdir` is
+  missed runs in the session's own folder, the main checkout, where it can stash
+  or rebase the owner's work.
+- **3.1, data loss:** about a minute after `set_thread_archived`, the app removes
+  the stream's worktree, dirty or not, ignored files and all.
+
+### Exact values
+
+**The rule set** that `codex-rules` prints, and nothing else:
+
+```text
+prefix_rule(pattern=["git", "switch", "-c"], decision="allow")
+prefix_rule(pattern=["git", "add"], decision="allow")
+prefix_rule(pattern=["git", "commit"], decision="allow")
+prefix_rule(pattern=["git", "worktree", "add"], decision="allow")
+prefix_rule(pattern=["git", "-c", "status.showUntrackedFiles=normal", "worktree", "remove"], decision="allow")
+prefix_rule(pattern=["git", "merge", "--ff-only"], decision="allow")
+prefix_rule(pattern=["git", "rebase"], decision="allow")
+prefix_rule(pattern=["git", "revert"], decision="allow")
+prefix_rule(pattern=["git", "stash", "push"], decision="allow")
+prefix_rule(pattern=["git", "branch", "-d"], decision="allow")
+prefix_rule(pattern=["git", "-c", "core.editor=true", "rebase", "--continue"], decision="allow")
+prefix_rule(pattern=["git", "-c", "core.editor=true", "revert", "--continue"], decision="allow")
+prefix_rule(pattern=["<plugin>/bin/review-check"], decision="allow")
+prefix_rule(pattern=["<plugin>/bin/claude-review"], decision="allow")
+prefix_rule(pattern=["<plugin>/bin/agy-review"], decision="allow")
+```
+
+`<plugin>` is the link's full path. The last line comes with task 4.1.
+
+**Codex's `review-check`,** beside the lines it prints today:
+
+| Line | When |
+|---|---|
+| `fail the rules don't let <command> run: run "<plugin>/bin/codex-rules" > ~/.codex/rules/emce-toolbox.rules` | A rule isn't in force |
+| `fail codex not installed` | No `codex` |
+| `fail usage: review-check claude\|gemini` | Any other argument |
+
+**Codex's `harness/shell.md`:**
+
+```markdown
+## Shell commands
+
+- `<plugin>` is `@ROOT@`. Run the plugin's scripts by their full path there,
+  since Codex doesn't put them on your path.
+- Every command starts in your session's own folder. Run one that belongs
+  elsewhere, such as in `<worktree>` or the main checkout, with `workdir` set to
+  that folder. Never start a git command that writes with `cd`, or join it to
+  another with `&&`: no rule matches it then, and the sandbox refuses it.
+- Put `-c core.editor=true` after `git` when the command would open an editor,
+  such as `git -c core.editor=true rebase --continue`.
+```
+
+Antigravity's `harness/shell.md` takes back its `cd` and `GIT_EDITOR=true`
+bullets, and `common/harness/worktree.md` keeps only the bullet that says what
+`<worktree>` is. Codex's startup text stays within 7,700 characters.
+
+**Codex's form,** added after the others: `git -C "<main checkout>" ` becomes
+`git `.
+
+**Shared text.** Where a command runs in the main checkout, the step says so: "in
+the main checkout". That covers landing's steps 4 and 5, coordination's merge
+steps, and the command landing gives the owner, which says to run it there.
+
+**New gaps:**
+
+| Gap | Replaces | Claude Code; Antigravity | Codex |
+|---|---|---|---|
+| `ignore-worktrees` | The build skill's `printf '\n{{worktrees}}/\n' >> "$(git rev-parse --git-path info/exclude)"` | That line in both | `mkdir -p .worktrees && printf '*\n' > .worktrees/.gitignore` |
+| `locks` | `~/.local/state/emce-toolbox`, in parallel and coordination | That path in both | `/tmp/emce-toolbox` |
+| `stream-message` | `{{message}}` where the coordinator answers a stream, in parallel | `SendMessage`; `send_message` | `send_message_to_thread` |
+| `to-coordinator` | "use `{{message}}`, to the session id in the first row of Streams." in coordination | "use `SendMessage`, to the session id in the first row of Streams."; the same with `send_message` | "end your turn with the message as your last one, after any work that doesn't depend on its answer. The coordinator reads it there." |
+| `kickoff-grant` | A new last item in kickoff's message to the owner | Nothing in both | "- that their go also lets you create the wave's chats and send them assignments, decisions and follow-ups until the pause;" |
+
+**Codex's fills that change:**
+
+| Gap | Codex's fill says |
+|---|---|
+| `in-worktree` | Nothing |
+| `agent-worktree` | When the prompt names a working tree, work only there: pass `workdir` set to it with each command, and name files by their full paths. |
+| `start-check` | `` \| `create_thread` is available \| Streams can't run, as outside the Codex desktop app. Say so \| `` |
+| `start-tool`, `start-prompt` | `create_thread`, resolving its pending id with `wait_threads` one at a time; the first message |
+| `start-settings` | `` \| `environment` \| `{"type": "worktree", "startingState": {"type": "branch", "branchName": "main"}}` \| `` |
+| `woken` | **While any stream is busy,** keep waiting with `wait_threads`, passing each chat's last cursor: nothing else wakes you. Each time a wait ends, |
+| `quota-check`, `quota` | `get_usage_limits` shows under 80% used of the window of 10,080 minutes; `get_usage_limits` |
+| `archive` | To archive it, call `set_thread_archived`. The app removes its worktree a minute later, dirty or not. Then run `git branch -d "<branch>"` in the main checkout, never `-D`. Archive it only if |
+| `stream-branch` | A space, then: Every stream, the spare too, first runs `git switch -c "wave-<n>-<stream>"`, since its worktree starts with no branch, and the coordinator records the branch git reports. |
+
+Codex no longer takes `in-worktree` and `agent-worktree` from `common/`. Every
+other worktree fill it takes stays.
+
+**`tests/codex-parallel-run.md`** is a brief that a Codex desktop chat follows, as
+the Desktop spikes did. It makes a throwaway project under `~/Development` with an
+approved spec cut into two small streams, installs the built plugin and asks the
+owner to trust its hooks and install `codex-rules`' output. It runs the parallel
+steps to the pause, and reports: both streams merged into `main`; each worktree
+removed and each branch deleted; the outside review run in each stream; no
+approval refused; and `~/.codex` as it was.
+
+**`README.md`'s Codex section:** the install and update commands; trusting the
+hooks after each update; the rule set, `"<plugin>/bin/codex-rules" >
+~/.codex/rules/emce-toolbox.rules`; that parallel sessions run only in the
+desktop app, which asks for leave to message the streams; and
+`agents.max_concurrent_threads_per_session` for more than two subagents at once.
+
+**Version:** `0.9.0`, in all three manifests. The push adds `codex`.
+
+### Checks
+
+| Requirement | Check |
+|---|---|
+| The link, and `@ROOT@` filled with it | `tests/test-codex-hooks.sh`, and the live fact first, in task 1.1 |
+| `codex-rules` prints exactly the set, and `review-check` fails on each missing rule | `tests/test-claude-review.sh` |
+| Every writing command in Codex's built text is plain and matches a rule; none starts with `cd`, keeps `git -C "<main checkout>"` or `GIT_EDITOR=`, or is joined to another command with `&&` | `tests/test-git-steps.sh` |
+| Codex's commands, run in the folder their step names, touch only that folder | `tests/test-git-steps.sh`, from the main checkout, with the owner's uncommitted file there |
+| A stream isn't archived while its worktree holds anything | `tests/test-git-steps.sh`, by Codex's text |
+| Claude Code's and Antigravity's plugins change only as listed | An agent run: `diff -r` against both built from wave 1's tip |
+| A build runs in Codex with its outside review, and asks for no approval | Agent runs of a one-task spec with `codex exec`, from a main checkout and from a detached worktree, with the rules installed |
+| Codex's requests and agents still work | `tests/scenarios.sh --harness codex`, run once |
+| Parallel sessions run in the desktop app | The owner's run of `tests/codex-parallel-run.md` |
+| Nothing else broke | The offline tests, on macOS and on Linux |
+
+**Finished** means every task is committed, the checks above pass, and all three
+versions are 0.9.0.
+
+**Hand checks, for the owner:** the live parallel run; then run `tools/release`
+for all three harnesses, push, and install Codex's plugin with the README's
+commands. It shows 0.9.0.
+
+### Inputs most likely to break it
+
+| Input | Test |
+|---|---|
+| A writing git command in Codex's text that starts with `cd`, keeps `git -C "<main checkout>"`, or is joined to another with `&&` | In `tests/test-git-steps.sh`: fails |
+| A writing git command in Codex's text that no rule matches | In `tests/test-git-steps.sh`: fails |
+| A rule broader than the set, or one missing | In `tests/test-claude-review.sh`: `review-check` names it |
+| No `PLUGIN_DATA`, or a `PLUGIN_DATA` with a space | In `tests/test-codex-hooks.sh`: the hooks fill `@ROOT@` with the plugin's own folder, or the link, quoted |
+| A stream with an untracked or ignored file at archive time | In `tests/test-git-steps.sh`: by Codex's text, it isn't archived |
+| Two pending `create_thread` ids | Codex's fill resolves them one at a time |
