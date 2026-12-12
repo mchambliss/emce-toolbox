@@ -25,7 +25,7 @@ Only when I ask, and never offered:
 
 | I ask for | Read |
 |---|---|
-| Running an approved spec in parallel sessions | `../steps/parallel.md` |
+| Running an approved spec in parallel sessions, not planning | `../steps/parallel.md` |
 | Codex reviews | `../steps/codex.md` |
 
 **"Just dive in"** ends the questions and skips my approval. Load the
