@@ -653,12 +653,13 @@ gs_archive_check() {
     branch "$1" worktree "$2"
 }
 
-# gs_end_stream <worktree>: ends its stream as Antigravity does, and then runs the
-# text's command for its branch. Sets GS_BRANCH, the one it was on.
+# gs_end_stream <worktree>: ends its stream as Antigravity does, which deletes the
+# worktree's folder but not git's record of it, and then runs the text's commands
+# for its branch. Sets GS_BRANCH, the one it was on.
 gs_end_stream() {
   GS_BRANCH=$(git -C "$1" branch --show-current)
-  git -C "$GS_REPO" worktree remove --force "$1" && git -C "$GS_REPO" branch -q -D "$GS_GIVEN${1##*/}" || return 1
-  gs_run "$GS_REPO" "$(sed -n 's/.*`\(git branch -d [^`]*\)`.*/\1/p' "$GS_PARALLEL")" branch "$GS_BRANCH"
+  rm -rf "$1" && git -C "$GS_REPO" branch -q -D "$GS_GIVEN${1##*/}" || return 1
+  gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" | grep -E '^git (worktree prune|branch -d)')" branch "$GS_BRANCH"
 }
 
 test_streams_merge_in_turn() {
