@@ -242,7 +242,8 @@ test_review_prep_branch_reads_the_ledger() {
   rp_ledger 'Part: groups 1 and 2' 'Base: main' 'Ruling: Base: other — why — none'
   RP_CWD="$RP_REPO/sub" rp_run branch --ledger ../.toolbox/thing/progress.md
   rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$(rp_head)" || return
-  assert_contains "$RP_PROMPT" "git diff $RP_MAIN..$(rp_head)" "the diff command"
+  assert_contains "$RP_PROMPT" "\`git log $RP_MAIN..$(rp_head)\`" "the log command"
+  assert_contains "$RP_PROMPT" "\`git diff $RP_MAIN..$(rp_head)\`" "the diff command"
   assert_contains "$RP_PROMPT" "\`$RP_REPO/docs/specs/thing.md\`" "the spec's path"
   assert_contains "$RP_PROMPT" "\`$RP_LEDGER\`" "the ledger's path"
   assert_contains "$RP_PROMPT" "groups 1 and 2" "the part"
@@ -543,6 +544,8 @@ test_review_prep_group() {
   RP_CWD="$RP_REPO/sub" rp_run group --ledger ../.toolbox/thing/progress.md --group 1 --tip HEAD~1
   rp_expect "$RP_REPO/.toolbox/thing/review-group-1.md" "$RP_BASE..$RP_FIRST" || return
   assert_contains "$RP_PROMPT" "\`$RP_BASE..$RP_FIRST\`" "the commits"
+  assert_contains "$RP_PROMPT" "\`git log $RP_BASE..$RP_FIRST\`" "the log command"
+  assert_contains "$RP_PROMPT" "\`git diff $RP_BASE..$RP_FIRST\`" "the diff command"
   assert_contains "$RP_PROMPT" "\`$RP_REPO/docs/specs/thing.md\`" "the spec's path"
   assert_contains "$RP_PROMPT" ": group 1
 " "the part"
