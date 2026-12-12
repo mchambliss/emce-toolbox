@@ -74,6 +74,7 @@ the work you're given:
 |---|---|
 | Makes a worktree | Already have one |
 | Starts the ledger | Write `Base: main`, and add this line, so that you see it after a compaction: `Rules: run git show main:docs/build/coordination.md and follow it` |
+| Runs the full check, at Start and at Finish | Skip it: it runs on `main` once every stream has merged. Run the tests for your changes |
 | Stops, or asks the owner | Message the coordinator |
 | Writes the next wave's outline | Skip that |
 | Writes the closing report | Write it to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
@@ -127,8 +128,7 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
    git rebase main
    ```
 
-   If it took in new commits, run the tests for your changes again. The full check
-   runs on `main` once every stream has merged.
+   If it took in new commits, run the tests for your changes again.
 
 3. Compare the files you changed with what you may touch. Ask the coordinator about
    any other.
