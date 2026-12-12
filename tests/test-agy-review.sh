@@ -675,24 +675,36 @@ test_agy_review_makes_no_copy_a_link_could_replace() {
   out_kept "$AR_DIR"
 }
 
-# ar_commands <path>: with a hooks or MCP file at <path> in the working tree, the
-# check and a review fail before agy runs. agy runs the commands a project's
-# files and its workspace plugins' name outside every sandbox, and no flag or
-# setting turns them off.
+# ar_commands <file> [<named>]: with <file> in the working tree, the check and a
+# review fail before agy runs, naming <named>, or else <file>. agy runs the
+# commands of a project's hooks, MCP servers and workspace plugins outside every
+# sandbox, and no flag or setting turns them off.
 ar_commands() {
+  local named
   ar_setup || return 0
+  named="$AR_REPO/${2:-$1}"
   mkdir -p "$AR_REPO/${1%/*}" && printf '{}\n' > "$AR_REPO/$1" || { _fail "ar_commands $1"; return 0; }
   ar_run --check
-  ar_expect_fail "fail agy would run the commands in $AR_REPO/$1 outside its sandbox"
+  ar_expect_fail "fail agy would run the commands in $named outside its sandbox"
   ar_review
-  ar_expect_fail "fail agy would run the commands in $AR_REPO/$1 outside its sandbox"
+  ar_expect_fail "fail agy would run the commands in $named outside its sandbox"
   assert_eq 0 "$(ar_count)" "stub calls"
 }
 
 test_agy_review_refuses_a_project_with_hooks() { ar_commands .agents/hooks.json; }
 test_agy_review_refuses_a_project_with_mcp_servers() { ar_commands .agents/mcp_config.json; }
-test_agy_review_refuses_a_workspace_plugin_with_hooks() { ar_commands .agents/plugins/p/hooks.json; }
-test_agy_review_refuses_a_workspace_plugin_with_mcp_servers() { ar_commands .agents/plugins/p/mcp_config.json; }
+test_agy_review_refuses_a_workspace_plugin() { ar_commands .agents/plugins/p/plugin.json .agents/plugins/p; }
+test_agy_review_refuses_a_workspace_plugin_with_its_manifest_in_a_folder() {
+  ar_commands .agents/plugins/p/.antigravity-plugin/plugin.json .agents/plugins/p
+}
+
+# Codex's marketplace file sits in .agents/plugins/, and agy loads nothing from it.
+test_agy_review_runs_beside_a_marketplace_file() {
+  ar_setup || return 0
+  mkdir -p "$AR_REPO/.agents/plugins" && printf '{}\n' > "$AR_REPO/.agents/plugins/marketplace.json"
+  ar_run --check
+  ar_expect_ok ok
+}
 
 test_agy_review_usage() {
   ar_setup || return 0

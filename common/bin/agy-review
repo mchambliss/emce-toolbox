@@ -145,15 +145,16 @@ check_rules() {
   done
 }
 
-# workspace_check: fails when the working tree, or a workspace plugin in it,
-# holds hooks or MCP servers. agy runs their commands outside every sandbox, and
-# no flag or setting turns them off.
+# workspace_check: fails when the working tree's .agents/ holds hooks, MCP
+# servers or a plugin. agy runs their commands outside every sandbox, and no flag
+# or setting turns them off.
 workspace_check() {
-  local d f
-  for d in .agents .agents/plugins/* .agents/plugins/.[!.]*; do
-    for f in "$d/hooks.json" "$d/mcp_config.json"; do
-      [ ! -e "$f" ] && [ ! -L "$f" ] || result "fail agy would run the commands in $TOP/$f outside its sandbox"
-    done
+  local f
+  for f in .agents/hooks.json .agents/mcp_config.json; do
+    [ ! -e "$f" ] && [ ! -L "$f" ] || result "fail agy would run the commands in $TOP/$f outside its sandbox"
+  done
+  for f in .agents/plugins/* .agents/plugins/.[!.]*; do
+    [ ! -d "$f" ] || result "fail agy would run the commands in $TOP/$f outside its sandbox"
   done
 }
 
