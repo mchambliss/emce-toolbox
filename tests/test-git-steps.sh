@@ -1088,7 +1088,7 @@ gs_unplain() {
     }
     # Whether a part of a joined command runs git, and writes.
     sub writes {
-      return 0 unless $_[0] =~ /^\s*(?:[A-Za-z_]\w*=\S*\s+)*git(?:\s+(.*))?$/;
+      return 0 unless $_[0] =~ /^\s*(?:env\s+)?(?:[A-Za-z_]\w*=\S*\s+)*git(?:\s+(.*))?$/;
       my @words = shellwords($1 // "");
       shift @words, shift @words while @words && $words[0] =~ /^-[Cc]$/;
       return 0 unless @words;
@@ -1141,7 +1141,8 @@ matches no rule: git rebase --continue
 matches no rule: <plugin>/bin/claude-review --check
 is joined to another: git status --short && git commit -m a
 is joined to another: git rev-parse HEAD; git stash push -m x
-runs git -C: git -C "<worktree>" log -1 && git commit -m a' "$(printf '%s\n' \
+runs git -C: git -C "<worktree>" log -1 && git commit -m a
+matches no rule: env GIT_EDITOR=true git commit' "$(printf '%s\n' \
     'cd "<worktree>" && git commit -m a' 'git -C "<main checkout>" commit -m a' 'GIT_EDITOR=true git commit' \
     '"<plugin>/bin/review-check" claude' 'git commit -m "$(cat <message>)"' \
     '<plugin>/bin/review-check claude > "<folder>/log"' 'git commit -m a; git log' \
@@ -1151,7 +1152,7 @@ runs git -C: git -C "<worktree>" log -1 && git commit -m a' "$(printf '%s\n' \
     'git branch --show-current' 'git' "lockf -k <lock> <command>" \
     'git status --short && git commit -m a' 'git rev-parse HEAD; git stash push -m x' \
     'git -C "<worktree>" log -1 && git commit -m a' 'git status --short && git log -1' \
-    'git commit -m "x && git status"' | gs_unplain "$TEST_TMP/rules")" "the findings"
+    'git commit -m "x && git status"' 'env GIT_EDITOR=true git commit' | gs_unplain "$TEST_TMP/rules")" "the findings"
 }
 
 # An ignored file in the worktree outlives every command of a build, from the
