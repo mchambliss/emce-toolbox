@@ -97,8 +97,9 @@ Do all of this in the same turn. {{before-start}}
   open after its last round by the standard. When an outline would be larger than
   Medium, split its stream in the cut, and give the rest to another stream or the
   spare.
-- **Decide by the standard** each open finding that a stream brings from its ledger, not only a `must-fix`,
-  before it merges. The stream records your decision as a `Ruling:` line.
+- **Decide by the standard** each open finding, whatever its grade, that a stream
+  brings from its ledger before it merges. The stream records your decision as a
+  `Ruling:` line.
 - **Shared work found while outlining:** record the unit in the spec, and give it to
   the stream that owns its files, or to the spare. Streams that use it wait for it
   to merge. Who owns a file, or may add to it, is your call too.
