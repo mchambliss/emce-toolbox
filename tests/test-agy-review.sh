@@ -675,6 +675,22 @@ test_agy_review_makes_no_copy_a_link_could_replace() {
   out_kept "$AR_DIR"
 }
 
+# ar_hooks <path>: with a hooks file at <path> in the working tree, the check and
+# a review fail before agy runs. agy runs a project's hooks and its workspace
+# plugins' outside every sandbox, and nothing turns them off.
+ar_hooks() {
+  ar_setup || return 0
+  mkdir -p "$AR_REPO/${1%/*}" && printf '{}\n' > "$AR_REPO/$1" || { _fail "ar_hooks $1"; return 0; }
+  ar_run --check
+  ar_expect_fail "fail agy would run the hooks in $AR_REPO/$1 outside its sandbox"
+  ar_review
+  ar_expect_fail "fail agy would run the hooks in $AR_REPO/$1 outside its sandbox"
+  assert_eq 0 "$(ar_count)" "stub calls"
+}
+
+test_agy_review_refuses_a_project_with_hooks() { ar_hooks .agents/hooks.json; }
+test_agy_review_refuses_a_workspace_plugin_with_hooks() { ar_hooks .agents/plugins/p/hooks.json; }
+
 test_agy_review_usage() {
   ar_setup || return 0
   local args

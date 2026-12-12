@@ -145,7 +145,18 @@ check_rules() {
   done
 }
 
+# hooks_check: fails when the working tree holds hooks that agy would run, its
+# own or a workspace plugin's. They run outside every sandbox, and no flag or
+# setting turns them off.
+hooks_check() {
+  local f
+  for f in .agents/hooks.json .agents/plugins/*/hooks.json .agents/plugins/.[!.]*/hooks.json; do
+    [ ! -e "$f" ] && [ ! -L "$f" ] || result "fail agy would run the hooks in $TOP/$f outside its sandbox"
+  done
+}
+
 reviewer_check() {
+  hooks_check
   sandbox_check unshare --user --map-root-user --net --mount true
   agy_check
   # Every round of a review gets the same path: a resumed conversation may
