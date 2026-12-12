@@ -18,11 +18,14 @@ cr_setup() {
   fake_command socat :
 }
 
-# cr_worktree: adds a worktree of CR_REPO, CR_TREE, to review from.
+# cr_worktree: adds a worktree of CR_REPO, CR_TREE, to review from, with its own
+# review folder, CR_DIR.
 cr_worktree() {
   CR_TREE="$TEST_TMP/wt"
   CR_CWD=$CR_TREE
-  git -C "$CR_REPO" worktree add -q -b wt "$CR_TREE"
+  CR_DIR="$CR_TREE/.toolbox/doc"
+  git -C "$CR_REPO" worktree add -q -b wt "$CR_TREE" && mkdir -p "$CR_DIR" &&
+    printf 'Review this.\n' > "$CR_DIR/prompt-1.md"
 }
 
 # cr_run <args>: runs claude-review from $CR_CWD; sets CR_OUT and CR_RC, and
@@ -51,9 +54,10 @@ cr_wait() {
 # returns once its claude runs, which goes on until <working tree>.go appears.
 # The review prints to <working tree>.out.
 cr_start() {
+  mkdir -p "$1/.toolbox" || return 1
   (
     cd "$1" && STUB_CLAUDE_DIR="$1.claude" STUB_CLAUDE_UNTIL="$1.go" STUB_CLAUDE_LEAVES="$1"$'\n'"$CR_REPO" \
-      bash "$ANTIGRAVITY/bin/claude-review" --prompt "$CR_DIR/prompt-1.md" --out "$1.md"
+      bash "$ANTIGRAVITY/bin/claude-review" --prompt "$CR_DIR/prompt-1.md" --out "$1/.toolbox/claude-1.md"
   ) > "$1.out" 2>&1 &
   CR_PID=$!
   cr_wait -e "$1/.claude/.cc-writes"
@@ -141,11 +145,17 @@ test_claude_review_from_a_worktree() {
   assert_eq "$CR_TREE" "$(cr_recorded cwd)" "review cwd"
 }
 
+# Outside git, the review's folder is its working tree's top.
 test_claude_review_outside_git() {
   cr_setup || return 0
   CR_CWD="$TEST_TMP/plain"
   mkdir "$CR_CWD"
   export GIT_CEILING_DIRECTORIES=$TEST_TMP
+  cr_review
+  cr_expect_fail "fail --out must be in $CR_CWD/.toolbox/"
+  cr_no_review
+  CR_DIR="$CR_CWD/.toolbox/doc"
+  mkdir -p "$CR_DIR" && printf 'Review this.\n' > "$CR_DIR/prompt-1.md" || return 1
   cr_review
   cr_expect_ok "ok conversation=conv-1"
   assert_eq "$CR_ARGS" "$(cr_recorded args | paste -sd ' ' -)" "review arguments"
@@ -158,7 +168,9 @@ test_claude_review_refuses_a_wildcard_in_a_path() {
   local name
   for name in 'a*b' 'a?b' 'a[b]'; do
     CR_CWD="$TEST_TMP/$name"
-    git -C "$CR_REPO" worktree add -q --detach "$CR_CWD" || return 1
+    CR_DIR="$CR_CWD/.toolbox/doc"
+    git -C "$CR_REPO" worktree add -q --detach "$CR_CWD" && mkdir -p "$CR_DIR" &&
+      printf 'Review this.\n' > "$CR_DIR/prompt-1.md" || return 1
     cr_review
     cr_expect_fail "fail sandbox unavailable: a wildcard in $CR_CWD"
   done
@@ -351,6 +363,25 @@ test_claude_review_interrupted() {
     fi
   done
 }
+
+# cr_escape <way>: a review whose --out leads out of the working tree's .toolbox/
+# that way, as out_escape makes it, fails before claude runs, and writes nothing.
+# A rule runs claude-review outside Codex's sandbox, where --out could be any file.
+cr_escape() {
+  local out
+  cr_setup || return 0
+  out=$(out_escape "$1" "$CR_DIR") || { _fail "out_escape $1"; return 0; }
+  cr_run --prompt "$CR_DIR/prompt-1.md" --out "$out"
+  cr_expect_fail "fail --out must be in $CR_REPO/.toolbox/"
+  assert_no_file "$STUB_CLAUDE_DIR"
+  out_kept "$CR_DIR"
+}
+
+test_claude_review_refuses_an_out_outside_the_working_tree() { cr_escape outside; }
+test_claude_review_refuses_an_out_that_climbs_out_of_toolbox() { cr_escape climbs; }
+test_claude_review_refuses_an_out_in_a_linked_folder() { cr_escape linked-folder; }
+test_claude_review_refuses_an_out_that_is_a_link() { cr_escape linked-out; }
+test_claude_review_refuses_a_linked_json() { cr_escape linked-json; }
 
 test_claude_review_usage() {
   cr_setup || return 0

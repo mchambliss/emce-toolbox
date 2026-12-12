@@ -87,6 +87,19 @@ reply_take() {
   result "ok conversation=$id"
 }
 
+# out_check <file>...: fails unless the review's files are in TOP's .toolbox/, by
+# their folder with links resolved, and none is a link. A rule may run a review
+# outside the harness's sandbox, where its --out could name any file.
+out_check() {
+  local box dir f
+  box=$(CDPATH='' cd -P -- "$TOP/.toolbox" 2> /dev/null && pwd -P) &&
+    dir=$(CDPATH='' cd -P -- "$(dirname -- "$1")" 2> /dev/null && pwd -P) &&
+    case "$dir/" in "$box"/*) ;; *) false ;; esac || result "fail --out must be in $TOP/.toolbox/"
+  for f in "$@"; do
+    [ ! -L "$f" ] || result "fail --out must be in $TOP/.toolbox/"
+  done
+}
+
 outside_review() {
   local usage="usage: $REVIEWER-review --check | --prompt <file> --out <file>.md [--resume <conversation>]"
   local check=no prompt="" json="" log="" f d
@@ -123,7 +136,15 @@ outside_review() {
     for f in "$OUT" "$json" "$log"; do
       [ ! "$prompt" -ef "$f" ] || result "fail $usage"
     done
+  fi
 
+  COMMON=""
+  if TOP=$(git rev-parse --show-toplevel 2> /dev/null) && cd "$TOP" 2> /dev/null; then
+    COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)
+  fi
+  TOP=$(pwd -P)
+
+  if [ "$check" = no ]; then
     [ -f "$prompt" ] && [ -r "$prompt" ] || result "fail cannot read or write $prompt"
     grep -q '[^[:space:]]' "$prompt" 2> /dev/null || result "fail empty prompt $prompt"
     for f in "$OUT" "$json" "$log"; do
@@ -134,13 +155,9 @@ outside_review() {
         [ -d "$d" ] && [ -w "$d" ] && [ -x "$d" ] || result "fail cannot read or write $f"
       fi
     done
+    out_check "$OUT" "$json" "$log"
   fi
 
-  COMMON=""
-  if TOP=$(git rev-parse --show-toplevel 2> /dev/null) && cd "$TOP" 2> /dev/null; then
-    COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)
-  fi
-  TOP=$(pwd -P)
   reviewer_check
   [ "$check" = no ] || result ok
 

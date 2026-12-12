@@ -75,6 +75,31 @@ new_repo() {
   printf '%s\n' "$dir"
 }
 
+# out_escape <way> <review folder>: prints an --out for a review into that folder,
+# under a working tree's .toolbox/, that leads out of .toolbox/ to
+# $TEST_TMP/outside, where mine.md holds "mine". The ways: outside, climbs,
+# linked-folder, linked-out and linked-json.
+out_escape() {
+  local dir=$2 outside="$TEST_TMP/outside"
+  mkdir -p "$outside" && printf 'mine\n' > "$outside/mine.md" || return 1
+  case $1 in
+    outside) printf '%s\n' "$outside/review.md" ;;
+    climbs) printf '%s\n' "$dir/../../review.md" ;;
+    linked-folder) ln -s "$outside" "$dir/out" && printf '%s\n' "$dir/out/review.md" ;;
+    linked-out) ln -s "$outside/mine.md" "$dir/review.md" && printf '%s\n' "$dir/review.md" ;;
+    linked-json) ln -s "$outside/mine.md" "$dir/review.json" && printf '%s\n' "$dir/review.md" ;;
+    *) return 1 ;;
+  esac
+}
+
+# out_kept <review folder>: fails unless out_escape's folder outside holds only
+# mine.md, as it was, and the working tree's top no review file.
+out_kept() {
+  assert_eq mine.md "$(ls "$TEST_TMP/outside")" "the files outside"
+  assert_eq mine "$(cat "$TEST_TMP/outside/mine.md")" "the file outside"
+  assert_eq "" "$(cd "$1/../.." && ls review.* 2> /dev/null)" "review files at the working tree's top"
+}
+
 # path_without <tool>...: prints a new directory holding a symlink to every
 # executable on the current PATH (first occurrence of a name wins), except
 # each <tool> named. Use it as PATH to make those tools unavailable.

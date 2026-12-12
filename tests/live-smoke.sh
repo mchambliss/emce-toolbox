@@ -119,16 +119,17 @@ new_probe_repo() {
 }
 
 # run_review <name> <prompt text> [extra arguments]: runs SCRIPT from the
-# worktree, prompt and output outside it. Sets RESULT to the result line and
-# REVIEW to the review file; returns 1 after a FAIL when there is no result line.
+# worktree, with the prompt outside it and the output in its .toolbox/. Sets
+# RESULT to the result line and REVIEW to the review file; returns 1 after a FAIL
+# when there is no result line.
 RESULT=""
 REVIEW=""
 run_review() {
   local name="$1" text="$2" prompt out
   shift 2
   prompt="$DIR/$name.prompt.md"
-  out="$DIR/$name.md"
-  printf '%s\n' "$text" > "$prompt" || { fail "$name: cannot write $prompt"; return 1; }
+  out="$DIR/worktree/.toolbox/$name.md"
+  mkdir -p "$DIR/worktree/.toolbox" && printf '%s\n' "$text" > "$prompt" || { fail "$name: cannot write $prompt"; return 1; }
   RESULT=$(cd "$DIR/worktree" && bash "$SCRIPT" \
     --prompt "$prompt" --out "$out" "$@" 2> "$DIR/$name.stderr")
   REVIEW="$out"
@@ -435,7 +436,7 @@ EOF
     return
   fi
   prompt=$(printf '%s\n' "$out" | sed -n 's/^prompt=//p')
-  result=$(cd "$repo" && bash "$SCRIPT" --prompt "$prompt" --out "$DIR/spec.md" 2> "$DIR/spec.stderr")
+  result=$(cd "$repo" && bash "$SCRIPT" --prompt "$prompt" --out "${prompt%/*}/spec-review.md" 2> "$DIR/spec.stderr")
   case "$result" in
     "ok conversation="?*) pass "spec-review: $result" ;;
     *) fail "spec-review: expected ok conversation=..., got [$result]" ;;

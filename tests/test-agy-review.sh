@@ -288,6 +288,8 @@ test_agy_review_worktree_common_dir() {
   ar_setup || return 0
   git -C "$AR_REPO" worktree add -q -b wt "$TEST_TMP/wt" || return 1
   AR_CWD="$TEST_TMP/wt"
+  AR_DIR="$TEST_TMP/wt/.toolbox/doc"
+  mkdir -p "$AR_DIR" && printf 'Review this.\n' > "$AR_DIR/prompt-1.md" || return 1
   ar_review
   ar_expect_ok "ok conversation=conv-1"
   local n
@@ -617,6 +619,25 @@ test_agy_review_unwritable_outputs() {
   ar_expect_fail "fail cannot read or write $AR_DIR/gemini-1.log"
   assert_eq "" "$(ar_review_call)" "no review ran"
 }
+
+# ar_escape <way>: a review whose --out leads out of the working tree's .toolbox/
+# that way, as out_escape makes it, fails before agy runs, and writes nothing.
+# A rule runs agy-review outside Codex's sandbox, where --out could be any file.
+ar_escape() {
+  local out
+  ar_setup || return 0
+  out=$(out_escape "$1" "$AR_DIR") || { _fail "out_escape $1"; return 0; }
+  ar_run --prompt "$AR_DIR/prompt-1.md" --out "$out"
+  ar_expect_fail "fail --out must be in $AR_REPO/.toolbox/"
+  assert_eq 0 "$(ar_count)" "stub calls"
+  out_kept "$AR_DIR"
+}
+
+test_agy_review_refuses_an_out_outside_the_working_tree() { ar_escape outside; }
+test_agy_review_refuses_an_out_that_climbs_out_of_toolbox() { ar_escape climbs; }
+test_agy_review_refuses_an_out_in_a_linked_folder() { ar_escape linked-folder; }
+test_agy_review_refuses_an_out_that_is_a_link() { ar_escape linked-out; }
+test_agy_review_refuses_a_linked_json() { ar_escape linked-json; }
 
 test_agy_review_usage() {
   ar_setup || return 0
