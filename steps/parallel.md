@@ -100,6 +100,9 @@ worktree would get the owner's changes.
   open after its last round by the standard. When an outline would be larger than
   Medium, split its stream in the cut, and give the rest to another stream or the
   spare.
+- **Decide by the standard** each open finding, whatever its grade, that a stream
+  brings from its ledger before it merges. The stream records your decision as a
+  `Ruling:` line.
 - **Shared work found while outlining:** record the unit in the spec, and give it to
   the stream that owns its files, or to the spare. Streams that use it wait for it
   to merge. Who owns a file, or may add to it, is your call too.
@@ -125,18 +128,18 @@ worktree would get the owner's changes.
 1. In its report, read only what needs the owner's attention and the hand checks. Add
    both to the checkpoint.
 2. Update the table.
-3. To archive it, kill it with `manage_subagents`. That returns before
-   Antigravity deletes the worktree, so wait until `<worktree>` is gone. Then run
-   `git worktree prune` and `git branch -d "<branch>"`, never `-D`. Archive it
-   only if the owner allowed that, you have no more work
-   for it, any report it owes is on `main`, and these print nothing but `!!` lines
-   for ignored files that can be made again or are in `.toolbox/`. Archiving
-   deletes them.
+3. Archive it only if the owner allowed that, you have no more work for it, any
+   report it owes is on `main`, and these print nothing but `!!` lines for ignored
+   files that can be made again or are in `.toolbox/`. Archiving deletes them.
 
    ```bash
    git log --oneline "main..<branch>"
    git -C "<worktree>" status --short --ignored --untracked-files=normal
    ```
+
+   Then, to archive it, kill it with `manage_subagents`. That returns before
+   Antigravity deletes the worktree, so wait until `<worktree>` is gone. Then run
+   `git worktree prune` and `git branch -d "<branch>"`, never `-D`.
 
 4. Call `agy usage --json`, where 80% used is a `remaining_fraction` of 0.2, then wake as many streams as waking allows: first those that
    waited for this merge, then any other.

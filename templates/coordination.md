@@ -60,8 +60,8 @@ other stream writes its outline first:
    status line by the streams contract, commit, and merge at once, as below, while
    your branch holds nothing but the outline. There is no branch review and no
    report, since no code moves.
-4. End your turn. When the coordinator wakes you, build, taking the outline as
-   your spec.
+4. End your turn. When the coordinator wakes you, take what is new on `main` by the
+   Start commands, then build, taking the outline as your spec.
 
 When the coordinator changes what your outline relies on, such as an interface or
 the work you're given:
@@ -82,7 +82,7 @@ the work you're given:
 | Runs the full check, at Start and at Finish | Skip it: it runs on `main` once every stream has merged. Run the tests for your changes |
 | Stops, or asks the owner | Message the coordinator |
 | Writes the next wave's outline | Skip that |
-| Writes the closing report | Write it to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
+| Writes the closing report | Settle every `Open:` line first, as **Merge** says. Write it to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
 | Adds the `Finished:` line, then lands | Merge as below, without asking. Add the line after your last merge |
 
 **Questions**
@@ -101,22 +101,28 @@ the work you're given:
   and again before the branch review, commit your work and run `cd "<worktree>" && git rebase main`.
   Do that only between groups: no builder or reviewer running, and every committed
   group with its `done` lines. A rebase changes commit hashes, so no group may be
-  open across one.
+  open across one. Leave the ledger's closed lines with the commit ids they have:
+  find those commits in `git log` by their subjects.
 - Never push. Never switch the main checkout's branch or leave changes in it.
 
 **Tests.** Use your own copy of what can be copied, and take the lock for the rest.
 Your builders and your reviewers don't see this file, so put both in their prompts.
 
-Take a lock with `run_command`, in the background and outside the sandbox:
+Run a command that needs a lock under it, with `run_command`, in the background and outside the sandbox. It waits its turn.
+Commands that need the lock together run as one, such as `sh -c '<commands>'`.
 
-| To | macOS | Linux |
-|---|---|---|
-| Run one command. It waits its turn | `cd "<worktree>" && lockf -k <lock> <command>` | `cd "<worktree>" && flock -o <lock> <command>` |
-| Hold it across several. It prints `held`, or exits at once if the lock is taken | `cd "<worktree>" && lockf -k -t 0 <lock> sh -c 'echo held; sleep 1800'` | `cd "<worktree>" && flock -n -o <lock> sh -c 'echo held; sleep 1800'` |
+| macOS | Linux |
+|---|---|
+| `cd "<worktree>" && lockf -k <lock> <command>` | `cd "<worktree>" && flock -o <lock> <command>` |
 
-A held lock is yours for 30 minutes. Stop the command as soon as you're done.
-
-**Merge,** after the branch review:
+**Merge,** after the branch review. Before the report, if you write one, and before
+any merge: take to the coordinator each `Open:` ledger line, whatever its grade,
+that has no `Ruling:` line recording the coordinator's decision, and wait. Record
+each decision as a `Ruling:` line that names the finding and says it is the
+coordinator's decision. A ruling you made yourself, earlier or later, doesn't count.
+If the decision is to fix it, build and review the fix as a follow-up, and add the
+line once that review is over with no `must-fix` open. Merge only when every such
+`Open:` line has its `Ruling:` line.
 
 1. Commit your report. Then this must print nothing:
 
