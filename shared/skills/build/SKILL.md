@@ -123,9 +123,9 @@ yourself. Later builders that fix its findings add none.
        builder, as judgment work;
      - when another round runs, resume the reviewer with `{{message}}`, naming
        the fixes' commits. If it is gone, start a fresh one with a new prompt
-       from the command that made the first, then the message the resumed
-       reviewer would get. It names the fixes' commits, which are under review
-       too, even when that command stopped at an earlier commit with `--tip`. With
+       from the command that made the first, with `--tip` set to the tip of the
+       first prompt's range, then the message the resumed reviewer would get. It
+       names only this group's fixes' commits, which are under review too. With
        it go each finding so far, what was done about it, and the request to
        confirm the fixes and report only new `must-fix` problems.
   5. Then add the `done` lines.
