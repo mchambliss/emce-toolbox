@@ -40,6 +40,8 @@ already have commits:
 {{in-worktree}}git rebase main
 ```
 
+**Messages.** To message the coordinator, {{to-coordinator}}
+
 **Your outline.** A seam stream builds from its approved outline once woken. Any
 other stream writes its outline first:
 
@@ -85,9 +87,7 @@ the work you're given:
 - Decide what stays inside your own files, and record a ruling.
 - Message the coordinator about anything that reaches another stream's files, a
   shared interface or the spec. First run
-  `git show main:docs/build/coordination.md` again: your branch's copy is old. Then
-  use `{{message}}`, to the session id in the first row of Streams.
-- Work on something else while you wait. With nothing else left, end your turn.
+  `git show main:docs/build/coordination.md` again: your branch's copy is old.
 
 **Files**
 

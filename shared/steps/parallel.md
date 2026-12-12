@@ -50,7 +50,7 @@ Send the owner one message, and wait for their go:
 - whether you may archive each stream when it finishes;
 - that their go also approves the wave's cut and its seam outlines, each stream's
   merges into `main`, and your approval of each outline that passes review and
-  stays in its stream's scope.
+  stays in its stream's scope.{{kickoff-grant}}
 
 ## On the owner's go
 
@@ -90,7 +90,7 @@ Do all of this in the same turn. {{before-start}}
 
 ## While streams work
 
-- **Answer questions** with `{{message}}`, by the standard, the sound way. A ruling
+- **Answer questions** with `{{stream-message}}`, by the standard, the sound way. A ruling
   that others need goes into the coordination doc first.
 - **Approve an outline** that stays in its stream's scope and has no `critical`
   finding open, without reading the whole of it. Decide a `critical` finding still
