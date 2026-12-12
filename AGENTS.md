@@ -9,20 +9,27 @@ that loads it.
 | Folder | Holds |
 |---|---|
 | `shared/` | What every harness's plugin holds, laid out as in a built plugin |
+| `common/` | What two harnesses need and the third doesn't, laid out as in a built plugin |
 | `<harness>/plugin/` | What only that harness's plugin holds, laid out the same way |
 | `<harness>/gaps/` | That harness's words for each gap in the shared text |
 | `<harness>/forms` | What that harness's plugin says in place of each shared form |
+| `<harness>/takes` | The files of `common/` that harness's plugin takes: one path under `common/` on each line, blank lines skipped |
 | `tools/` | The scripts that build and release |
 | `tests/` | The tests, which check the built plugins |
 | `docs/` | Specs, which no built plugin holds |
 | `.claude-plugin/` | The marketplace file, which points Claude Code at the branch `claude-code` |
 
+- Three harnesses: `claude-code`, `antigravity` and `codex`.
 - A harness has one name everywhere, such as `claude-code`: its folder, its
   branch and the scripts' argument. Its files stay two folders down, since
   Antigravity would take folders at the first level for a set of plugins.
 - `tools/build` makes a harness's plugin from `shared/` and `<harness>/plugin/`,
-  with the forms written and the gaps filled in, plus `README.md` and `LICENSE`.
-  It fails when both folders hold the same file.
+  with the forms written and the gaps filled in, plus the files of `common/` that
+  `<harness>/takes` names, `README.md` and `LICENSE`. A taken `gaps/<name>.md`
+  fills that gap instead. It fails when both folders hold the same file, when
+  `takes` names a path `common/` doesn't hold, when a taken file is also in
+  `shared/` or `<harness>/plugin/`, when a gap has two fills, and when a taken
+  fill or taken Markdown has no gap, an unfilled gap or a stray `{{`.
 - Never edit a built plugin. Change its source, and build again.
 - In the sections after this one, a plugin's file goes by its path in a built
   plugin.
@@ -35,6 +42,7 @@ that loads it.
 | Differs only in words that a harness forces | `shared/`, with a gap for those words |
 | Has a format or a job that only one harness has, such as its hooks | `<harness>/plugin/` |
 | Holds code that a script of each harness needs | `shared/lib/`, which those scripts source |
+| Is needed by two of the three harnesses | `common/`, and each of the two names it in its `takes` |
 
 A rule that every harness needs is in `shared/`. In a gap's words, or a file that
 only one harness has, the others would miss it.
@@ -56,12 +64,14 @@ only one harness has, the others would miss it.
 A form is how shared Markdown names a plugin's file, skill or agent. Claude Code's
 build leaves forms alone. Each line of another harness's `<harness>/forms` is a
 form, a tab, and what the build writes instead. It leaves the words in a gap's
-file alone.
+file alone. Codex's `forms` write the plugin's agents and `bin/` scripts as its own
+words and paths, and `${CLAUDE_PLUGIN_ROOT}/`. Antigravity's also write `@ROOT@/`
+and leave out `emce-toolbox:`.
 
 | Form | Only in | Since |
 |---|---|---|
 | `${CLAUDE_PLUGIN_ROOT}/` | Skills | Antigravity counts folders up from there |
-| `@ROOT@/` | `rules.md` and `habits.md` | Claude Code's `hooks/session-start` fills it in, only in the startup text |
+| `@ROOT@/` | `rules.md` and `habits.md` | The `hooks/session-start` of Claude Code and Codex fills it in, only in the startup text |
 
 ## Architecture
 
@@ -108,7 +118,11 @@ reads in procedures are the same in each. The rest belongs to the harness:
 
 - in Claude Code, `hooks/session-start` and `hooks/hooks.json`;
 - in Antigravity, `rules/AGENTS.md`, which includes the text. Agents get all of it
-  too, so it says which parts they follow.
+  too, so it says which parts they follow;
+- in Codex, `hooks/session-start` for the startup text, and `hooks/agent-start` at
+  SubagentStart, which gives every subagent, the reviewer and unrelated ones too,
+  `habits.md`, `contracts/standard.md`, `harness/worktree.md` and
+  `harness/shell.md`.
 
 | Text | Reaches |
 |---|---|
@@ -139,7 +153,8 @@ reads in procedures are the same in each. The rest belongs to the harness:
 - Write no text for upgrades or other passing states.
 - Dry-run every command before it goes into the text.
 - The files that `hooks/session-start` prints share a size budget, which
-  `test_startup_text_budget` enforces. Raise it only on the owner's word.
+  `test_startup_text_budget` enforces: 6,600 characters in Claude Code, and 7,700
+  in Codex on the owner's word. Raise it only on the owner's word.
 
 ## Building and testing
 
@@ -154,6 +169,7 @@ reads in procedures are the same in each. The rest belongs to the harness:
 | Check one of them: `gemini` or `claude` | `tests/live-smoke.sh <reviewer>` |
 | Check requests, agents and compaction in real sessions, on the owner's Claude account | `tests/scenarios.sh` |
 | Check requests and agents in Antigravity, on the owner's account there | `tests/scenarios.sh --harness antigravity` |
+| Check requests and agents in Codex, on the owner's account there: it installs the built plugin and takes back only what it added | `tests/scenarios.sh --harness codex` |
 | Run part of either: `requests`, one request such as `bug`, `agents`, or `compaction` in Claude Code | `tests/scenarios.sh --scenario <name>` |
 | Change how often each runs, or how many sessions run at once | `tests/scenarios.sh --runs <n> --jobs <n>` |
 
@@ -163,17 +179,23 @@ Only the owner, or a session running a build that calls for them, runs
 Scripts must run on macOS bash 3.2 and on Linux. Run the tests on both. On
 Linux they need `git`, `jq` and `perl`.
 
-Every test shares two built plugins: Claude Code's, in `PLUGIN`, and Antigravity's,
-in `ANTIGRAVITY`. A test copies one before it changes anything there.
+Codex has no validate command.
+
+A harness's `tests/harness-<harness>.sh` gives `tests/scenarios.sh` its interface,
+which the header of that script documents. `harness_done` takes back what
+`harness_ready` changed outside the run's folder.
+
+Every test shares three built plugins: Claude Code's, in `PLUGIN`, Antigravity's, in
+`ANTIGRAVITY`, and Codex's, in `CODEX`. A test copies one before it changes anything there.
 
 Tests pin interface text: commands, paths, file names and ledger lines. They
 don't pin prose.
 
 ## Releases
 
-Raise `version` with each release, or installed copies don't update. Both plugins
-have the same one, in `claude-code/plugin/.claude-plugin/plugin.json` and
-`antigravity/plugin/plugin.json`.
+Raise `version` with each release, or installed copies don't update. All three
+plugins have the same one, in `claude-code/plugin/.claude-plugin/plugin.json`,
+`antigravity/plugin/plugin.json` and `codex/plugin/plugin.json`.
 
 Once that is on `main`, and only on the owner's word:
 
