@@ -64,7 +64,7 @@ commit() {
 # file, or holds a new file that git doesn't ignore.
 changed_since() {
   local new
-  git diff --quiet "$1" -- 2> /dev/null
+  git -C "$top" diff --quiet "$1" -- 2> /dev/null
   case $? in
     0) ;;
     1) return 0 ;;

@@ -659,6 +659,14 @@ test_review_prep_tree_with_a_base_from_a_subfolder_that_hides_new_files() {
   rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md"
 }
 
+test_review_prep_tree_with_a_base_from_a_subfolder_with_relative_diffs() {
+  rp_setup || return 1
+  git -C "$RP_REPO" config diff.relative true
+  printf 'changed\n' > "$RP_REPO/one.txt"
+  RP_CWD="$RP_REPO/sub" rp_run tree --base HEAD
+  rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md"
+}
+
 test_review_prep_tree_with_a_base_that_moved() {
   local moved
   rp_setup || return 1
