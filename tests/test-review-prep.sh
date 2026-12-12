@@ -387,6 +387,7 @@ test_review_prep_failures_change_nothing() {
   rp_expect_fail "docs/specs/none.md"
   rp_run tree --base no-such-ref
   assert_eq "fail no common commit of no-such-ref and HEAD" "$RP_OUT" "the fail line for a tree review"
+  assert_exit 1 "$RP_RC"
   assert_no_file "$RP_REPO/.toolbox"
 
   rp_ledger 'Part: all of it'
