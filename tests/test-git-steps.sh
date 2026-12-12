@@ -390,28 +390,33 @@ Ledger: $GS_LEDGER
 }
 
 test_review_prep_commands_in_the_text() {
-  local rows option folder range trees
+  local rows option folder range trees others prefix row
   gs_start || return 1
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   PATH="$GS_PLUGIN/bin:$PATH"
-  rows=$(sed -n 's#^ *|.*| `\('"$GS_CD$(gs_named review-prep)"' [^`]*\)`.*#\1#p' "$GS_REVIEW")
-  option=$(sed -n 's/^ *`\(--[^`]*\)` if it has a spec.*/\1/p' "$GS_REVIEW")
-  [ -n "$option" ] || _fail "no option for a tree review of a work that has a spec"
+  prefix="$GS_CD$(gs_named review-prep)"
+  rows=$(sed -n 's#^ *|.*| `\('"$prefix"' [^`]*\)`.*#\1#p' "$GS_REVIEW")
+  option=$(grep -o '`--spec [^`]*`' "$GS_REVIEW" | head -1 | tr -d '`')
+  [ -n "$option" ] || _fail "no --spec option for a tree review"
   trees=$(printf '%s\n' "$rows" | grep " tree")
-  [ "$(printf '%s\n' "$trees" | wc -l)" -eq 2 ] || _fail "the text has no whole-project row and no row from a branch"
-  gs_work "$rows
-$(printf '%s\n' "$trees" | sed "s#\$# $option#")" spec docs/specs/thing.md n 2 ledger "$GS_LEDGER" 'branch it started from' main
+  others=$(printf '%s\n' "$rows" | grep -v " tree")
+  for row in "$prefix tree" "$prefix tree --base <branch it started from>" "$prefix tree --base HEAD"; do
+    printf '%s\n' "$trees" | grep -Fxq -- "$row" || _fail "no tree row [$row]"
+  done
+  [ "$(printf '%s\n' "$trees" | wc -l)" -eq 3 ] || _fail "the text has other tree rows than the whole project, a branch and the uncommitted changes"
+  gs_work "$others" spec docs/specs/thing.md n 2 ledger "$GS_LEDGER"
   folder="$GS_TREE/.toolbox/thing"
   range="range=$(git -C "$GS_TREE" rev-parse main)..$(git -C "$GS_TREE" rev-parse thing)"
-  assert_eq "prompt=$folder/tree/review-tree.md
-prompt=$folder/tree/review-tree.md
-prompt=$folder/spec/review-spec.md
+  assert_eq "prompt=$folder/spec/review-spec.md
 prompt=$folder-wave-2/spec/review-spec.md
 prompt=$folder/review-branch.md
 $range
-prompt=$folder/tree/review-tree.md
-prompt=$folder/tree/review-tree.md
-" "$GS_OUT" "output"
+" "$GS_OUT" "output of the rows for a spec and a branch"
+  printf 'changed\n' > "$GS_TREE/built"
+  gs_work "$trees
+$(printf '%s\n' "$trees" | sed "s#\$# $option#")" spec docs/specs/thing.md 'branch it started from' main
+  assert_eq "$(printf 'prompt=%s/tree/review-tree.md\n' "$folder" "$folder" "$folder" "$folder" "$folder" "$folder")
+" "$GS_OUT" "output of the tree rows, with and without a spec"
 }
 
 # The outline's path and first lines come from the streams contract.
