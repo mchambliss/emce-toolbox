@@ -347,7 +347,7 @@ Ledger: $RP_REPO/.toolbox/$folder/progress.md
 }
 
 test_review_prep_fills_in_any_character() {
-  local name='a&b|c\n $(id) @RANGE@' part='group 1 & \1 @SPEC@'
+  local name='a&b|c\n $(id) @SCOPE@' part='group 1 & \1 @SPEC@'
   rp_setup "$name" || return 1
   rp_ledger 'Base: main'
   rp_run spec --doc "$RP_SPEC"

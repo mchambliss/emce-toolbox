@@ -209,8 +209,11 @@ if [ -n "$ledger" ]; then
   [ -z "$changes" ] || fail "uncommitted work, which the review would miss: see git status"
 fi
 
+range="$start..$end"
+FILL_SCOPE="the commits \`$range\`, written base..tip. All of them are under review, and nothing else is."
+FILL_VIEW="\`git log $range\` shows the commits, and \`git diff $range\` the change."
 part=${part:-$(from_ledger 'Part: ')}
-export FILL_SPEC FILL_RANGE="$start..$end" FILL_PART="${part:-all of it}" FILL_LEDGER="${ledger:+\`$ledger\`}"
+export FILL_SPEC FILL_SCOPE FILL_VIEW FILL_PART="${part:-all of it}" FILL_LEDGER="${ledger:+\`$ledger\`}"
 FILL_LEDGER=${FILL_LEDGER:-none}
 write_prompt "$prompt" branch
-printf 'range=%s\n' "$FILL_RANGE"
+printf 'range=%s\n' "$range"
