@@ -194,6 +194,21 @@ test_codex_hooks_name_the_plugin_by_a_link_in_its_data_folder() {
   assert_eq "$root" "$(readlink "$data/current")" "the link a subagent's hook made"
 }
 
+# Remaking a link removes it first, and a session that starts then finds none.
+test_codex_hooks_leave_a_link_that_is_already_right() {
+  local root data="$TEST_TMP/data"
+  root=$(hook_plugin "$CODEX") || return 1
+  mkdir "$data" && ln -s "$root" "$data/current" || return 1
+  fake_command ln "touch '$TEST_TMP/ln ran'; exit 1"
+  CH_DATA=$data CH_PATH="$TEST_TMP/fakebin:$PATH" ch_run SessionStart startup "$root"
+  assert_contains "${CH_OUT[0]}" "Read \`$data/current/steps/one.md\`" "the startup text"
+  printf 'Run `@ROOT@/bin/tool`.\n' >> "$root/harness/shell.md"
+  CH_DATA=$data CH_PATH="$TEST_TMP/fakebin:$PATH" ch_run SubagentStart default "$root"
+  assert_contains "${CH_OUT[0]}" "Run \`$data/current/bin/tool\`." "what a subagent gets"
+  assert_no_file "$TEST_TMP/ln ran"
+  assert_eq "$root" "$(readlink "$data/current")" "the link"
+}
+
 test_codex_hooks_print_the_quotes_notice_only_when_the_path_needs_quotes() {
   local root data="$TEST_TMP/data"
   root=$(hook_plugin "$CODEX") || return 1

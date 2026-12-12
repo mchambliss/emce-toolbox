@@ -6,7 +6,9 @@
 plugin_link() {
   local link="${PLUGIN_DATA-}/current"
   if [ -n "${PLUGIN_DATA-}" ] && { [ -L "$link" ] || [ ! -e "$link" ]; }; then
-    ln -sfn "$1" "$link" 2> /dev/null
+    # ln -sfn removes the link before it makes it again, so a session starting
+    # then would find none.
+    [ "$(readlink "$link" 2> /dev/null)" = "$1" ] || ln -sfn "$1" "$link" 2> /dev/null
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$1" ]; then
       printf '%s\n' "$link"
       return
