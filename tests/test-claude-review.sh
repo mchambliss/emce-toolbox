@@ -383,6 +383,19 @@ test_claude_review_refuses_an_out_in_a_linked_folder() { cr_escape linked-folder
 test_claude_review_refuses_an_out_that_is_a_link() { cr_escape linked-out; }
 test_claude_review_refuses_a_linked_json() { cr_escape linked-json; }
 
+# A sandboxed session can swap the review's files for links while claude runs.
+test_claude_review_writes_where_it_checked() {
+  cr_setup || return 0
+  STUB_CLAUDE_DURING=$(out_swap "$CR_DIR" claude-1.md) || { _fail out_swap; return 0; }
+  export STUB_CLAUDE_DURING
+  cr_review
+  cr_expect_ok "ok conversation=conv-1"
+  assert_eq "Verdict: approved" "$(cat "$TEST_TMP/moved-file")" "the review"
+  assert_eq conv-1 "$(jq -r .session_id "$TEST_TMP/moved-folder/claude-1.json")" "claude's JSON"
+  assert_eq "ok conversation=conv-1" "$(tail -n 1 "$TEST_TMP/moved-folder/claude-1.log")" "the log's last line"
+  out_kept "$CR_DIR"
+}
+
 test_claude_review_usage() {
   cr_setup || return 0
   cr_run

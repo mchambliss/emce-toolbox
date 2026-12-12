@@ -14,10 +14,11 @@
 #       permissions, leaving out $STUB_AGY_DROP. Exits
 #       ${STUB_AGY_PERMISSIONS_EXIT:-0}.
 #   anything else (a review)
-#       prints $STUB_AGY_STDERR to stderr, then $STUB_AGY_JSON if set, else an
-#       envelope with conversation_id ($STUB_AGY_CONVERSATION, the
-#       --conversation value, or conv-1) and response
-#       (${STUB_AGY_RESPONSE-Verdict: approved}). Exits ${STUB_AGY_EXIT:-0}.
+#       runs $STUB_AGY_DURING with bash, if set, then prints $STUB_AGY_STDERR
+#       to stderr, then $STUB_AGY_JSON if set, else an envelope with
+#       conversation_id ($STUB_AGY_CONVERSATION, the --conversation value, or
+#       conv-1) and response (${STUB_AGY_RESPONSE-Verdict: approved}). Exits
+#       ${STUB_AGY_EXIT:-0}.
 
 dir=${STUB_AGY_DIR:?}
 mkdir -p "$dir"
@@ -69,6 +70,7 @@ if [ "$prompt" = /permissions ]; then
   exit "${STUB_AGY_PERMISSIONS_EXIT:-0}"
 fi
 
+[ -z "${STUB_AGY_DURING:-}" ] || bash -c "$STUB_AGY_DURING"
 [ -z "${STUB_AGY_STDERR:-}" ] || printf '%s\n' "$STUB_AGY_STDERR" >&2
 if [ -n "${STUB_AGY_JSON+set}" ]; then
   printf '%s\n' "$STUB_AGY_JSON"

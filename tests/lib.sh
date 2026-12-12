@@ -92,6 +92,18 @@ out_escape() {
   esac
 }
 
+# out_swap <review folder> <review file>: prints a command that moves the review
+# file to $TEST_TMP/moved-file and links its name to $TEST_TMP/outside/mine.md,
+# which holds "mine", then moves the folder to $TEST_TMP/moved-folder and links
+# its name to $TEST_TMP/outside.
+out_swap() {
+  local outside="$TEST_TMP/outside"
+  mkdir -p "$outside" && printf 'mine\n' > "$outside/mine.md" || return 1
+  printf 'mv %q %q && ln -s %q %q && mv %q %q && ln -s %q %q\n' \
+    "$1/$2" "$TEST_TMP/moved-file" "$outside/mine.md" "$1/$2" \
+    "$1" "$TEST_TMP/moved-folder" "$outside" "$1"
+}
+
 # out_kept <review folder>: fails unless out_escape's folder outside holds only
 # mine.md, as it was, and the working tree's top no review file.
 out_kept() {

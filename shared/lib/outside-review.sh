@@ -14,14 +14,16 @@
 # A review-check sources it too, for result.
 
 LOG=""
+REPLY_COPY=""
 
-# result <line>: prints the line, appends it to $LOG once the run has set it,
+# result <line>: prints the line, appends it to $LOG once the run has opened it,
 # and exits 0 for "ok…" or 1.
 result() {
   printf '%s\n' "$1"
   if [ -n "$LOG" ]; then
-    { printf '%s\n' "$1" >> "$LOG"; } 2> /dev/null
+    { printf '%s\n' "$1" >&5; } 2> /dev/null
   fi
+  [ -z "$REPLY_COPY" ] || rm -f "$REPLY_COPY"
   case "$1" in
     ok*) exit 0 ;;
     *) exit 1 ;;
@@ -83,13 +85,14 @@ reply_take() {
     [ -z "$denied" ] || result "fail denied $denied"
     result "fail empty review"
   fi
-  jq -r ".$3" "$1" > "$OUT" 2> /dev/null || result "fail cannot read or write $OUT"
+  jq -r ".$3" "$1" >&3 2> /dev/null || result "fail cannot read or write $OUT"
   result "ok conversation=$id"
 }
 
 # out_check <file>...: fails unless the review's files are in TOP's .toolbox/, by
 # their folder with links resolved, and none is a link. A rule may run a review
-# outside the harness's sandbox, where its --out could name any file.
+# outside the sandbox, so the run writes them only through descriptors opened
+# right after this, while a sandboxed command could swap in a link.
 out_check() {
   local box dir f
   box=$(CDPATH='' cd -P -- "$TOP/.toolbox" 2> /dev/null && pwd -P) &&
@@ -161,11 +164,15 @@ outside_review() {
   reviewer_check
   [ "$check" = no ] || result ok
 
-  for f in "$OUT" "$json" "$log"; do
-    { : > "$f"; } 2> /dev/null || result "fail cannot read or write $f"
-  done
+  out_check "$OUT" "$json" "$log"
+  { exec 3> "$OUT"; } 2> /dev/null || result "fail cannot read or write $OUT"
+  { exec 4> "$json"; } 2> /dev/null || result "fail cannot read or write $json"
+  { exec 5> "$log"; } 2> /dev/null || result "fail cannot read or write $log"
   LOG=$log
-  reviewer_run "$prompt" "$RESUME" > "$json" 2> "$log"
+  # reviewer_reply reads a file by its path, which may lead elsewhere by then.
+  REPLY_COPY=$(mktemp "${TMPDIR:-/tmp}/outside-review.XXXXXX") || result "fail cannot read or write ${TMPDIR:-/tmp}"
+  reviewer_run "$prompt" "$RESUME" > "$REPLY_COPY" 2>&5 3>&- 4>&- 5>&-
   EXITED=$?
-  reviewer_reply "$json"
+  cat "$REPLY_COPY" >&4 || result "fail cannot read or write $json"
+  reviewer_reply "$REPLY_COPY"
 }

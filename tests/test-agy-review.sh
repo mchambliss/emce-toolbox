@@ -639,6 +639,19 @@ test_agy_review_refuses_an_out_in_a_linked_folder() { ar_escape linked-folder; }
 test_agy_review_refuses_an_out_that_is_a_link() { ar_escape linked-out; }
 test_agy_review_refuses_a_linked_json() { ar_escape linked-json; }
 
+# A sandboxed session can swap the review's files for links while agy runs.
+test_agy_review_writes_where_it_checked() {
+  ar_setup || return 0
+  STUB_AGY_DURING=$(out_swap "$AR_DIR" gemini-1.md) || { _fail out_swap; return 0; }
+  export STUB_AGY_DURING
+  ar_review
+  ar_expect_ok "ok conversation=conv-1"
+  assert_eq "Verdict: approved" "$(cat "$TEST_TMP/moved-file")" "the review"
+  assert_eq conv-1 "$(jq -r .conversation_id "$TEST_TMP/moved-folder/gemini-1.json")" "agy's JSON"
+  assert_eq "ok conversation=conv-1" "$(tail -n 1 "$TEST_TMP/moved-folder/gemini-1.log")" "the log's last line"
+  out_kept "$AR_DIR"
+}
+
 test_agy_review_usage() {
   ar_setup || return 0
   local args
