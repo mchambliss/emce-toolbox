@@ -185,10 +185,12 @@ Stop only for:
 
 1. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md` and have the branch reviewed.
 2. When the review is over, with no round running or to come and its last fixes
-   committed, run the full check once, as at Start. If anything that passed at
-   Start fails, give the fix to a builder, as the kind of work it is. Have
-   the fix reviewed by one `emce-toolbox:reviewer` agent, with the prompt from
-   this command. Handle its findings as in step 4 of "After each report".
+   committed, run the full check once, as at Start. Fix every failure except one
+   that a `Ruling:` line recorded at Start as already failing. A check that
+   didn't exist at Start has no such line, so its failure gets fixed. Give the fix
+   to a builder, as the kind of work it is. Have the fix reviewed by one
+   `emce-toolbox:reviewer` agent, with the prompt from this command. Handle its
+   findings as in step 4 of "After each report".
    Then run the full check again.
 
    ```bash
