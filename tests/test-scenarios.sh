@@ -647,13 +647,6 @@ test_codex_request_is_judged_by_the_files_its_commands_showed() {
   assert_eq right "$({ sx_plugin skills/build/SKILL.md; sx_plugin steps/parallel.md; } | sx_judge parallel)" \
     "a parallel build that read the build skill first"
   assert_eq "unasked: steps/parallel.md" "$(sx_plugin steps/parallel.md | sx_judge build)"
-  # Wave 2 adds steps/gemini.md to Codex's plugin.
-  cp -R "$CODEX" plugin
-  printf '# Gemini reviews
-
-An outside review by Gemini, the optional third reviewer, run as wave 2 says.
-' > plugin/steps/gemini.md
-  PLUGIN="$TEST_TMP/plugin"
   assert_eq "unasked: steps/gemini.md" "$(sx_plugin steps/gemini.md | sx_judge review)"
 }
 
