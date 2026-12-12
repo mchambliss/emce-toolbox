@@ -79,7 +79,7 @@ the work you're given:
 | Runs the full check, at Start and at Finish | Skip it: it runs on `main` once every stream has merged. Run the tests for your changes |
 | Stops, or asks the owner | Message the coordinator |
 | Writes the next wave's outline | Skip that |
-| Writes the closing report | Before it, take to the coordinator each `Open:` line that holds a `must-fix`, and wait. Record each decision as a `Ruling:` line that names the finding and says it is the coordinator's decision. Write the report to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
+| Writes the closing report | Before it, take to the coordinator each `Open:` line that holds a `must-fix`, and wait. Record each decision as a `Ruling:` line that names the finding and says it is the coordinator's decision. If it is to fix, build and review the fix as a follow-up, and add the line once that review is over with no `must-fix` open. Write the report to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
 | Adds the `Finished:` line, then lands | Merge as below, without asking. Add the line after your last merge |
 
 **Questions**
