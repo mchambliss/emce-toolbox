@@ -41,7 +41,8 @@ rules_check() {
   local top file files=() sample out decision
   top=$(git rev-parse --show-toplevel 2> /dev/null) || top=""
   for file in "$RULES"/*.rules ${top:+"$top/.codex/rules"/*.rules}; do
-    [ ! -f "$file" ] || files+=(-r "$file")
+    # Codex loads each regular file, and no link.
+    [ ! -f "$file" ] || [ -L "$file" ] || files+=(-r "$file")
   done
   [ "${#files[@]}" -gt 0 ] || missing "${SAMPLES%%$'\n'*}"
   command -v jq > /dev/null 2>&1 || result 'fail jq not installed'

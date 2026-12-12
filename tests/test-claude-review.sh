@@ -536,6 +536,19 @@ test_codex_review_check_reads_every_rules_file() {
   cr_expect_fail "fail no rule lets git revert --no-edit a run: the owner installs the rules with mkdir -p \"$home/.codex/rules\" && $CR_PLUGIN/bin/codex-rules > \"$home/.codex/rules/emce-toolbox.rules\""
 }
 
+# Codex loads no linked rules file.
+test_codex_review_check_skips_a_linked_rules_file() {
+  cr_setup || return 0
+  cr_codex || return 0
+  mv "$CODEX_HOME/rules/emce-toolbox.rules" "$TEST_TMP/all.rules"
+  mkdir -p "$CR_REPO/.codex/rules" || return 1
+  ln -s "$TEST_TMP/all.rules" "$CODEX_HOME/rules/emce-toolbox.rules"
+  ln -s "$TEST_TMP/all.rules" "$CR_REPO/.codex/rules/project.rules"
+  cr_check claude
+  cr_expect_fail "$(cr_missing "git switch -c wave-1-a")"
+  assert_no_file "$STUB_CODEX_DIR"
+}
+
 test_codex_review_check_names_a_conflicting_rule() {
   cr_setup || return 0
   cr_codex || return 0
