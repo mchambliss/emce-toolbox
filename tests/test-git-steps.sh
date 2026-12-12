@@ -913,13 +913,36 @@ gs_end_stream() {
   gs_run "$GS_REPO" "$(gs_text_commands "$GS_PARALLEL" | grep -E '^git branch -d ')" branch "$GS_BRANCH"
 }
 
+# gs_archive_step: step 3 of "When a stream finishes", the one that archives, on
+# one line.
+gs_archive_step() {
+  awk '/^## When a stream finishes/ { on = 1 } on && /^3\. / { step = 1 } on && /^4\. / { exit } step' "$GS_PARALLEL" |
+    tr -s '\n ' ' '
+}
+
+# Archiving deletes the worktree, ignored files and commits not on main included,
+# so the step gives its checks before any action that archives.
+test_stream_archive_step_checks_before_it_archives() {
+  local step check action before found=""
+  step=$(gs_archive_step)
+  for check in 'git log --oneline "main..<branch>"' \
+    'git -C "<worktree>" status --short --ignored --untracked-files=normal'; do
+    case $step in *"$check"*) ;; *) _fail "parallel.md: the archive step has no [$check]"; return ;; esac
+    before=${step%%"$check"*}
+    for action in archive_session manage_subagents set_thread_archived 'git worktree prune' 'git branch -d'; do
+      case $step in *"$action"*) found=yes ;; *) continue ;; esac
+      case $before in *"$action"*) _fail "parallel.md: [$action] comes before [$check]" ;; esac
+    done
+  done
+  [ -n "$found" ] || _fail "parallel.md: the archive step names no archive action"
+}
+
 # gs_worktree_shown <worktree>: whether what the text waits on before it deletes a
 # stream's branch shows the worktree: its folder, or the archive step's
 # `git worktree list`, run in the main checkout.
 gs_worktree_shown() {
   local list
-  list=$(awk '/^## When a stream finishes/ { on = 1 } on && /^4\. / { exit } on' "$GS_PARALLEL" |
-    tr -s '\n ' ' ' | grep -o '`git worktree list`' | tr -d '`')
+  list=$(gs_archive_step | grep -o '`git worktree list`' | tr -d '`')
   if [ "$list" != "git worktree list" ]; then
     _fail "parallel.md: the archive step doesn't wait on \`git worktree list\`"
     return 0
@@ -1296,7 +1319,8 @@ for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   landing_checks_the_main_checkouts_branch landing_never_deletes_an_unmerged_branch \
   landing_from_inside_the_worktree landing_a_detached_worktree \
   build_in_a_detached_worktree_starts_from_its_branch detached_worktree_at_two_branches_or_none \
-  stream_archive_check_shows_what_the_worktree_still_holds streams_merge_in_turn \
+  stream_archive_check_shows_what_the_worktree_still_holds stream_archive_step_checks_before_it_archives \
+  streams_merge_in_turn \
   stream_merge_never_overwrites_an_ignored_file waiting_stream_takes_main; do
   eval "test_antigravity_$gs_test() { gs_antigravity test_$gs_test; }"
   # Codex's plugin has no steps/codex.md: its third reviewer is Gemini.

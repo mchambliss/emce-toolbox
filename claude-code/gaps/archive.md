@@ -1,1 +1,1 @@
-Archive it with `archive_session`, if
+Then archive it with `archive_session`.

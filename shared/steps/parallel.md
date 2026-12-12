@@ -117,15 +117,16 @@ Do all of this in the same turn. {{before-start}}
 1. In its report, read only what needs the owner's attention and the hand checks. Add
    both to the checkpoint.
 2. Update the table.
-3. {{archive}} the owner allowed that, you have no more work
-   for it, any report it owes is on `main`, and these print nothing but `!!` lines
-   for ignored files that can be made again or are in `.toolbox/`. Archiving
-   deletes them.
+3. Archive it only if the owner allowed that, you have no more work for it, any
+   report it owes is on `main`, and these print nothing but `!!` lines for ignored
+   files that can be made again or are in `.toolbox/`. Archiving deletes them.
 
    ```bash
    git log --oneline "main..<branch>"
    git -C "<worktree>" status --short --ignored --untracked-files=normal
    ```
+
+   {{archive}}
 
 4. Call {{quota}}, then wake as many streams as waking allows: first those that
    waited for this merge, then any other.
