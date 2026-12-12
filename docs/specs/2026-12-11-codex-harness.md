@@ -1037,8 +1037,8 @@ reviews can't run.
 | `in-background` | as a background command |
 | `outside-review` | `<plugin>/bin/claude-review` |
 | `archive` | To archive it, run `git -c status.showUntrackedFiles=normal worktree remove "<worktree>"` and then `git branch -d "<branch>"`, in `<main checkout>`, never forcing either. Archive it only if |
-| `archive`, 4.1 | To archive it, call `set_thread_archived` on its chat. That returns before the app removes `<worktree>`, about a minute later, from disk and from `git worktree list`: wait until neither shows it. Then run `git branch -d "<branch>"` in `<main checkout>`, never `-D`. Archive it only if |
-| `start-check`, 4.1 | `` \| `create_thread` is available \| Streams can't run, as outside the Codex desktop app. Say so \| `` |
+| `archive`, 4.1 | To archive it, call `set_thread_archived` on its chat. That returns before the app removes `<worktree>`, about a minute later, from disk and from `git worktree list`: wait until neither shows it. Then run `git branch -d "<branch>"` in `<main checkout>`, never `-D`. If either still shows it after 5 minutes, leave the branch, and note it in the checkpoint. Archive it only if |
+| `start-check`, 4.1 | `` \| `create_thread`, `wait_threads`, `read_thread`, `send_message_to_thread` and `set_thread_archived` are available \| Streams can't run, as outside the Codex desktop app. Say so \| `` |
 | `start-tool`, `start-prompt`, 4.1 | `create_thread`, resolving each pending id alone with `wait_threads`; `prompt` |
 | `start-settings`, 4.1 | `` \| `projectId`, in its project target \| The id of the project whose folder is `<main checkout>` itself, not a folder above it \| `` and `` \| `environment`, in its project target \| `{"type": "worktree", "startingState": {"type": "branch", "branchName": "main"}}` \| `` |
 | `woken`, 4.1 | **While any stream is busy,** keep waiting with `wait_threads` on the busy streams' chats only, each with its last cursor: nothing else wakes you. A wait that brings no new turn changes nothing: wait again. For each new turn, known by its thread and turn ids, read what that chat said with `read_thread`, act on it once, and |
