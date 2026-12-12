@@ -232,9 +232,8 @@ All on 2026-12-11:
 - A file that two harnesses need goes in `common/`, and each harness lists what
   it takes.
 - Parallel streams are subagents, in three tiers.
-- Codex's startup text may be larger than Claude Code's: its budget is 7,700
-  characters. Its draft is about 7,530, since it adds the worktree rules and the
-  plugin path.
+- Codex's startup text may be larger than Claude Code's, since it adds the
+  worktree rules and the plugin path.
 - The fix to Codex reviews ships with wave 1, not ahead of it.
 - Codex's marketplace file sits on the branch `codex`, not on `main`, and the
   install names the branch. So neither Antigravity nor a change in the order in
@@ -529,6 +528,11 @@ builder and the reviewer agent, in Antigravity and Codex. Task 2.1 adds it. Task
   Nothing wakes you when a subagent or a background command ends. While you need
   one, wait for subagents with `wait_agent`, poll commands with `write_stdin`, and
   don't end your turn.
+
+  ## Parallel sessions
+
+  Planning a spec for parallel sessions is the brainstorm skill's work. The steps
+  for parallel sessions are only for running an approved spec.
   ```
 
 - `harness/shell.md`. Wave 2 adds `agy-review` to its last bullet:
