@@ -714,14 +714,16 @@ test_review_prep_tree_with_a_base_of_another_history() {
 }
 
 test_review_prep_tree_and_branch_keep_their_own_prompts() {
-  local branch="$TEST_TMP/branch.md"
+  local branch tree
   rp_setup || return 1
   rp_run branch --base main
   rp_expect "$RP_REPO/.toolbox/feat-x/review-branch.md" "$RP_MAIN..$(rp_head)" || return
-  printf '%s\n' "$RP_PROMPT" > "$branch"
+  branch=$RP_PROMPT
   rp_run tree --base main
   rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
-  assert_eq "$(cat "$branch")" "$(cat "$RP_REPO/.toolbox/feat-x/review-branch.md")" "the branch prompt"
+  tree=$RP_PROMPT
+  assert_eq "$branch" "$(cat "$RP_REPO/.toolbox/feat-x/review-branch.md")" "the branch prompt"
   rp_run branch --base main
-  assert_eq "$RP_PROMPT" "$(cat "$RP_REPO/.toolbox/feat-x/tree/review-tree.md")" "the tree prompt"
+  rp_expect "$RP_REPO/.toolbox/feat-x/review-branch.md" "$RP_MAIN..$(rp_head)" || return
+  assert_eq "$tree" "$(cat "$RP_REPO/.toolbox/feat-x/tree/review-tree.md")" "the tree prompt"
 }
