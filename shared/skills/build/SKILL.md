@@ -26,16 +26,19 @@ lines.
 2. Read the spec. Its status must be `approved` or `dive in`. For a wave, that is
    the status of the wave's outline. Otherwise stop, and ask the owner whether it
    is approved. For an outline, read the spec it builds on too.
-3. If the session is already in a worktree with no branch, find the branch the
-   worktree started from. This lists the local branches at its commit:
+3. If the session is already in a worktree, find the branch the worktree started
+   from. This lists the local branches at its commit:
 
    ```bash
    {{in-worktree}}git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads/
    ```
 
-   With exactly one, that branch is the ledger's `Base:`. With none or several,
-   ask the owner which branch the worktree started from. Then make the build's
-   branch there, and the ledger's `Worktree:` is `already here`:
+   On a branch, the list holds the worktree's own branch too. Leave that one out.
+   With exactly one other, that branch is the ledger's `Base:`. With none or
+   several, ask the owner which branch the worktree started from. The ledger's
+   `Worktree:` is `already here`. Then:
+   - on a branch, the build stays on it;
+   - with no branch, make the build's branch there:
 
    ```bash
    {{in-worktree}}git switch -c "<name>"
