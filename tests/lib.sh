@@ -84,13 +84,13 @@ out_escape() {
   local dir=$2 outside="$TEST_TMP/outside"
   mkdir -p "$outside" && printf 'mine\n' > "$outside/mine.md" || return 1
   case $1 in
-    outside) printf '%s\n' "$outside/review.md" ;;
-    climbs) printf '%s\n' "$dir/../../review.md" ;;
-    linked-folder) ln -s "$outside" "$dir/out" && printf '%s\n' "$dir/out/review.md" ;;
-    linked-out) ln -s "$outside/mine.md" "$dir/review.md" && printf '%s\n' "$dir/review.md" ;;
-    linked-json) ln -s "$outside/mine.md" "$dir/review.json" && printf '%s\n' "$dir/review.md" ;;
+    outside) printf '%s\n' "$outside/review-1.md" ;;
+    climbs) printf '%s\n' "$dir/../../review-1.md" ;;
+    linked-folder) ln -s "$outside" "$dir/out" && printf '%s\n' "$dir/out/review-1.md" ;;
+    linked-out) ln -s "$outside/mine.md" "$dir/review-1.md" && printf '%s\n' "$dir/review-1.md" ;;
+    linked-json) ln -s "$outside/mine.md" "$dir/review-1.json" && printf '%s\n' "$dir/review-1.md" ;;
     linked-toolbox) mv "${dir%/*}" "$outside/toolbox" && ln -s "$outside/toolbox" "${dir%/*}" &&
-      printf '%s\n' "$dir/review.md" ;;
+      printf '%s\n' "$dir/review-1.md" ;;
     *) return 1 ;;
   esac
 }
@@ -121,7 +121,7 @@ fake_linked_mktemp() {
 out_kept() {
   assert_eq "" "$(find "$TEST_TMP/outside" -type f ! -name mine.md ! -name prompt-1.md)" "the files outside"
   assert_eq mine "$(cat "$TEST_TMP/outside/mine.md")" "the file outside"
-  assert_eq "" "$(cd "$1/../.." && ls review.* 2> /dev/null)" "review files at the working tree's top"
+  assert_eq "" "$(cd "$1/../.." && ls review-1.* 2> /dev/null)" "review files at the working tree's top"
 }
 
 # path_without <tool>...: prints a new directory holding a symlink to every

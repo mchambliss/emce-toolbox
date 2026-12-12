@@ -128,8 +128,10 @@ run_review() {
   local name="$1" text="$2" prompt out
   shift 2
   prompt="$DIR/$name.prompt.md"
-  out="$DIR/worktree/.toolbox/$name.md"
-  mkdir -p "$DIR/worktree/.toolbox" && printf '%s\n' "$text" > "$prompt" || { fail "$name: cannot write $prompt"; return 1; }
+  # One folder for every review, as a resumed one on Linux reuses the temp folder
+  # that agy-review keys to it. Its name is as the plugins name a review.
+  out="$DIR/worktree/.toolbox/${name//-/}-1.md"
+  mkdir -p "${out%/*}" && printf '%s\n' "$text" > "$prompt" || { fail "$name: cannot write $prompt"; return 1; }
   RESULT=$(cd "$DIR/worktree" && bash "$SCRIPT" \
     --prompt "$prompt" --out "$out" "$@" 2> "$DIR/$name.stderr")
   REVIEW="$out"
@@ -436,7 +438,7 @@ EOF
     return
   fi
   prompt=$(printf '%s\n' "$out" | sed -n 's/^prompt=//p')
-  result=$(cd "$repo" && bash "$SCRIPT" --prompt "$prompt" --out "${prompt%/*}/spec-review.md" 2> "$DIR/spec.stderr")
+  result=$(cd "$repo" && bash "$SCRIPT" --prompt "$prompt" --out "${prompt%/*}/review-1.md" 2> "$DIR/spec.stderr")
   case "$result" in
     "ok conversation="?*) pass "spec-review: $result" ;;
     *) fail "spec-review: expected ok conversation=..., got [$result]" ;;

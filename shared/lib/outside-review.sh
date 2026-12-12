@@ -97,11 +97,21 @@ in_toolbox() {
   return 1
 }
 
+# review_name <file>: whether its name is as the plugins name a review, a word,
+# a hyphen, a number and .md, so that no other file in .toolbox/ is replaced.
+review_name() {
+  local stem=${1##*/}
+  stem=${stem%.md}
+  case "${stem%%-*}" in '' | *[!abcdefghijklmnopqrstuvwxyz]*) return 1 ;; esac
+  case "${stem#*-}" in '' | *[!0123456789]*) return 1 ;; esac
+}
+
 # out_check <file>...: fails unless the review's files are in TOP's .toolbox/,
-# and none is a link. A rule may run a review outside the sandbox.
+# named as a review, and none is a link. A rule may run a review outside the
+# sandbox, in any repository.
 out_check() {
   local f
-  in_toolbox "$(dirname -- "$1")" || result "fail --out must be in $TOP/.toolbox/"
+  review_name "$1" && in_toolbox "$(dirname -- "$1")" || result "fail --out must be in $TOP/.toolbox/"
   for f in "$@"; do
     [ ! -L "$f" ] || result "fail --out must be in $TOP/.toolbox/"
   done

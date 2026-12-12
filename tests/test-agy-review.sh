@@ -484,17 +484,17 @@ test_agy_review_auth_expired_during_run() {
 test_agy_review_out_aliases_prompt() {
   ar_setup || return 0
   local ext case_ prompt out
-  for case_ in "json|$AR_DIR/x.json|$AR_DIR/x.md" "log|$AR_DIR/x.log|$AR_DIR/x.md" \
-    "log|./x.log|x.md" "json|./x.json|./x.md" "log|link.md|$AR_DIR/x.md"; do
+  for case_ in "json|$AR_DIR/x-1.json|$AR_DIR/x-1.md" "log|$AR_DIR/x-1.log|$AR_DIR/x-1.md" \
+    "log|./x-1.log|x-1.md" "json|./x-1.json|./x-1.md" "log|link.md|$AR_DIR/x-1.md"; do
     IFS='|' read -r ext prompt out <<< "$case_"
-    printf 'Review this.\n' > "$AR_DIR/x.$ext"
-    ln -sf "$AR_DIR/x.log" "$AR_DIR/link.md"
+    printf 'Review this.\n' > "$AR_DIR/x-1.$ext"
+    ln -sf "$AR_DIR/x-1.log" "$AR_DIR/link.md"
     AR_CWD=$AR_DIR
     ar_run --prompt "$prompt" --out "$out"
     AR_CWD=$AR_REPO
     assert_eq "fail $USAGE_LINE" "$AR_OUT" "alias $case_"
     assert_exit 1 "$AR_RC"
-    assert_eq 'Review this.' "$(cat "$AR_DIR/x.$ext")" "prompt unchanged: $case_"
+    assert_eq 'Review this.' "$(cat "$AR_DIR/x-1.$ext")" "prompt unchanged: $case_"
     assert_eq "" "$(ar_review_call)" "no review ran"
     rm -f "$AR_DIR/link.md"
   done
@@ -639,6 +639,17 @@ test_agy_review_refuses_an_out_in_a_linked_folder() { ar_escape linked-folder; }
 test_agy_review_refuses_an_out_that_is_a_link() { ar_escape linked-out; }
 test_agy_review_refuses_a_linked_json() { ar_escape linked-json; }
 test_agy_review_refuses_a_linked_toolbox() { ar_escape linked-toolbox; }
+
+# Another name in .toolbox/, such as a build's ledger, can't be made again.
+test_agy_review_refuses_an_out_named_as_no_review_is() {
+  ar_setup || return 0
+  printf 'mine\n' > "$AR_DIR/progress.md"
+  ar_run --prompt "$AR_DIR/prompt-1.md" --out "$AR_DIR/progress.md"
+  ar_expect_fail "fail --out must be in $AR_REPO/.toolbox/"
+  assert_eq 0 "$(ar_count)" "stub calls"
+  assert_eq mine "$(cat "$AR_DIR/progress.md")" "the ledger"
+  assert_eq "" "$(cd "$AR_DIR" && ls progress.json progress.log 2> /dev/null)" "files beside it"
+}
 
 # A sandboxed session can swap the review's files for links while agy runs. The
 # review then reads other text, and writes only where it checked.

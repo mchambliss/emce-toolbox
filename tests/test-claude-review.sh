@@ -384,6 +384,17 @@ test_claude_review_refuses_an_out_that_is_a_link() { cr_escape linked-out; }
 test_claude_review_refuses_a_linked_json() { cr_escape linked-json; }
 test_claude_review_refuses_a_linked_toolbox() { cr_escape linked-toolbox; }
 
+# Another name in .toolbox/, such as a build's ledger, can't be made again.
+test_claude_review_refuses_an_out_named_as_no_review_is() {
+  cr_setup || return 0
+  printf 'mine\n' > "$CR_DIR/progress.md"
+  cr_run --prompt "$CR_DIR/prompt-1.md" --out "$CR_DIR/progress.md"
+  cr_expect_fail "fail --out must be in $CR_REPO/.toolbox/"
+  assert_no_file "$STUB_CLAUDE_DIR"
+  assert_eq mine "$(cat "$CR_DIR/progress.md")" "the ledger"
+  assert_eq "" "$(cd "$CR_DIR" && ls progress.json progress.log 2> /dev/null)" "files beside it"
+}
+
 # A sandboxed session can swap the review's files for links while claude runs. The
 # review then reads other text, and writes only where it checked.
 test_claude_review_writes_where_it_checked() {
