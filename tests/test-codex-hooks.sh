@@ -82,23 +82,25 @@ test_codex_recovery_note_only_after_compaction() {
   assert_contains "${CH_OUT[1]}" "$CH_NOTE" "the note"
 }
 
-# A Codex session works in a worktree from the main checkout, so the build is the
-# one where the event's cwd is.
+# A Codex session works in a worktree from the main checkout, the event's cwd, so
+# the hook finds the build in a linked worktree.
 test_codex_recovery_note_with_a_build() {
-  local root repo
+  local root repo tree
   root=$(hook_plugin "$CODEX") || return 1
   repo=$(new_repo) || return 1
-  hook_build "$repo"
-  mkdir "$repo/sub" || return 1
-  CH_CWD="$repo/sub" ch_run SessionStart compact "$root"
-  assert_eq "$CH_NOTE Before your next step, read again the skill, steps file or prompt you were following, and the spec. If this session runs the build below, load the \`emce-toolbox:build\` skill too.
+  tree="$repo/.worktrees/thing"
+  git -C "$repo" worktree add -q -b thing "$tree" || return 1
+  hook_build "$tree"
+  CH_CWD=$repo ch_run SessionStart compact "$root"
+  assert_contains "${CH_OUT[1]}" '`emce-toolbox:build`' "the skill to load"
+  assert_contains "${CH_OUT[1]}" "
 
-Unfinished build in $repo
+Unfinished build in $tree
 Spec: docs/specs/thing.md
-Ledger: $repo/.toolbox/thing/progress.md
+Ledger: $tree/.toolbox/thing/progress.md
 
 # Ledger: docs/specs/thing.md
-Task 1.1: done (abc)" "${CH_OUT[1]}" "the note with the build"
+Task 1.1: done (abc)" "the build"
 }
 
 # ch_note_alone <when> [<event JSON>]: after a compaction, the hook gives the note
