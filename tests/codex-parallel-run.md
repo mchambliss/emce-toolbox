@@ -12,8 +12,8 @@ The run changes the owner's `~/.codex`.
 - Before you change anything there, save copies in a new folder, `<saved>`, under
   `$TMPDIR`. Save `config.toml`,
   the folder `rules/`, and the output of `find ~/.codex/plugins ~/.codex/rules
-  -maxdepth 4` and of `ls -A ~/.codex`: names only, since sizes and times always
-  change. Save nothing else.
+  -maxdepth 4`, of `ls -A ~/.codex` and of `ls -A ~/.codex/.hook-trust`: names
+  only, since sizes and times always change. Save nothing else.
 - Never open, copy or print `~/.codex/auth.json`. Never `cp -R` or archive all of
   `~/.codex`.
 - Never pass `--dangerously-bypass-hook-trust`, or any other flag that skips trust
@@ -23,7 +23,8 @@ The run changes the owner's `~/.codex`.
 - Run no `tests/scenarios.sh` or `tests/live-smoke.sh`.
 
 Keep `<added>`, a list in `<saved>/added.txt`. Write each entry there before you
-make it: the marketplace, the plugin, each `enabled` you turn off, each hook's trust,
+make it: the marketplace, the plugin, each `enabled` you turn off, each hook's trust
+and the baseline files it adds,
 the rules file, the throwaway project, and the desktop app's config entry for the
 project, if one appears.
 
@@ -87,7 +88,9 @@ what follows, committed:
 2. Record the owner's own `emce-toolbox@...` entries in `config.toml` that are
    enabled, and ask the owner to turn each off in the app's Settings for the run.
 3. Ask the owner to trust the plugin's three hooks in Settings, under Hooks, and
-   to say when they have.
+   to say when they have. Then record in `<added>` each file in
+   `~/.codex/.hook-trust/` that the saved listing lacks: the baselines Codex keeps
+   of the trusted hooks' files.
 4. Make the rules, and ask the owner to run this in a shell, not in a chat. Give
    the command with the real paths. To find `<plugin>`, ask the owner to start a new
    chat after trusting the hooks and have it run `review-check claude`: its fail line
@@ -133,13 +136,14 @@ Once the coordinator has paused, and a minute after its last `set_thread_archive
    ```
 
    Then the hooks' trust entries for the plugin under `[hooks.state]` in
-   `config.toml`, the rules file, the plugin's data folder under
+   `config.toml`, the baseline files in `~/.codex/.hook-trust/` that `<added>`
+   names, the rules file, the plugin's data folder under
    `~/.codex/plugins/data/` with its `current` link, and the owner's own
    `enabled` entries, which the owner turns back on, and the desktop app's config entry
    for the project, if one appears. Delete the throwaway project and
    `<market>` last, once the report is written.
-3. Compare with `<saved>`: `diff` `config.toml`, `rules/` and the two listings
-   (`ls -A` for `~/.codex`) against the saved ones. Don't run `diff` on `auth.json`, or on anything else.
+3. Compare with `<saved>`: `diff` `config.toml`, `rules/` and the three listings
+   (`ls -A` for `~/.codex` and `~/.codex/.hook-trust`) against the saved ones. Don't run `diff` on `auth.json`, or on anything else.
 
 ## Report
 
