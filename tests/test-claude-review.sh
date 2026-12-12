@@ -420,7 +420,8 @@ cr_samples() {
     'git -c status.showUntrackedFiles=normal worktree remove .worktrees/a' \
     'git merge --ff-only --no-overwrite-ignore a' 'git rebase main' 'git revert --no-edit a' \
     'git stash push --include-untracked -m a' 'git branch -d a' 'git -c core.editor=true rebase --continue' \
-    'git -c core.editor=true revert --continue' "$CR_PLUGIN/bin/review-check claude" "$CR_PLUGIN/bin/claude-review --check"
+    'git -c core.editor=true revert --continue' "$CR_PLUGIN/bin/review-check claude" "$CR_PLUGIN/bin/claude-review --check" \
+    "$CR_PLUGIN/bin/agy-review --check"
 }
 
 test_codex_rules_prints_the_rule_set_with_the_path_it_was_run_by() {
@@ -440,14 +441,16 @@ prefix_rule(pattern=[\"git\", \"branch\", \"-d\"], decision=\"allow\")
 prefix_rule(pattern=[\"git\", \"-c\", \"core.editor=true\", \"rebase\", \"--continue\"], decision=\"allow\")
 prefix_rule(pattern=[\"git\", \"-c\", \"core.editor=true\", \"revert\", \"--continue\"], decision=\"allow\")
 prefix_rule(pattern=[\"$CR_PLUGIN/bin/review-check\"], decision=\"allow\")
-prefix_rule(pattern=[\"$CR_PLUGIN/bin/claude-review\"], decision=\"allow\")" \
+prefix_rule(pattern=[\"$CR_PLUGIN/bin/claude-review\"], decision=\"allow\")
+prefix_rule(pattern=[\"$CR_PLUGIN/bin/agy-review\"], decision=\"allow\")" \
     "$(cat "$CODEX_HOME/rules/emce-toolbox.rules")" "the rules, by the link"
   ln -s "$CODEX" "$odd" || return 1
-  assert_eq "prefix_rule(pattern=[\"$TEST_TMP/a\\\"b\\\\c/bin/claude-review\"], decision=\"allow\")" \
+  assert_eq "prefix_rule(pattern=[\"$TEST_TMP/a\\\"b\\\\c/bin/agy-review\"], decision=\"allow\")" \
     "$(bash "$odd/bin/codex-rules" | tail -n 1)" "a rule for a path with a quote and a backslash"
 }
 
-# Codex's own reviewer is GPT, so its outside reviewer is only Claude.
+# Codex's own reviewer is GPT, so its outside reviewer is Claude, and its third
+# Gemini.
 test_codex_review_check() {
   local args
   cr_setup || return 0
@@ -456,27 +459,46 @@ test_codex_review_check() {
   cr_expect_ok ok
   assert_eq "execpolicy check -r $CODEX_HOME/rules/emce-toolbox.rules -- git switch -c wave-1-a" \
     "$(paste -sd ' ' - < "$STUB_CODEX_DIR/1.args")" "the first command checked"
-  assert_eq "$(cr_samples)" "$(for args in $(seq 14); do sed '1,/^--$/d' "$STUB_CODEX_DIR/$args.args" | paste -sd ' ' -; done)" \
+  assert_eq "$(cr_samples)" "$(for args in $(seq 15); do sed '1,/^--$/d' "$STUB_CODEX_DIR/$args.args" | paste -sd ' ' -; done)" \
     "the commands checked"
   export STUB_CLAUDE_AUTH='{"loggedIn": false}' STUB_CLAUDE_AUTH_EXIT=1
   cr_check claude
   cr_expect_fail "$CR_SIGNED_OUT"
   STUB_CODEX_DIR="$TEST_TMP/codex-usage"
-  for args in "" codex agy gemini "claude extra"; do
+  for args in "" codex agy "claude extra" "gemini extra"; do
     # shellcheck disable=SC2086 # each case is split into its arguments
     cr_check $args
-    cr_expect_fail 'fail usage: review-check claude'
+    cr_expect_fail 'fail usage: review-check claude|gemini'
   done
   assert_no_file "$STUB_CODEX_DIR"
 }
 
+# Gemini reviews need agy's own check to pass, not claude's.
+test_codex_review_check_gemini() {
+  cr_setup || return 0
+  cr_codex || return 0
+  export STUB_AGY_DIR="$TEST_TMP/agy" TMPDIR="$TEST_TMP/tmp" STUB_CLAUDE_AUTH='{"loggedIn": false}' STUB_CLAUDE_AUTH_EXIT=1
+  mkdir -p "$TMPDIR" && ln -s "$STUB_DIR/agy" "$TEST_TMP/stubbin/agy" || return 1
+  cr_check gemini
+  cr_expect_ok ok
+  assert_eq "$(cr_samples)" "$(for args in $(seq 15); do sed '1,/^--$/d' "$STUB_CODEX_DIR/$args.args" | paste -sd ' ' -; done)" \
+    "the commands checked"
+  assert_eq models "$(head -n 1 "$STUB_AGY_DIR/1.args")" "agy's own check"
+  export STUB_AGY_MODELS_EXIT=1 STUB_AGY_MODELS_ERR='Error: Please sign in to view available models.'
+  cr_check gemini
+  cr_expect_fail 'fail not signed in to agy: run agy'
+}
+
 # No rule matches a script by a quoted path.
 test_codex_review_check_needs_a_path_without_quotes() {
+  local reviewer
   cr_setup || return 0
   cr_codex || return 0
   CR_PLUGIN=$CODEX
-  cr_check claude
-  cr_expect_fail "fail the plugin's path needs quotes, so no rule can match its scripts: $CODEX"
+  for reviewer in claude gemini; do
+    cr_check "$reviewer"
+    cr_expect_fail "fail the plugin's path needs quotes, so no rule can match its scripts: $CODEX"
+  done
   assert_no_file "$STUB_CODEX_DIR"
 }
 
@@ -501,14 +523,14 @@ test_codex_review_check_names_each_missing_rule() {
     cr_check claude
     cr_expect_fail "$(cr_missing "$sample")"
   done < <(cr_samples)
-  assert_eq 14 "$n" "the commands"
+  assert_eq 15 "$n" "the commands"
   rm "$rules"
   cr_check claude
   cr_expect_fail "$(cr_missing "git switch -c wave-1-a")"
   rmdir "$CODEX_HOME/rules"
   cr_check claude
   cr_expect_fail "$(cr_missing "git switch -c wave-1-a")"
-  assert_eq 105 "$(cat "$STUB_CODEX_DIR/count")" "the commands checked"
+  assert_eq 120 "$(cat "$STUB_CODEX_DIR/count")" "the commands checked"
 }
 
 # The rules of the owner's Codex home and of the repository count, in that order.
@@ -519,7 +541,7 @@ test_codex_review_check_reads_every_rules_file() {
   mkdir -p "$CR_REPO/.codex/rules" "$home/.codex" || return 1
   sed -n '1,7p' "$CODEX_HOME/rules/emce-toolbox.rules" > "$CODEX_HOME/rules/a.rules"
   sed -n '8,13p' "$CODEX_HOME/rules/emce-toolbox.rules" > "$CR_REPO/.codex/rules/project.rules"
-  sed -n '14p' "$CODEX_HOME/rules/emce-toolbox.rules" > "$CODEX_HOME/rules/emce-toolbox.rules.new"
+  sed -n '14,15p' "$CODEX_HOME/rules/emce-toolbox.rules" > "$CODEX_HOME/rules/emce-toolbox.rules.new"
   mv "$CODEX_HOME/rules/emce-toolbox.rules.new" "$CODEX_HOME/rules/emce-toolbox.rules"
   mkdir "$CODEX_HOME/rules/dir.rules" && printf 'not rules\n' > "$CODEX_HOME/rules/notes.txt"
   cr_check claude

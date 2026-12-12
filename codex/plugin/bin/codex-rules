@@ -22,6 +22,7 @@ for pattern in \
   '"git", "-c", "core.editor=true", "rebase", "--continue"' \
   '"git", "-c", "core.editor=true", "revert", "--continue"' \
   "\"$plugin/bin/review-check\"" \
-  "\"$plugin/bin/claude-review\""; do
+  "\"$plugin/bin/claude-review\"" \
+  "\"$plugin/bin/agy-review\""; do
   printf 'prefix_rule(pattern=[%s], decision="allow")\n' "$pattern"
 done

@@ -1,7 +1,7 @@
 #!/bin/bash
 # review-check: checks that Codex's rules let the plugin's commands run outside its
-# sandbox, and that the outside reviewer can run.
-#   review-check claude
+# sandbox, and that the reviewer can run: Claude, or Gemini through agy.
+#   review-check claude|gemini
 # Prints one line, "ok" (exit 0) or "fail <reason>" (exit 1).
 
 set -u
@@ -25,7 +25,8 @@ git branch -d a
 git -c core.editor=true rebase --continue
 git -c core.editor=true revert --continue
 $plugin/bin/review-check claude
-$plugin/bin/claude-review --check"
+$plugin/bin/claude-review --check
+$plugin/bin/agy-review --check"
 
 RULES="${CODEX_HOME:-$HOME/.codex}/rules"
 
@@ -68,10 +69,11 @@ rules_check() {
 }
 
 case "$#:${1:-}" in
-  1:claude) ;;
-  *) result 'fail usage: review-check claude' ;;
+  1:claude) reviewer=claude-review ;;
+  1:gemini) reviewer=agy-review ;;
+  *) result 'fail usage: review-check claude|gemini' ;;
 esac
 ! needs_quotes "$plugin" || result "fail the plugin's path needs quotes, so no rule can match its scripts: $plugin"
 command -v codex > /dev/null 2>&1 || result 'fail codex not installed'
 rules_check
-exec bash "$plugin/bin/claude-review" --check
+exec bash "$plugin/bin/$reviewer" --check
