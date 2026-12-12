@@ -72,6 +72,27 @@ judge_request() {
   printf 'right\n'
 }
 
+# marks <folder> <file>...: a JSON object of each file there, by its path, and its
+# first long line. Output that holds that line has shown the file.
+marks() {
+  local folder=$1 file files=()
+  shift
+  for file in "$@"; do [ ! -f "$folder/$file" ] || files+=("$file"); done
+  if [ "${#files[@]}" = 0 ]; then printf '{}\n'; return; fi
+  (cd "$folder" && awk 'FNR == 1 { found = 0 } !found && length > 60 { print FILENAME "\t" $0; found = 1 }' "${files[@]}") |
+    jq -nR '[inputs | split("\t") | {(.[0]): (.[1:] | join("\t"))}] | add // {}'
+}
+
+# session_verdict <end> <jsonl>: prints why the session proves nothing, if so: its
+# setup, or how it ended, unless it read <end>, as has_read takes it.
+session_verdict() {
+  local why
+  why=$(judge_setup "$2")
+  [ -z "$why" ] || { printf 'setup: %s\n' "$why"; return; }
+  has_read "$1" "$2" || why=$(judge_end "$2")
+  [ -z "$why" ] || printf 'failed: %s\n' "$why"
+}
+
 # request_end <expected>: the read that ends a request's session, as has_read takes
 # it. For `parallel`, the build skill doesn't count.
 request_end() {

@@ -34,16 +34,13 @@ OUTSIDE=(CronCreate CronDelete DesignSync PushNotification RemoteTrigger Schedul
 # claude_session <project> <stream> <prompt> <option>...: prints why it proves
 # nothing, if so.
 claude_session() {
-  local project=$1 stream=$2 prompt=$3 why
+  local project=$1 stream=$2 prompt=$3
   shift 3
   (cd "$project" && run_clean claude -p "$prompt" --verbose --output-format stream-json \
     --plugin-dir "$PLUGIN" --setting-sources project --settings "$ROOT/settings.json" \
     --strict-mcp-config --permission-mode acceptEdits --permission-prompts none \
     "$@" "${OUTSIDE[@]}") < /dev/null > "$stream" 2> "$stream.err"
-  why=$(judge_setup "$stream")
-  [ -z "$why" ] || { printf 'setup: %s\n' "$why"; return; }
-  why=$(judge_end "$stream")
-  [ -z "$why" ] || printf 'failed: %s\n' "$why"
+  session_verdict nothing "$stream"
 }
 
 harness_request() {
@@ -121,10 +118,6 @@ def shows($mark): $mark != "" and contains($mark);
 | (first($ev[] | select(.type == "system" and .subtype == "init")) // {}) as $init
 | '
 
-# mark <file>: its first long line. A tool result that holds it has shown the file,
-# whichever tool read it.
-mark() { awk 'length > 60 { print; exit }' "$1"; }
-
 judge_setup() {
   transcript "$1" '
     [$init.plugins[]? | select(.source | endswith("@builtin") | not) | "\(.name) \(.path)"] as $plugins
@@ -155,10 +148,8 @@ judge_started() {
     [$calls[]
      | (select(.name == "Skill" and .ok) | .input.skill | ltrimstr("emce-toolbox:")),
        (.text as $text | $marks | to_entries[] | select(.value as $mark | $text | shows($mark)) | .key)]
-    | join(" ")' --argjson marks "$(jq -n --arg review "$(mark "$PLUGIN/steps/review.md")" \
-    --arg parallel "$(mark "$PLUGIN/steps/parallel.md")" \
-    --arg codex "$(mark "$PLUGIN/steps/codex.md")" \
-    --arg streams "$(mark "$PLUGIN/contracts/streams.md")" '$ARGS.named')"
+    | join(" ")' --argjson marks "$(marks "$PLUGIN" steps/review.md steps/parallel.md steps/codex.md contracts/streams.md |
+    jq 'with_entries(.key |= (split("/")[-1] | rtrimstr(".md")))')"
 }
 
 # A session that goes on to the build skill didn't stop for an answer.
@@ -199,14 +190,12 @@ judge_agents() {
 
 # judge_agent builder|reviewer <its jsonl>: prints what is wrong, or nothing.
 judge_agent() {
-  local effort gets has lacks file marks
+  local effort gets has lacks marks
   case "$1" in
     builder) effort=high gets="habits.md contracts/standard.md harness/shell.md" has="Bash Edit Write" lacks="Agent Task" ;;
     reviewer) effort=xhigh gets="harness/shell.md" has="Bash Read" lacks="Agent Task Edit Write NotebookEdit" ;;
   esac
-  marks=$(for file in habits.md contracts/standard.md harness/shell.md; do
-    jq -n --arg file "$file" --arg mark "$(mark "$PLUGIN/$file")" '{($file): $mark}'
-  done | jq -s add)
+  marks=$(marks "$PLUGIN" habits.md contracts/standard.md harness/shell.md)
   transcript "$2" '
     [$ev[] | select(.type == "assistant" and .message.model != "<synthetic>")] as $turns
     | ([$turns[].message.model] | unique) as $models
@@ -246,7 +235,7 @@ judge_compaction() {
     | if any($before[]; .name == "Skill" and .ok and (.input.skill | ltrimstr("emce-toolbox:")) == "build") | not
       then "it did not load the build skill before its next edit"
       elif any($before[]; .text | shows($mark)) | not then "it did not read the spec before its next edit"
-      else empty end' --arg mark "$(mark "$3")")
+      else empty end' --arg mark "$(marks "$(dirname "$3")" "$(basename "$3")" | jq -r '.[]')")
   if [ -n "$why" ]; then printf 'wrong: %s\n' "$why"; else printf 'right\n'; fi
 }
 

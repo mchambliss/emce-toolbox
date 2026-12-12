@@ -192,15 +192,12 @@ harness_project() { :; }
 # codex_session <project> <stream> <prompt> <end>: runs a session until it ends, or
 # has read <end>, as has_read takes it. Prints why it proves nothing, if so.
 codex_session() {
-  local project=$1 stream=$2 prompt=$3 end=$4 why
+  local project=$1 stream=$2 prompt=$3 end=$4
   : > "$stream"
   (cd "$project" && run_clean codex exec --json --ephemeral --sandbox workspace-write \
     -c approvals_reviewer="user" --ignore-rules "$prompt") < /dev/null > "$stream" 2> "$stream.err" &
   until_read $! "$end" "$stream"
-  why=$(judge_setup "$stream")
-  [ -z "$why" ] || { printf 'setup: %s\n' "$why"; return; }
-  has_read "$end" "$stream" || why=$(judge_end "$stream")
-  [ -z "$why" ] || printf 'failed: %s\n' "$why"
+  session_verdict "$end" "$stream"
 }
 
 harness_request() {
@@ -216,20 +213,13 @@ harness_agents() {
 
 harness_forget() { :; }
 
-# codex_marks: each Markdown file of the built plugin, by its path there, and its
-# first long line, which a command's output holds once it has shown the file.
-codex_marks() {
-  (cd "$PLUGIN" && find . -name '*.md' -exec awk 'FNR == 1 { found = 0 }
-    !found && length > 60 { print substr(FILENAME, 3) "\t" $0; found = 1 }' {} +) |
-    jq -nR '[inputs | split("\t") | {(.[0]): (.[1:] | join("\t"))}] | add // {}'
-}
-
-# codex_transcript <jsonl> <filter> [jq option...]: transcript, with the marks
-# that JUDGE_JQ needs.
+# codex_transcript <jsonl> <filter> [jq option...]: transcript, with the marks of
+# the built plugin's Markdown files, which JUDGE_JQ needs.
 codex_transcript() {
   local file=$1 filter=$2
   shift 2
-  transcript "$file" "$filter" --argjson marks "$(codex_marks)" ${1+"$@"}
+  # shellcheck disable=SC2046 # the plugin's own paths hold no space
+  transcript "$file" "$filter" --argjson marks "$(marks "$PLUGIN" $(cd "$PLUGIN" && find . -name '*.md' | sed 's|^\./||'))" ${1+"$@"}
 }
 
 # $reads is each file of a plugin that a command showed, whatever its exit code,

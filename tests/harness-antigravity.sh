@@ -51,7 +51,7 @@ harness_project() {
 # agy_session <project> <stream> <prompt> <end>: runs a session until it ends, or has
 # read <end>, as has_read takes it. Prints why it proves nothing, if so.
 agy_session() {
-  local project=$1 stream=$2 prompt=$3 end=$4 why
+  local project=$1 stream=$2 prompt=$3 end=$4
   : > "$stream"
   (
     cd "$project" || exit
@@ -60,10 +60,7 @@ agy_session() {
       --settings "$ROOT/settings.json" --print-timeout 15m
   ) < /dev/null > "$stream" 2> "$stream.err" &
   until_read $! "$end" "$stream"
-  why=$(judge_setup "$stream")
-  [ -z "$why" ] || { printf 'setup: %s\n' "$why"; return; }
-  has_read "$end" "$stream" || why=$(judge_end "$stream")
-  [ -z "$why" ] || printf 'failed: %s\n' "$why"
+  session_verdict "$end" "$stream"
 }
 
 harness_request() {
