@@ -57,15 +57,21 @@ layers_pattern() {
   printf '%s%s%s' "$left" "$(printf '%s' "$1" | sed 's/[]\\.[(){}*+?^$|]/\\&/g')" "$right"
 }
 
-# layers_names <file> <text> <harness> <word>...: a line for each word the text
-# holds.
+# layers_compile <word>...: a line of each word, a tab and its pattern.
+layers_compile() {
+  local word
+  for word in "$@"; do
+    printf '%s\t%s\n' "$word" "$(layers_pattern "$word")"
+  done
+}
+
+# layers_names <file> <text> <harness> <compiled>: a line for each word of
+# layers_compile's lines that the text holds.
 layers_names() {
   local file=$1 text=$2 harness=$3 word pattern
-  shift 3
-  for word in "$@"; do
-    pattern=$(layers_pattern "$word")
+  while IFS=$'\t' read -r word pattern; do
     [[ $text =~ $pattern ]] && printf '%s names %s, of %s\n' "$file" "$word" "$harness"
-  done
+  done <<< "$4"
   return 0
 }
 
@@ -97,12 +103,15 @@ layers_resolves() {
 # rules, habits or a contract, and each plugin form where it doesn't resolve.
 # Files in contracts/ and harness/ name no plugin file, but where a form resolves.
 layers_findings() {
-  local shared=$1 plugin=$2 harness=$3 file text word
+  local shared=$1 plugin=$2 harness=$3 file text word claude antigravity codex
+  claude=$(layers_compile "${LAYERS_CLAUDE_CODE_PRODUCTS[@]}" "${LAYERS_CLAUDE_CODE[@]}")
+  antigravity=$(layers_compile "${LAYERS_ANTIGRAVITY_PRODUCTS[@]}" "${LAYERS_ANTIGRAVITY[@]}")
+  codex=$(layers_compile "${LAYERS_CODEX_PRODUCTS[@]}" "${LAYERS_CODEX[@]}")
   while IFS= read -r file; do
     text=$(tr -s '\n ' ' ' < "$shared/$file")
-    layers_names "$file" "$text" "Claude Code" "${LAYERS_CLAUDE_CODE_PRODUCTS[@]}" "${LAYERS_CLAUDE_CODE[@]}"
-    layers_names "$file" "$text" "Antigravity" "${LAYERS_ANTIGRAVITY_PRODUCTS[@]}" "${LAYERS_ANTIGRAVITY[@]}"
-    layers_names "$file" "$text" "Codex" "${LAYERS_CODEX_PRODUCTS[@]}" "${LAYERS_CODEX[@]}"
+    layers_names "$file" "$text" "Claude Code" "$claude"
+    layers_names "$file" "$text" "Antigravity" "$antigravity"
+    layers_names "$file" "$text" "Codex" "$codex"
   done < <(layers_shared "$shared")
   while IFS= read -r file; do
     case "$file" in
@@ -124,10 +133,11 @@ layers_findings() {
 # layers_foreign <plugin> <other harness> <word>...: a line for each of those words
 # in the plugin's text or hooks.
 layers_foreign() {
-  local plugin=$1 harness=$2 file
+  local plugin=$1 harness=$2 file compiled
   shift 2
+  compiled=$(layers_compile "$@")
   while IFS= read -r file; do
-    layers_names "$file" "$(tr -s '\n ' ' ' < "$plugin/$file")" "$harness" "$@"
+    layers_names "$file" "$(tr -s '\n ' ' ' < "$plugin/$file")" "$harness" "$compiled"
   done < <(
     layers_text "$plugin"
     cd "$plugin" && find hooks hooks.json -type f ! -name '.*' 2> /dev/null | LC_ALL=C sort
