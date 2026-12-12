@@ -401,8 +401,8 @@ test_review_prep_commands_in_the_text() {
 ${rows##*$'\n'} $option" spec docs/specs/thing.md n 2 ledger "$GS_LEDGER" 'branch it started from' main
   folder="$GS_TREE/.toolbox/thing"
   range="range=$(git -C "$GS_TREE" rev-parse main)..$(git -C "$GS_TREE" rev-parse thing)"
-  assert_eq "prompt=$folder/review-spec.md
-prompt=$folder-wave-2/review-spec.md
+  assert_eq "prompt=$folder/spec/review-spec.md
+prompt=$folder-wave-2/spec/review-spec.md
 prompt=$folder/review-branch.md
 $range
 prompt=$folder/review-branch.md
@@ -432,8 +432,8 @@ test_review_commands_for_a_parallel_plan_and_an_outline() {
   commands="$(sed -n 's#.*`\('"$GS_CD$(gs_named review-prep)"' spec [^`]*\)`.*#\1#p' "$GS_COORDINATION" | sort -u)
 $(gs_command "$GS_PARALLEL" "$(gs_named review-prep) spec")" || return 1
   gs_run "$repo" "$commands" outline "$outline" spec "$spec" n 2 worktree "$repo"
-  assert_eq "prompt=$repo/.toolbox/wave-1-api/review-spec.md
-prompt=$repo/.toolbox/plan-wave-2/review-spec.md
+  assert_eq "prompt=$repo/.toolbox/wave-1-api/spec/review-spec.md
+prompt=$repo/.toolbox/plan-wave-2/spec/review-spec.md
 " "$GS_OUT" "output"
 }
 

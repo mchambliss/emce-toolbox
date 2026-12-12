@@ -165,7 +165,8 @@ if [ "$kind" = spec ]; then
     [ -z "$wave" ] || FILL_SCOPE="the outline of wave $wave, against the rest of the spec"
   fi
   export FILL_SPEC FILL_SCOPE
-  write_prompt "$top/.toolbox/$name${wave:+-wave-$wave}/review-spec.md" spec
+  # Apart from the ledger's folder, where the branch review's rounds start again at 1.
+  write_prompt "$top/.toolbox/$name${wave:+-wave-$wave}/spec/review-spec.md" spec
   exit 0
 fi
 
