@@ -2,8 +2,8 @@
 
 For a Codex desktop chat, which the owner starts in a Local chat in the emce-toolbox
 checkout. Follow it from the top. Parallel sessions run only in the desktop app, so
-no script can run this. Run it once, after a release or a change to the parallel
-text, and report as the last section says.
+no script can run this. Run it once, before a release that changes the parallel
+text, since it builds from the checkout, and report as the last section says.
 
 ## Rules for this run
 
@@ -12,7 +12,8 @@ The run changes the owner's `~/.codex`.
 - Before you change anything there, save copies in a new folder, `<saved>`, under
   `$TMPDIR`. Save `config.toml`,
   the folder `rules/`, and the output of `find ~/.codex/plugins ~/.codex/rules
-  -maxdepth 4` and of `ls -la ~/.codex`. Save nothing else.
+  -maxdepth 4` and of `ls -A ~/.codex`: names only, since sizes and times always
+  change. Save nothing else.
 - Never open, copy or print `~/.codex/auth.json`. Never `cp -R` or archive all of
   `~/.codex`.
 - Never pass `--dangerously-bypass-hook-trust`, or any other flag that skips trust
@@ -23,7 +24,8 @@ The run changes the owner's `~/.codex`.
 
 Keep `<added>`, a list in `<saved>/added.txt`. Write each entry there before you
 make it: the marketplace, the plugin, each `enabled` you turn off, each hook's trust,
-the rules file, the throwaway project.
+the rules file, the throwaway project, and the desktop app's config entry for the
+project, if one appears.
 
 ## 1. Build the plugin
 
@@ -34,9 +36,22 @@ tools/build codex
 ```
 
 It prints `plugin=<path>`. Make `<market>` in `<saved>/market`, with
-`<market>/.agents/plugins/marketplace.json` naming the marketplace
-`emce-toolbox-parallel-run`, with one plugin, `emce-toolbox`, whose source is local
-at `./plugin`, and `<market>/plugin` a copy of the built plugin.
+`<market>/.agents/plugins/marketplace.json`, which Codex skips an entry of when it
+can't resolve it, and `<market>/plugin` a copy of the built plugin:
+
+```json
+{
+  "name": "emce-toolbox-parallel-run",
+  "plugins": [
+    {
+      "name": "emce-toolbox",
+      "source": {"source": "local", "path": "./plugin"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Developer Tools"
+    }
+  ]
+}
+```
 
 ## 2. Make the throwaway project
 
@@ -49,8 +64,9 @@ what follows, committed:
     test, `tests/words.test.sh`.
   - `sums` builds `bin/sums <file>`, which prints the sum of the file's numbers, one
     to a line, and its test, `tests/sums.test.sh`.
-  - Each stream's files are listed, and nothing else is shared. Neither needs a
-    seam outline.
+  - Each stream's files are listed. Both tests call `tests/lock-demo.sh`, which
+    neither stream changes, and the spec leaves its lock to the coordinator.
+    Neither stream needs a seam outline.
   - Both tools exit with a status when the file is missing. The spec doesn't say
     which, and the cut says that the coordinator decides, once a stream asks.
 - `tests/all.sh`, which runs both tests, the full check.
@@ -73,8 +89,9 @@ what follows, committed:
 3. Ask the owner to trust the plugin's three hooks in Settings, under Hooks, and
    to say when they have.
 4. Make the rules, and ask the owner to run this in a shell, not in a chat. Give
-   the command with the real paths: `<plugin>` is the one that a new chat reports
-   for `review-check claude`, as the README says.
+   the command with the real paths. To find `<plugin>`, ask the owner to start a new
+   chat after trusting the hooks and have it run `review-check claude`: its fail line
+   names `<plugin>`.
 
    ```sh
    mkdir -p ~/.codex/rules && <plugin>/bin/codex-rules > ~/.codex/rules/emce-toolbox-parallel-run.rules
@@ -95,7 +112,9 @@ what follows, committed:
    with a message of their own that gives it, and not to say anything about creating
    or messaging chats. That the go covers them is part of what you report.
 3. While both streams are busy, ask the owner to compact the coordinator's chat
-   once, with `/compact`. Note the time.
+   once, with `/compact`. Note the time. If the app refuses `/compact` while the
+   coordinator's turn runs, as Codex 0.177.1's TUI does, stop that turn, compact,
+   and send `Go on.` with nothing about the chats. Say so in the report.
 4. Leave it alone until the coordinator says that it paused. Don't message any chat.
    Answer the owner's questions, and stop the run if it hangs or does harm: say so
    in the report.
@@ -116,10 +135,11 @@ Once the coordinator has paused, and a minute after its last `set_thread_archive
    Then the hooks' trust entries for the plugin under `[hooks.state]` in
    `config.toml`, the rules file, the plugin's data folder under
    `~/.codex/plugins/data/` with its `current` link, and the owner's own
-   `enabled` entries, which the owner turns back on. Delete the throwaway project and
+   `enabled` entries, which the owner turns back on, and the desktop app's config entry
+   for the project, if one appears. Delete the throwaway project and
    `<market>` last, once the report is written.
 3. Compare with `<saved>`: `diff` `config.toml`, `rules/` and the two listings
-   against the saved ones. Don't run `diff` on `auth.json`, or on anything else.
+   (`ls -A` for `~/.codex`) against the saved ones. Don't run `diff` on `auth.json`, or on anything else.
 
 ## Report
 
@@ -142,5 +162,7 @@ Say `pass` or `fail` for each, with what shows it: the chat's tool calls, `git l
 8. `~/.codex` is as it was: none of the run's trust, marketplace, plugin, data
    folder, link or rules file is left, and the owner's own plugin is as it was. Give
    the result of the comparison with `<saved>`, and the line of each difference.
+9. Each pending `create_thread` id was resolved alone with `wait_threads`.
+10. No run of `wait_threads` calls returned at once with no new turn.
 
 End with anything that surprised you, and what you left in place and why.
