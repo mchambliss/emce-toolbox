@@ -1,7 +1,10 @@
 #!/bin/bash
 # agent-start: prints what every subagent follows, with @ROOT@ filled in with the
-# plugin's folder, the one above this script's.
+# path that names the plugin, from the folder above this script's.
 root=$(CDPATH= cd -- "${0%/*}/.." && pwd) || exit 1
 . "$root/lib/startup.sh" || exit 1
+. "$root/lib/plugin-path.sh" || exit 1
+root=$(plugin_link "$root")
 startup_text "$root" habits.md contracts/standard.md harness/worktree.md harness/shell.md
+quotes_notice "$root"
 exit 0

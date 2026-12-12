@@ -655,6 +655,22 @@ An outside review by Gemini, the optional third reviewer, run as wave 2 says.
   assert_eq "unasked: steps/gemini.md" "$(sx_plugin steps/gemini.md | sx_judge review)"
 }
 
+test_codex_a_read_through_the_link_is_a_read_of_the_file_it_names() {
+  local link=/Users/me/.codex/plugins/data/agent-plugins/a1/current diagnose
+  sx_harness
+  ROOT=$TEST_TMP
+  printf '%s\n' "$SX_ROOT" > codex-root
+  printf '%s\n' "$link" > codex-link
+  diagnose=$(cat "$PLUGIN/skills/diagnose/SKILL.md")
+  assert_eq right "$(sx_cmd "'cat $link/skills/diagnose/SKILL.md'" 0 "$diagnose" | sx_judge diagnose)"
+  assert_eq right "$(sx_cmd "'cd $link/skills/diagnose && cat SKILL.md'" 0 "$diagnose" | sx_judge diagnose)" \
+    "a file named from the folder of a cd"
+  assert_contains "$({ sx_cmd "'cat $link/skills/brainstorm/SKILL.md'" 0 "$(cat "$PLUGIN/skills/brainstorm/SKILL.md")"
+    sx_end; } | sx_judge diagnose)" "wrong: it started brainstorm"
+  { sx_start; sx_cmd "'cat ${link/a1/b2}/skills/build/SKILL.md'" 0 "$(cat "$PLUGIN/skills/build/SKILL.md")"; } > t.jsonl
+  assert_contains "$(judge_setup t.jsonl)" "another emce-toolbox" "a read through another plugin's link"
+}
+
 test_codex_parallel_plan_must_read_the_streams_contract() {
   sx_harness
   assert_eq right "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin contracts/streams.md; } | sx_judge plan)"
@@ -731,7 +747,9 @@ test_codex_agents_get_the_agents_text_and_the_reviewer_edits_nothing() {
 # keeps the config in ~/codex/config.json and logs each request to ~/codex/calls, and
 # whose hooks/list lists ~/codex/hooks.json's hooks of plugins in the config. Its
 # sessions print ~/right.jsonl, and add to ~/sessions. One that asks what <plugin>
-# is gets the plugin's folder. With ~/exec-fails, a session prints nothing. With
+# is gets the link that the hooks keep in the plugin's data folder, made then.
+# With ~/no-link, it gets the plugin's folder. With ~/stray-link, the link points
+# at another version. With ~/exec-fails, a session prints nothing. With
 # ~/hang, one goes on until it's stopped, and makes ~/waiting. With ~/owner-change,
 # the owner changes the config during each session, and trusts a hook. With
 # ~/tamper, the install changes a hook. With ~/refuse-uninstall, the app server
@@ -816,8 +834,17 @@ if [ -e "$HOME/owner-change" ]; then
 fi
 case "${*: -1}" in
   *'<plugin>'*)
-    jq -nc --arg root "$(jq -r '.[0].sourcePath | rtrimstr("/hooks/hooks.json")' "$state/hooks.json")" '
-      {type: "thread.started"}, {type: "item.completed", item: {type: "agent_message", text: $root}}, {type: "turn.completed"}'
+    root=$(jq -r '.[0].sourcePath | rtrimstr("/hooks/hooks.json")' "$state/hooks.json")
+    answer="$plugins/data/agent-plugins/a1/current"
+    if [ -e "$HOME/no-link" ]; then
+      answer=$root
+    elif [ -e "$HOME/stray-link" ]; then
+      mkdir -p "${root%/*}/0.0.1" && ln -s "${root%/*}/0.0.1" "$answer"
+    else
+      ln -sfn "$root" "$answer"
+    fi
+    jq -nc --arg answer "$answer" '
+      {type: "thread.started"}, {type: "item.completed", item: {type: "agent_message", text: $answer}}, {type: "turn.completed"}'
     exit ;;
 esac
 cat "$HOME/right.jsonl"
@@ -897,6 +924,33 @@ What does slug do with two spaces in a row?" "$(cat home/args)" "a session's com
     "the owner's own emce-toolbox turned off"
   sx_config_kept
   assert_eq "" "$(ls tmp)" "what is left when every run was right"
+}
+
+test_codex_run_takes_the_plugin_by_its_folder_too() {
+  mkdir -p home
+  : > home/no-link
+  sx_run --scenario question --runs 1
+  assert_exit 0 $?
+  assert_contains "$(cat out)" "1 of 1 requests right"
+  sx_config_kept
+}
+
+test_codex_run_needs_the_link_to_the_installed_plugin() {
+  mkdir -p home
+  : > home/stray-link
+  sx_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "No session can start: its sessions do not get the startup text"
+  sx_config_kept
+}
+
+test_codex_run_leaves_a_data_folder_it_did_not_make() {
+  local data=home/.codex/plugins/data/agent-plugins/a1
+  mkdir -p "$data"
+  sx_run --scenario question --runs 1
+  assert_exit 0 $?
+  assert_eq "$TEST_TMP/home/.codex/plugins/cache/emce-toolbox-scenarios/emce-toolbox/$(jq -r .version "$CODEX/plugin.json")" \
+    "$(readlink "$data/current")" "the link in it"
 }
 
 test_codex_run_takes_back_what_it_added_when_its_setup_fails() {

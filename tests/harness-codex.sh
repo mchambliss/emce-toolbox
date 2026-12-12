@@ -9,7 +9,10 @@
 #   off the owner's own emce-toolbox meanwhile, checks that Codex lists its skills
 #   as `emce-toolbox:<skill>`, and trusts the built plugin's hooks and no others. $ROOT/codex-added lists each of these before it's made, and
 #   harness_done takes back each one, and nothing else: by name, or Codex's
-#   baseline of a trusted hook file by its content.
+#   baseline of a trusted hook file by its content. It also takes back the folders
+#   Codex made for the plugin's data, with the link that its hooks keep there.
+# - A session names the plugin by that link, or by the installed folder. A read
+#   through the link counts as a read of the file it names.
 # - A request's session ends at the first skill or steps file it reads, as in
 #   Antigravity's. A read is a command whose output shows the file.
 # - agents: the builder and the reviewer, started as the Subagents rule says, say
@@ -103,9 +106,19 @@ harness_ready() {
   [ -z "$why" ] || { printf '%s\n' "$why"; return; }
   why=$(codex_session "$project" "$project.stream.jsonl" 'Run nothing. Your shell rules say what `<plugin>` is. Reply with that path and nothing else.' nothing)
   [ -z "$why" ] || { printf '%s\n' "$why"; return; }
+  codex_link "$(cat "$ROOT/codex-root")" > "$ROOT/codex-link"
   codex_transcript "$project.stream.jsonl" '
-    if $answer | contains($root) then empty else "its sessions do not get the startup text" end' \
-    --arg root "$(cat "$ROOT/codex-root")"
+    if ($answer | contains($installed)) or ($linked != "" and ($answer | contains($linked))) then empty
+    else "its sessions do not get the startup text" end'
+}
+
+# codex_link <plugin>: the link to the installed plugin that its hooks keep in its
+# data folder, if a session's hook made one.
+codex_link() {
+  local link
+  find "$(codex_plugins)/data" -name current -type l 2> /dev/null | while IFS= read -r link; do
+    [ "$(cd "$link" 2> /dev/null && pwd -P)" != "$(cd "$1" && pwd -P)" ] || printf '%s\n' "$link"
+  done | head -n 1
 }
 
 # codex_skills <project>: prints what is wrong, if Codex doesn't list the built
@@ -174,7 +187,10 @@ harness_done() {
   done
   if [ -f "$ROOT/codex-folders" ]; then
     find "$(codex_plugins)/data" -type d 2> /dev/null | grep -vFxf "$ROOT/codex-folders" | sort -r |
-      while IFS= read -r folder; do rmdir "$folder" 2> /dev/null; done
+      while IFS= read -r folder; do
+        [ ! -L "$folder/current" ] || rm "$folder/current"
+        rmdir "$folder" 2> /dev/null
+      done
   fi
   for id in $(sed -n 's/^enabled //p' "$added"); do
     config=$(codex_rpc config/read '{}') || { printf '%s\n' "$config"; left="$left $id"; continue; }
@@ -216,16 +232,19 @@ harness_agents() {
 harness_forget() { :; }
 
 # codex_transcript <jsonl> <filter> [jq option...]: transcript, with the marks of
-# the built plugin's Markdown files, which JUDGE_JQ needs.
+# the built plugin's Markdown files, the installed plugin and its link, which
+# JUDGE_JQ needs.
 codex_transcript() {
   local file=$1 filter=$2
   shift 2
   # shellcheck disable=SC2046 # the plugin's own paths hold no space
-  transcript "$file" "$filter" --argjson marks "$(marks "$PLUGIN" $(cd "$PLUGIN" && find . -name '*.md' | sed 's|^\./||'))" ${1+"$@"}
+  transcript "$file" "$filter" --argjson marks "$(marks "$PLUGIN" $(cd "$PLUGIN" && find . -name '*.md' | sed 's|^\./||'))" \
+    --arg installed "$(cat "${ROOT-}/codex-root" 2> /dev/null)" --arg linked "$(cat "${ROOT-}/codex-link" 2> /dev/null)" ${1+"$@"}
 }
 
 # $reads is each file of a plugin that a command showed, whatever its exit code,
-# with no `.` or `..` in its path. A command names files from the folder of its last cd,
+# with no `.` or `..` in its path, and named in the installed plugin where it was
+# named through $linked. A command names files from the folder of its last cd,
 # with any braces expanded, and shows one when its output holds the file's mark.
 # $answer is the session's last message.
 JUDGE_JQ='
@@ -243,11 +262,13 @@ def reads:
        end)
   | .paths[]
   | gsub("/(\\./)+"; "/")
-  | until(test("/[^/]+/\\.\\./") | not; sub("/[^/]+/\\.\\./"; "/"));
+  | until(test("/[^/]+/\\.\\./") | not; sub("/[^/]+/\\.\\./"; "/"))
+  | if $linked != "" and startswith("\($linked)/") then "\($installed)\(.[($linked | length):])" else . end;
 [inputs | fromjson? | objects] as $ev
 | [$ev[] | select(.type == "item.completed") | .item] as $items
 | [$items[] | select(.type == "command_execution") | (.aggregated_output // "") as $output | .command | reads
-   | select($marks[sub("^.*/plugins/cache/[^/]+/emce-toolbox/[^/]+/"; "")] as $mark | $mark != null and ($output | contains($mark)))
+   | select($marks[sub("^.*/plugins/(cache/[^/]+/emce-toolbox/[^/]+|data/.+/current)/"; "")] as $mark
+       | $mark != null and ($output | contains($mark)))
   ] as $reads
 | (first($ev[] | select(.type == "thread.started")) // {}) as $init
 | (last($ev[] | select(.type | IN("turn.completed", "turn.failed", "error"))) // {}) as $end
@@ -257,7 +278,8 @@ def reads:
 judge_setup() {
   codex_transcript "$1" '
     if $init == {} then "it has no thread.started event"
-    elif any($reads[]; test("/plugins/cache/[^/]+/emce-toolbox/") and (contains("/plugins/cache/\($market)/") | not))
+    elif any($reads[]; (test("/plugins/cache/[^/]+/emce-toolbox/") and (contains("/plugins/cache/\($market)/") | not))
+                       or test("/plugins/data/.+/current/"))
     then "it read another emce-toolbox plugin"
     else empty end' --arg market "$MARKET"
 }

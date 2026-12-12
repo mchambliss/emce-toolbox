@@ -2,6 +2,7 @@
 
 CH_AGENTS="habits.md contracts/standard.md harness/worktree.md harness/shell.md"
 CH_NOTE="This conversation was just compacted."
+CH_QUOTES="\`<plugin>\`'s path needs quotes"
 
 # ch_hooks <plugin>: its hooks file, from where its manifest names it.
 ch_hooks() {
@@ -15,7 +16,7 @@ ch_hooks() {
 # A matcher is a regex on SessionStart's source or SubagentStart's agent type.
 # The event is {"cwd": $CH_CWD}, or the session's directory, unless given. Sets
 # CH_OUT to an array of their outputs, and asserts that each exits 0. CH_PATH
-# replaces the hook's PATH.
+# replaces the hook's PATH, and the hook gets PLUGIN_DATA only as CH_DATA.
 ch_run() {
   local commands command event out
   event=${4-$(jq -n --arg cwd "${CH_CWD-$PWD}" '{cwd: $cwd}')}
@@ -29,10 +30,20 @@ ch_run() {
   while IFS= read -r command; do
     [ -n "$command" ] || continue
     out=$(cd "${CH_DIR:-$TEST_TMP}" && printf '%s' "$event" |
-      env -u PLUGIN_ROOT -u CLAUDE_PLUGIN_ROOT PATH="${CH_PATH:-$PATH}" /bin/sh -c "$command" 2> /dev/null)
+      env -u PLUGIN_ROOT -u CLAUDE_PLUGIN_ROOT -u PLUGIN_DATA ${CH_DATA+"PLUGIN_DATA=$CH_DATA"} \
+        PATH="${CH_PATH:-$PATH}" /bin/sh -c "$command" 2> /dev/null)
     assert_exit 0 "$?"
     CH_OUT+=("$out")
   done <<< "$commands"
+}
+
+# ch_startup <output>: the output less the quotes notice, which must come after the
+# rest, since hook_plugin's path has a space.
+ch_startup() {
+  case "$1" in
+    "$CH_QUOTES"* | *$'\n'"$CH_QUOTES"*) printf '%s' "${1%"$CH_QUOTES"*}" ;;
+    *) printf 'no quotes notice in [%s]' "$1" ;;
+  esac
 }
 
 # Codex cuts a hook's output past 2,500 tokens to a preview, unless its limit is 0.
@@ -50,7 +61,7 @@ test_codex_session_start_prints_the_startup_text() {
   for source in startup resume clear compact fork; do
     ch_run SessionStart "$source" "$root"
     # shellcheck disable=SC2086 # the list is split into its files
-    assert_eq "$(hook_join $HOOK_CODEX_STARTUP)" "${CH_OUT[0]}" "startup text on $source"
+    assert_eq "$(hook_join $HOOK_CODEX_STARTUP)" "$(ch_startup "${CH_OUT[0]}")" "startup text on $source"
   done
 }
 
@@ -63,11 +74,11 @@ test_codex_session_start_with_a_file_missing() {
     rest=""
     for file in $HOOK_CODEX_STARTUP; do [ "$file" = "$gone" ] || rest+="$file "; done
     # shellcheck disable=SC2086 # the list is split into its files
-    assert_eq "$(hook_join $rest)" "${CH_OUT[0]}" "startup text without $gone"
+    assert_eq "$(hook_join $rest)" "$(ch_startup "${CH_OUT[0]}")" "startup text without $gone"
   done
   for file in $HOOK_CODEX_STARTUP; do rm -f "$root/$file"; done
   ch_run SessionStart startup "$root"
-  assert_eq "" "${CH_OUT[0]}" "startup text without any file"
+  assert_eq "" "$(ch_startup "${CH_OUT[0]}")" "startup text without any file"
 }
 
 test_codex_recovery_note_only_after_compaction() {
@@ -136,7 +147,7 @@ test_codex_every_subagent_gets_the_agents_text() {
     ch_run SubagentStart "$agent" "$root"
     assert_eq 1 "${#CH_OUT[@]}" "hooks run for $agent"
     # shellcheck disable=SC2086 # the list is split into its files
-    assert_eq "$(hook_join $CH_AGENTS)" "${CH_OUT[0]}" "what $agent gets"
+    assert_eq "$(hook_join $CH_AGENTS)" "$(ch_startup "${CH_OUT[0]}")" "what $agent gets"
   done
   for gone in $CH_AGENTS; do
     root=$(hook_plugin "$CODEX") || return 1
@@ -145,7 +156,7 @@ test_codex_every_subagent_gets_the_agents_text() {
     rest=""
     for file in $CH_AGENTS; do [ "$file" = "$gone" ] || rest+="$file "; done
     # shellcheck disable=SC2086 # the list is split into its files
-    assert_eq "$(hook_join $rest)" "${CH_OUT[0]}" "what a subagent gets without $gone"
+    assert_eq "$(hook_join $rest)" "$(ch_startup "${CH_OUT[0]}")" "what a subagent gets without $gone"
   done
   root=$(hook_plugin "$CODEX") || return 1
   printf 'Run `@ROOT@/bin/tool`.\n' >> "$root/harness/shell.md"
@@ -164,4 +175,50 @@ test_codex_hooks_without_jq_or_any_tool() {
     CH_PATH=$path ch_run SubagentStart default "$root"
     assert_contains "${CH_OUT[0]}" "plain" "a subagent's text, PATH=$path"
   done
+}
+
+# A plugin's folder holds its version, so the rules name the link instead.
+test_codex_hooks_name_the_plugin_by_a_link_in_its_data_folder() {
+  local root data="$TEST_TMP/plugin data" expected
+  root=$(hook_plugin "$CODEX") || return 1
+  mkdir "$data" && ln -s "$TEST_TMP/emce-toolbox/0.0.1" "$data/current" || return 1
+  # shellcheck disable=SC2086 # the list is split into its files
+  expected=$(hook_join $HOOK_CODEX_STARTUP)
+  CH_DATA=$data ch_run SessionStart startup "$root"
+  assert_eq "${expected//"$root"/$data/current}" "$(ch_startup "${CH_OUT[0]}")" "the startup text"
+  assert_eq "$root" "$(readlink "$data/current")" "the link, over an older version's"
+  rm "$data/current"
+  printf 'Run `@ROOT@/bin/tool`.\n' >> "$root/harness/shell.md"
+  CH_DATA=$data ch_run SubagentStart default "$root"
+  assert_contains "${CH_OUT[0]}" "Run \`$data/current/bin/tool\`." "what a subagent gets"
+  assert_eq "$root" "$(readlink "$data/current")" "the link a subagent's hook made"
+}
+
+test_codex_hooks_print_the_quotes_notice_only_when_the_path_needs_quotes() {
+  local root data="$TEST_TMP/data"
+  root=$(hook_plugin "$CODEX") || return 1
+  printf 'Run `@ROOT@/bin/tool`.\n' >> "$root/harness/shell.md"
+  mkdir "$data" || return 1
+  CH_DATA=$data ch_run SessionStart startup "$root"
+  assert_contains "${CH_OUT[0]}" "Read \`$data/current/steps/one.md\`" "the startup text"
+  assert_not_contains "${CH_OUT[0]}" "$CH_QUOTES" "the startup text with a plain link"
+  CH_DATA=$data ch_run SubagentStart default "$root"
+  assert_contains "${CH_OUT[0]}" "Run \`$data/current/bin/tool\`." "what a subagent gets"
+  assert_not_contains "${CH_OUT[0]}" "$CH_QUOTES" "what a subagent gets with a plain link"
+}
+
+test_codex_hooks_name_the_plugin_by_its_folder_without_a_link() {
+  local root data
+  root=$(hook_plugin "$CODEX") || return 1
+  printf 'Run `@ROOT@/bin/tool`.\n' >> "$root/harness/shell.md"
+  mkdir -p "$TEST_TMP/taken/current/x" && printf 'x\n' > "$TEST_TMP/file" || return 1
+  for data in "" "$TEST_TMP/no such folder" "$TEST_TMP/file" "$TEST_TMP/taken"; do
+    CH_DATA=$data ch_run SessionStart startup "$root"
+    assert_contains "${CH_OUT[0]}" "Read \`$root/steps/one.md\`" "the startup text, PLUGIN_DATA=[$data]"
+    assert_contains "${CH_OUT[0]}" "$CH_QUOTES" "the quotes notice, PLUGIN_DATA=[$data]"
+    CH_DATA=$data ch_run SubagentStart default "$root"
+    assert_contains "${CH_OUT[0]}" "Run \`$root/bin/tool\`." "what a subagent gets, PLUGIN_DATA=[$data]"
+  done
+  assert_no_file "$TEST_TMP/no such folder"
+  assert_eq "x" "$(ls "$TEST_TMP/taken/current")" "a folder in the link's place"
 }
