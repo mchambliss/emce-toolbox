@@ -417,8 +417,8 @@ throwaway `codex exec` in a scratch repository, today.
 | `send_message_to_thread` needs the owner's explicit permission, and a request from another chat doesn't count. Under one grant, the coordinator sent every follow-up | The evidence, section 2 |
 | A worktree chat starts on a detached HEAD under `~/.codex/worktrees`. About a minute after `set_thread_archived`, the app removes the worktree, dirty or not, from disk and from `git worktree list`. It keeps tracked edits in a commit under `refs/codex/snapshots/`, but not ignored files. A branch survives. `git branch -d` refuses a branch while a worktree that git lists has it, even one whose folder is gone, until `git worktree prune` | Desktop spikes 2, section 4. Ran `git branch -d`, today, with git 2.56.1 |
 | The app's chat tools aren't in OpenAI's docs. Issues report the ones that act missing from some Desktop builds and contexts | [openai/codex#30233](https://github.com/openai/codex/issues/30233), [#40852](https://github.com/openai/codex/issues/40852), [#26907](https://github.com/openai/codex/issues/26907) |
-| A plugin's data folder is `~/.codex/plugins/data/<plugin>-<marketplace>/`, with no version in its name | Spike 12's cleanup |
-| A hook gets `PLUGIN_DATA`, can keep a link at `$PLUGIN_DATA/current` to the installed plugin, and gets the same `PLUGIN_DATA` after an update | `unverified`: task 1.1 checks it first. If not, the build stops there for the owner, since the rules would have to name each version's path, which goal 6 rules out |
+| With a root `plugin.json`, a plugin's data folder is `~/.codex/plugins/data/agent-plugins/<64 hex digits>`. Its name stayed through a version change, a reinstall, and the marketplace added again from another folder | Wave 2's task 1.1, a live check with a throwaway plugin |
+| A SessionStart hook gets `PLUGIN_DATA`, whose folder exists, can keep a link at `$PLUGIN_DATA/current` to the installed plugin, and gets the same `PLUGIN_DATA` after a version change. An update removes the old version's folder, so the link points at nothing until the next session's hook moves it. A version change needs the hooks trusted again, though their scripts are the same. Uninstalling leaves the data folder | Wave 2's task 1.1, a live check with a throwaway plugin |
 | The owner's go at kickoff still lets the coordinator message the streams after its chat is compacted | `unverified`: the live run checks it |
 
 ## Left to the builder
@@ -1132,14 +1132,13 @@ branch `codex`:
   codex plugin add emce-toolbox@emce-toolbox
   ```
 
-- Start one session, so the hook makes the link, then install the rules. Codex
-  loads rules when a session starts, so later sessions use them:
+- Start a session and ask it to run `review-check claude`. Until the rules are
+  installed, it fails with the command that installs them, with this install's
+  path: run that in a shell. The data folder's name is a hash, so the README
+  can't give the path itself. Codex loads rules when a session starts, so later
+  sessions use them.
 
-  ```sh
-  "${CODEX_HOME:-$HOME/.codex}/plugins/data/emce-toolbox-emce-toolbox/current/bin/codex-rules" > "${CODEX_HOME:-$HOME/.codex}/rules/emce-toolbox.rules"
-  ```
-
-- Update, then trust the hooks again if Codex asks. Run the rules command again
+- Update, then trust the hooks again: a new version changes their hash. Run the rules command again
   only when `review-check` names a rule that a new version added:
 
   ```sh
@@ -1149,8 +1148,6 @@ branch `codex`:
 
 - That parallel sessions run only in the desktop app, and that the coordinator
   asks at kickoff for leave to create and message the streams' chats.
-
-The data folder's name is the one task 1.1 finds.
 
 **`tests/codex-parallel-run.md`** is a brief that a Codex desktop chat follows, as
 the Desktop spikes did. It:
