@@ -4,6 +4,27 @@ Two reviewers each review a spec, a wave's outline or a finished branch. The
 outside reviewer is Gemini, and your own reviewer is Claude. You check what they
 find. Run every command from the working tree under review.
 
+## A review the owner asks for by itself
+
+Run the reviewers they name, or both, as "The first round" says, with these
+changes:
+
+- Commit nothing before it runs. The reviewers see the working tree as it stands.
+- For code, write the prompt with one of these rows, not the table below. Add
+  `--spec "<spec>"` if it has a spec. For a spec, use the table's spec rows.
+
+  | Scope | Command |
+  |---|---|
+  | The whole project | `review-prep tree` |
+  | Only its uncommitted changes | `review-prep tree --base HEAD` |
+  | The change from a branch it started from | `review-prep tree --base <branch it started from>` |
+
+- There is no ledger or handover: tell the owner the findings you checked, the
+  ones you declined and why, and any failure.
+- Fix nothing unless they ask. When they do, commit each fix by itself, by path,
+  as `findings.md` says. A fix in a file that also holds uncommitted changes
+  that aren't part of the fix stays uncommitted: tell the owner.
+
 ## The first round
 
 1. Check that the outside reviewer may run. On a `fail` line, your own reviewer
@@ -13,14 +34,14 @@ find. Run every command from the working tree under review.
    review-check agy
    ```
 
-2. Commit your work, then write the prompt:
+2. Commit your work, then write the prompt. A review of a spec being written or of
+   a build's branch always commits first:
 
    | Review | Command |
    |---|---|
    | A spec | `review-prep spec --doc "<spec>"` |
    | Wave `<n>`'s outline | `review-prep spec --doc "<spec>" --wave <n>` |
    | A branch | `review-prep branch --ledger "<ledger>"` |
-   | A branch with no ledger | `review-prep branch --base <branch it started from>`, and `--spec "<spec>"` if it has one |
 
    It prints `prompt=<path>`. `<folder>` below is that file's folder. On a `fail`
    line, fix what it names and run it again.
@@ -52,7 +73,8 @@ Read `findings.md`, in this file's folder, and follow it.
 
 1. Write `<folder>/review-<round>.md`. Don't run `review-prep`. It holds:
    - for a branch, the commits now under review, `<base>..<tip>`. `<base>` is what
-     `git merge-base <base branch> HEAD` prints. For a spec, its path;
+     `git merge-base <base branch> HEAD` prints. For a tree review,
+     the scope as the first prompt gave it. For a spec, its path;
    - each finding so far, and what was done about it;
    - a request to confirm the fixes, and to report only new `critical` or
      `must-fix` problems.
@@ -64,7 +86,10 @@ Read `findings.md`, in this file's folder, and follow it.
 
 3. Resume your own reviewer with `SendMessage` to the agent's id:
    `Read <folder>/review-<round>.md and follow it.` If that agent is gone, start a
-   fresh one with a new prompt from the command that made the first.
+   fresh one with a new prompt from the command that made the first, then the
+   same message. For a `tree --base` review, that command takes `--base` with
+   the start commit the first prompt names on its Scope line, so fixes committed
+   since stay in scope.
 
 4. Wait for whichever reviewers ran. Until then, change nothing in the working
    tree. In a build, add the new `Review <round>:` line to the ledger once they
@@ -78,9 +103,3 @@ failed. So does a review that says it couldn't read the work.
 - One failed: the other's review stands. Don't stop.
 - The handover or closing report quotes each failure. When both failed, it says
   that the work had no outside review.
-
-## A review the owner asks for by itself
-
-Run the reviewers they name, or both. There is no ledger or handover: tell them
-the findings you checked, the ones you declined and why, and any failure. Fix
-them only if they asked for that.

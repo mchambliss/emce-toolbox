@@ -145,16 +145,20 @@ check_rules() {
   done
 }
 
-# workspace_check: fails when the working tree's .agents/ holds hooks, MCP
-# servers or a plugin. agy runs their commands outside every sandbox, and no flag
-# or setting turns them off.
+# workspace_check: fails when any root that agy reads at the top of the working
+# tree holds hooks, MCP servers, a plugins.json or a plugin. agy runs their
+# commands outside every sandbox, and no flag or setting turns them off.
 workspace_check() {
-  local f
-  for f in .agents/hooks.json .agents/mcp_config.json; do
-    [ ! -e "$f" ] && [ ! -L "$f" ] || result "fail agy would run the commands in $TOP/$f outside its sandbox"
+  local root f
+  for root in .agents .agent _agents _agent; do
+    for f in "$root/hooks.json" "$root/mcp_config.json" "$root/plugins.json"; do
+      [ ! -e "$f" ] && [ ! -L "$f" ] || result "fail agy would run the commands in $TOP/$f outside its sandbox"
+    done
+    [ -e "$root/plugins" ] || [ -L "$root/plugins" ] || continue
+    f=$(find -H "$root/plugins" -mindepth 1 -maxdepth 1 -exec test -d {} \; -print 2> /dev/null) \
+      || result "fail cannot read $TOP/$root/plugins"
+    [ -z "$f" ] || result "fail agy would run the commands in $TOP/${f%%"$NL"*} outside its sandbox"
   done
-  f=$(find -H .agents/plugins -mindepth 1 -maxdepth 1 -exec test -d {} \; -print 2> /dev/null | head -n 1)
-  [ -z "$f" ] || result "fail agy would run the commands in $TOP/$f outside its sandbox"
 }
 
 reviewer_check() {
