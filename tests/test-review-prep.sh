@@ -625,7 +625,7 @@ test_review_prep_tree_of_the_whole_project() {
   # shellcheck disable=SC2086 # one file per word
   rp_holds "$PLUGIN" tree $RP_BRANCH_FILLS
   assert_eq "?? sub/new.txt" "$(git -C "$RP_REPO" status --porcelain --untracked-files=all)" "git status"
-  assert_eq "$(printf '.gitignore\nclaude-x')" "$(ls -A "$RP_REPO/.toolbox")" "files in .toolbox"
+  assert_eq "$(printf '.gitignore\nclaude-x')" "$(LC_ALL=C ls -A "$RP_REPO/.toolbox")" "files in .toolbox"
 
   git -C "$RP_REPO" checkout -q --detach
   rp_run tree
