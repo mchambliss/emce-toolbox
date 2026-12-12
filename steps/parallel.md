@@ -113,7 +113,10 @@ worktree would get the owner's changes.
   checkpoint. Start the turn's last message with the decision. The owner's phone
   hears of it only once every stream has stopped. Streams carry on with whatever doesn't depend on it.
 - **While a stream is busy,** keep one `schedule` timer, with `DurationSeconds` 1800
-  and `TimerCondition` `"any"`. When it fires, look for a stream that stopped early.
+  and `TimerCondition` `"any"`. A message cancels it, so set it again after each
+  one. A stream that `manage_subagents` lists as `waiting_for_dependents` waits for
+  its own agents or tasks, however old its `lastStepTime`: it hasn't stopped. When
+  the timer fires, look for a stream that stopped early.
   Message it. If it is dead, give the spare its work and the path of its worktree,
   which holds its branch, its ledger and any unfinished work.
 
@@ -122,8 +125,10 @@ worktree would get the owner's changes.
 1. In its report, read only what needs the owner's attention and the hand checks. Add
    both to the checkpoint.
 2. Update the table.
-3. To archive it, kill it with `manage_subagents`, then run
-   `git branch -d "<branch>"`, never `-D`. Archive it only if the owner allowed that, you have no more work
+3. To archive it, kill it with `manage_subagents`. That returns before
+   Antigravity deletes the worktree, so wait until `<worktree>` is gone. Then run
+   `git worktree prune` and `git branch -d "<branch>"`, never `-D`. Archive it
+   only if the owner allowed that, you have no more work
    for it, any report it owes is on `main`, and these print nothing but `!!` lines
    for ignored files that can be made again or are in `.toolbox/`. Archiving
    deletes them.
