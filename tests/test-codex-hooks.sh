@@ -147,6 +147,11 @@ test_codex_every_subagent_gets_the_agents_text() {
     # shellcheck disable=SC2086 # the list is split into its files
     assert_eq "$(hook_join $rest)" "${CH_OUT[0]}" "what a subagent gets without $gone"
   done
+  root=$(hook_plugin "$CODEX") || return 1
+  printf 'Run `@ROOT@/bin/tool`.\n' >> "$root/harness/shell.md"
+  ch_run SubagentStart default "$root"
+  assert_contains "${CH_OUT[0]}" "Run \`$root/bin/tool\`." "the plugin's path a subagent gets"
+  assert_not_contains "${CH_OUT[0]}" "@ROOT@" "a subagent's text, filled in"
 }
 
 test_codex_hooks_without_jq_or_any_tool() {
