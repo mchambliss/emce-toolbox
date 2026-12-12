@@ -697,6 +697,10 @@ test_agy_review_refuses_a_workspace_plugin() { ar_commands .agents/plugins/p/plu
 test_agy_review_refuses_a_workspace_plugin_with_its_manifest_in_a_folder() {
   ar_commands .agents/plugins/p/.antigravity-plugin/plugin.json .agents/plugins/p
 }
+test_agy_review_refuses_a_hidden_workspace_plugin() { ar_commands .agents/plugins/.p/plugin.json .agents/plugins/.p; }
+test_agy_review_refuses_a_workspace_plugin_named_with_two_dots() {
+  ar_commands .agents/plugins/..p/plugin.json .agents/plugins/..p
+}
 
 # Codex's marketplace file sits in .agents/plugins/, and agy loads nothing from it.
 test_agy_review_runs_beside_a_marketplace_file() {
