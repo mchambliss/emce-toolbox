@@ -1056,19 +1056,12 @@ gs_unplain() {
   perl -MText::ParseWords=shellwords -e '
     open my $in, "<", $ARGV[0] or die "$ARGV[0]: $!\n";
     my @rules = grep { @$_ } map { [/^prefix_rule\(pattern=\[(.*?)\]/ ? $1 =~ /"((?:[^"\\]|\\.)*)"/g : ()] } <$in>;
-    my %reads = map { $_ => 1 } qw(status log diff show rev-parse for-each-ref check-ignore merge-base);
+    our %reads = map { $_ => 1 } qw(status log diff show rev-parse for-each-ref check-ignore merge-base);
     while (my $command = <STDIN>) {
       chomp $command;
       my $script = $command =~ m{\b(review-check|claude-review|agy-review)\b};
-      unless ($script) {
-        next unless $command =~ /(?:^|[;&|] *|=\S* +)git( .*)?$/;
-        my @words = shellwords($1 // "");
-        shift @words, shift @words while @words && $words[0] =~ /^-[Cc]$/;
-        next unless @words;
-        my ($sub, $next) = @words;
-        next if $reads{$sub} || ($sub =~ /^(worktree|stash)$/ && ($next // "") eq "list")
-          || ($sub eq "branch" && grep { /^--(show-current|list)$/ } @words);
-      }
+      my $writes = grep { writes($_) } $command =~ /((?:"(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27|[^;&|"\x27])+)/g;
+      next unless $script || $writes;
       (my $bare = $command) =~ s/"(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27//g;
       $bare =~ s/<[a-z][a-z ]*>//g;
       my $why = $command =~ /^cd\b/ ? "starts with cd"
@@ -1087,6 +1080,16 @@ gs_unplain() {
         } @rules;
       }
       print "$why: $command\n" if $why;
+    }
+    # Whether a part of a joined command runs git, and writes.
+    sub writes {
+      return 0 unless $_[0] =~ /^\s*(?:[A-Za-z_]\w*=\S*\s+)*git(?:\s+(.*))?$/;
+      my @words = shellwords($1 // "");
+      shift @words, shift @words while @words && $words[0] =~ /^-[Cc]$/;
+      return 0 unless @words;
+      my ($sub, $next) = @words;
+      return !($reads{$sub} || ($sub =~ /^(worktree|stash)$/ && ($next // "") eq "list")
+        || ($sub eq "branch" && grep { /^--(show-current|list)$/ } @words));
     }' "$1"
 }
 
@@ -1130,14 +1133,20 @@ is joined to another: git commit -m a; git log
 is joined to another: git add a && git commit -m a
 matches no rule: git add a
 matches no rule: git rebase --continue
-matches no rule: <plugin>/bin/claude-review --check' "$(printf '%s\n' \
+matches no rule: <plugin>/bin/claude-review --check
+is joined to another: git status --short && git commit -m a
+is joined to another: git rev-parse HEAD; git stash push -m x
+runs git -C: git -C "<worktree>" log -1 && git commit -m a' "$(printf '%s\n' \
     'cd "<worktree>" && git commit -m a' 'git -C "<main checkout>" commit -m a' 'GIT_EDITOR=true git commit' \
     '"<plugin>/bin/review-check" claude' 'git commit -m "$(cat <message>)"' \
     '<plugin>/bin/review-check claude > "<folder>/log"' 'git commit -m a; git log' \
     'git add a && git commit -m a' 'git add a' 'git rebase --continue' '<plugin>/bin/claude-review --check' \
     'git commit -m "a; b > c"' 'git -c core.editor=true rebase --continue' '<plugin>/bin/review-check claude' \
     'git status --short' 'git -C "<worktree>" status' 'git worktree list' 'git stash list' \
-    'git branch --show-current' 'git' "lockf -k <lock> <command>" | gs_unplain "$TEST_TMP/rules")" "the findings"
+    'git branch --show-current' 'git' "lockf -k <lock> <command>" \
+    'git status --short && git commit -m a' 'git rev-parse HEAD; git stash push -m x' \
+    'git -C "<worktree>" log -1 && git commit -m a' 'git status --short && git log -1' \
+    'git commit -m "x && git status"' | gs_unplain "$TEST_TMP/rules")" "the findings"
 }
 
 # An ignored file in the worktree outlives every command of a build, from the
