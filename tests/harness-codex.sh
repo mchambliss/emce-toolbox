@@ -223,7 +223,7 @@ codex_transcript() {
 }
 
 # $reads is each file of a plugin that a command showed, whatever its exit code,
-# with no `..` in its path. A command names files from the folder of its last cd,
+# with no `.` or `..` in its path. A command names files from the folder of its last cd,
 # with any braces expanded, and shows one when its output holds the file's mark.
 # $answer is the session's last message.
 JUDGE_JQ='
@@ -240,6 +240,7 @@ def reads:
          | .paths += [$words[1:][] | expand | select(endswith(".md")) | if startswith("/") then . else "\($dir)/\(.)" end]
        end)
   | .paths[]
+  | gsub("/(\\./)+"; "/")
   | until(test("/[^/]+/\\.\\./") | not; sub("/[^/]+/\\.\\./"; "/"));
 [inputs | fromjson? | objects] as $ev
 | [$ev[] | select(.type == "item.completed") | .item] as $items

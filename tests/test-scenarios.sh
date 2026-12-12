@@ -631,6 +631,8 @@ test_codex_request_is_judged_by_the_files_its_commands_showed() {
     "$(cat "$PLUGIN/skills/brainstorm/SKILL.md" "$PLUGIN/steps/review.md")" | sx_judge brainstorm)" \
     "files named from the folder of a cd"
   assert_eq right "$(sx_plugin skills/brainstorm/../../steps/review.md | sx_judge review)" "a path as a skill names it"
+  assert_eq right "$(sx_cmd "'cd $SX_ROOT && cat ./steps/review.md'" 0 "$(cat "$PLUGIN/steps/review.md")" | sx_judge review)" \
+    "a path from ./"
   assert_contains "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin skills/diagnose/SKILL.md; } | sx_judge diagnose)" \
     "wrong: it started brainstorm"
   assert_contains "$({ sx_plugin skills/diagnose/SKILL.md 1; sx_end; } | sx_judge diagnose)" "wrong: it started nothing" \
