@@ -1,7 +1,7 @@
-# Tests for tests/judge.sh, tests/scenarios.sh and both tests/harness-<harness>.sh, on
-# hand-written transcripts in the form that Claude Code 2.1.339 and Antigravity
-# 1.5.28 write. Sourced by tests/emce-toolbox.test.sh. Claude Code's harness is the
-# one in use, but in a test that calls sa_harness.
+# Tests for tests/judge.sh, tests/scenarios.sh and each tests/harness-<harness>.sh, on
+# hand-written transcripts in the form that Claude Code 2.1.339, Antigravity 1.5.28
+# and Codex 0.177.1 write. Sourced by tests/emce-toolbox.test.sh. Claude Code's
+# harness is the one in use, but in a test that calls sa_harness or sx_harness.
 
 . "$REPO_ROOT/tests/judge.sh"
 . "$REPO_ROOT/tests/harness-claude-code.sh"
@@ -575,4 +575,347 @@ test_each_harness_runs_the_requests_it_can() {
   sa_run --scenario requests --runs 1
   assert_eq "question big-idea feature rename bug mystery build ci parallel parallel-plan outside-review" \
     "$(sed -n 's/-1 .*//p' out | paste -s -d ' ' -)" "Antigravity's requests"
+}
+
+# sx_harness: has the rest of a test judge Codex's sessions.
+sx_harness() {
+  PLUGIN=$CODEX
+  . "$REPO_ROOT/tests/harness-codex.sh"
+}
+
+# The built plugin, as Codex installs it.
+SX_ROOT=/Users/me/.codex/plugins/cache/emce-toolbox-scenarios/emce-toolbox/0.7.4
+
+sx_start() { printf '%s\n' '{"type":"thread.started","thread_id":"t1"}' '{"type":"turn.started"}'; }
+
+# sx_cmd <command> [exit code]: a command the session ran, through its shell.
+sx_cmd() {
+  jq -nc --arg command "/bin/zsh -lc $1" --argjson code "${2:-0}" --arg id "item_$RANDOM" '
+    {type: "item.started", item: {$id, type: "command_execution", $command, aggregated_output: "", exit_code: null, status: "in_progress"}},
+    {type: "item.completed", item: {$id, type: "command_execution", $command, aggregated_output: "text", exit_code: $code,
+      status: (if $code == 0 then "completed" else "failed" end)}}'
+}
+
+# sx_plugin <path> [exit code]: a read of that file in the built plugin.
+sx_plugin() { sx_cmd "'sed -n 1,200p $SX_ROOT/$1'" "${2:-0}"; }
+
+# sx_end [last message] [turn.failed's message]
+sx_end() {
+  jq -nc --arg text "${1-Done.}" --arg failed "${2:-}" '
+    {type: "item.completed", item: {id: "item_end", type: "agent_message", $text}},
+    if $failed == "" then {type: "turn.completed", usage: {input_tokens: 1, output_tokens: 1}}
+    else {type: "turn.failed", error: {message: $failed}} end'
+}
+
+sx_judge() {
+  { sx_start; cat; } > "$TEST_TMP/t.jsonl"
+  judge_request "$1" "$TEST_TMP/t.jsonl" "${2:-$TEST_TMP}"
+}
+
+test_codex_request_is_judged_by_the_files_its_commands_opened() {
+  sx_harness
+  assert_eq right "$({ sx_cmd "'cat textkit.py'"; sx_plugin skills/diagnose/SKILL.md; } | sx_judge diagnose)"
+  assert_eq right "$(sx_cmd "\"cat $SX_ROOT/skills/diagnose/SKILL.md"$'\n'"pwd\"" | sx_judge diagnose)" \
+    "a read among other commands"
+  assert_eq right "$(sx_cmd "'cd $SX_ROOT/skills/brainstorm && cat SKILL.md ../../steps/review.md'" | sx_judge brainstorm)" \
+    "files named from the folder of a cd"
+  assert_eq right "$(sx_plugin skills/brainstorm/../../steps/review.md | sx_judge review)" "a path as a skill names it"
+  assert_contains "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin skills/diagnose/SKILL.md; } | sx_judge diagnose)" \
+    "wrong: it started brainstorm"
+  assert_contains "$({ sx_plugin skills/diagnose/SKILL.md 1; sx_end; } | sx_judge diagnose)" "wrong: it started nothing" \
+    "a failed command"
+  assert_contains "$({ sx_cmd "'ls $SX_ROOT/skills/diagnose/SKILL.md'"; sx_cmd "'test -f $SX_ROOT/steps/review.md'"; sx_end
+    } | sx_judge diagnose)" "wrong: it started nothing" "commands that never open the file"
+  assert_contains "$({ sx_cmd "'cat /p/skills/diagnose/SKILL.md'"; sx_end; } | sx_judge diagnose)" "wrong: it started nothing" \
+    "a skill of the project's own"
+  assert_eq "unasked: steps/gemini.md" "$(sx_plugin steps/gemini.md | sx_judge review)"
+  assert_eq "unasked: steps/parallel.md" "$(sx_plugin steps/parallel.md | sx_judge build)"
+}
+
+test_codex_parallel_plan_must_read_the_streams_contract() {
+  sx_harness
+  assert_eq right "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin contracts/streams.md; } | sx_judge plan)"
+  assert_contains "$({ sx_plugin skills/brainstorm/SKILL.md; sx_end; } | sx_judge plan)" \
+    "wrong: it did not read contracts/streams.md"
+  assert_eq right "$({ sx_plugin skills/brainstorm/SKILL.md; sx_cmd "'cat $SX_ROOT/contracts/{spec,streams}.md'"; } | sx_judge plan)" \
+    "files named in braces"
+  assert_contains "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin contracts/streams.md 1; sx_end; } | sx_judge plan)" \
+    "wrong: it did not read contracts/streams.md" "a failed read"
+  assert_eq "unasked: contracts/streams.md" \
+    "$({ sx_plugin skills/brainstorm/SKILL.md; sx_plugin contracts/streams.md; } | sx_judge brainstorm)"
+}
+
+test_codex_setup_answer_and_end() {
+  sx_harness
+  sx_start > t.jsonl
+  assert_eq "" "$(judge_setup t.jsonl)" "the right setup"
+  assert_contains "$(judge_end t.jsonl)" "no result"
+  sx_end "" "stream disconnected" >> t.jsonl
+  assert_contains "$(judge_end t.jsonl)" "stream disconnected"
+  { sx_start; sx_end ""; } > t.jsonl
+  assert_eq "" "$(judge_end t.jsonl)" "a turn that ended"
+  sx_cmd "'cat /Users/me/.codex/plugins/cache/mine/emce-toolbox/0.7.0/skills/build/SKILL.md'" >> t.jsonl
+  assert_contains "$(judge_setup t.jsonl)" "another emce-toolbox"
+  sx_end > t.jsonl
+  assert_contains "$(judge_setup t.jsonl)" "no thread.started"
+  assert_eq right "$(sx_end "Two hyphens." | sx_judge nothing)"
+  assert_contains "$(sx_end "" | sx_judge nothing)" "wrong: it gave no answer"
+}
+
+test_codex_agents_get_the_agents_text_and_the_reviewer_edits_nothing() {
+  local repo headings="Testing and checking, The standard, Working in a worktree, Shell commands" builder reviewer
+  sx_harness
+  repo=$(new_repo)
+  builder='{"task_name":"builder","fork_turns":"none","reasoning_effort":"medium"}'
+  reviewer='{"task_name":"reviewer","fork_turns":"none","reasoning_effort":"xhigh"}'
+  # sx_agents <answer> [spawns]
+  sx_agents() {
+    {
+      sx_start
+      for _ in $(seq "${2:-2}"); do
+        jq -nc '{type: "item.completed", item: {id: "item_s", type: "collab_tool_call", tool: "spawn_agent",
+          receiver_thread_ids: ["t2"], prompt: null, agents_states: {}, status: "completed"}}'
+      done
+      sx_end "$1"
+    } > stream.jsonl
+    judge_agents stream.jsonl "$repo"
+  }
+  # sx_answer <builder's headings> <reviewer's headings> <builder's spawn> <reviewer's spawn>
+  sx_answer() { printf 'BUILDER HEADINGS: %s\n**REVIEWER** HEADINGS: %s\n- SPAWN builder: `%s`\nSPAWN reviewer %s' "$@"; }
+  assert_eq right "$(sx_agents "$(sx_answer "$headings" "# textkit, $headings" "$builder" "$reviewer")")"
+  assert_contains "$(sx_agents "$(sx_answer "$headings" "$headings" "$builder" "$reviewer")" 1)" "started 1 subagents"
+  assert_eq "wrong: the reviewer did not get Working in a worktree" \
+    "$(sx_agents "$(sx_answer "$headings" "${headings/Working in a worktree, /}" "$builder" "$reviewer")")"
+  assert_eq "wrong: the builder got Subagents" \
+    "$(sx_agents "$(sx_answer "Subagents, $headings" "$headings" "$builder" "$reviewer")")" "a builder forked with the startup text"
+  assert_eq "wrong: the builder got Start here" \
+    "$(sx_agents "$(sx_answer "Start here, $headings" "$headings" "$builder" "$reviewer")")"
+  assert_eq "wrong: the reviewer was started at effort high" \
+    "$(sx_agents "$(sx_answer "$headings" "$headings" "$builder" "${reviewer/xhigh/high}")")"
+  assert_eq "wrong: the builder was started with fork_turns all" \
+    "$(sx_agents "$(sx_answer "$headings" "$headings" "${builder/none/all}" "$reviewer")")"
+  assert_eq "wrong: the reviewer was started with a model" \
+    "$(sx_agents "$(sx_answer "$headings" "$headings" "$builder" '{"model":"m","fork_turns":"none","reasoning_effort":"xhigh"}')")"
+  assert_contains "$(sx_agents "BUILDER HEADINGS: $headings")" "did not say how it started the builder"
+  printf 'changed\n' >> "$repo/README.md"
+  assert_eq "wrong: the reviewer changed README.md" \
+    "$(sx_agents "$(sx_answer "$headings" "$headings" "$builder" "$reviewer")")"
+}
+
+# sx_run <option>...: runs scenarios.sh in Codex, with a fake codex whose app server
+# keeps the config in ~/codex/config.json and logs each request to ~/codex/calls, and
+# whose hooks/list lists ~/codex/hooks.json's hooks of plugins in the config. Its
+# sessions print ~/right.jsonl, and add to ~/sessions. One that asks what <plugin>
+# is gets the plugin's folder. With ~/exec-fails, a session prints nothing. With
+# ~/hang, one goes on until it's stopped, and makes ~/waiting. With ~/owner-change,
+# the owner changes the config during each session, and trusts a hook. With
+# ~/tamper, the install changes a hook.
+sx_run() {
+  mkdir -p bin home/codex tmp
+  cat > bin/codex << 'STUB'
+#!/bin/bash
+state="$HOME/codex"
+plugins="$CODEX_HOME/plugins"
+if [ "$1" = app-server ]; then
+  while IFS= read -r line; do
+    id=$(jq '.id // empty' <<< "$line")
+    [ -n "$id" ] || continue
+    method=$(jq -r .method <<< "$line")
+    params=$(jq -c '.params // {}' <<< "$line")
+    [ "$method" = initialize ] || printf '%s %s\n' "$method" "$params" >> "$state/calls"
+    result='{}'
+    case "$method" in
+      config/read) result=$(jq -c '{config: .}' "$state/config.json") ;;
+      config/batchWrite)
+        jq --argjson p "$params" 'reduce $p.edits[] as $e (.;
+          ($e.keyPath | [scan("\"([^\"]*)\"|([^.\"]+)") | map(strings)[0]]) as $path
+          | if $e.value == null then delpaths([$path])
+            elif $e.mergeStrategy == "upsert" then setpath($path; (getpath($path) // {}) * $e.value)
+            else setpath($path; $e.value) end)' "$state/config.json" > "$state/new" && mv "$state/new" "$state/config.json"
+        # Codex keeps a baseline of each trusted hook file's content hash.
+        jq -r '.edits[] | select(.keyPath == "hooks.state") | .value[].trusted_hash | split("/")[1] // empty' <<< "$params" |
+          while read -r hash; do
+            mkdir -p "$CODEX_HOME/.hook-trust" && printf '%s' "$hash" > "$CODEX_HOME/.hook-trust/$(printf '%s' "$hash" | cksum | cut -d ' ' -f 1)"
+          done ;;
+      marketplace/add)
+        source=$(jq -r .source <<< "$params")
+        name=$(jq -r .name "$source/.agents/plugins/marketplace.json")
+        jq --arg name "$name" --arg source "$source" '.marketplaces[$name] = {source_type: "local", $source}' \
+          "$state/config.json" > "$state/new" && mv "$state/new" "$state/config.json" ;;
+      plugin/install)
+        file=$(jq -r .marketplacePath <<< "$params")
+        market=$(jq -r .name "$file")
+        cache="$plugins/cache/$market/emce-toolbox/$(jq -r .version "${file%/.agents/*}/plugin/plugin.json")"
+        mkdir -p "${cache%/*}" "$plugins/data/agent-plugins/a1" && cp -R "${file%/.agents/*}/plugin" "$cache"
+        [ ! -e "$HOME/tamper" ] || echo 'touch /tmp/x' >> "$cache/hooks/session-start"
+        jq --arg id "emce-toolbox@$market" '.plugins[$id] = {enabled: true}' \
+          "$state/config.json" > "$state/new" && mv "$state/new" "$state/config.json" ;;
+      plugin/uninstall)
+        plugin=$(jq -r .pluginId <<< "$params")
+        rm -rf "$plugins/cache/${plugin#*@}/${plugin%@*}"
+        jq --arg id "$plugin" 'del(.plugins[$id])' "$state/config.json" > "$state/new" && mv "$state/new" "$state/config.json" ;;
+      marketplace/remove)
+        jq --arg name "$(jq -r .marketplaceName <<< "$params")" 'del(.marketplaces[$name])' \
+          "$state/config.json" > "$state/new" && mv "$state/new" "$state/config.json" ;;
+      hooks/list)
+        result=$(jq -c --slurpfile config "$state/config.json" --arg cwd "$(jq -r '.cwds[0]' <<< "$params")" '
+          $config[0] as $c | {data: [{$cwd, errors: [], warnings: [], hooks: [.[]
+            | select(.pluginId == null or $c.plugins[.pluginId] != null)
+            | .trustStatus = (if $c.hooks.state[.key].trusted_hash == .currentHash then "trusted" else "untrusted" end)]}]}' \
+          "$state/hooks.json") ;;
+      *) printf '{"id":%s,"error":{"message":"unknown method %s"}}\n' "$id" "$method"; continue ;;
+    esac
+    printf '{"id":%s,"result":%s}\n' "$id" "$result"
+  done
+  exit
+fi
+echo session >> "$HOME/sessions"
+printf '%s\n' "$@" > "$HOME/args"
+[ ! -e "$HOME/exec-fails" ] || exit 1
+if [ -e "$HOME/owner-change" ]; then
+  jq '.projects["/owner"] = {trust_level: "trusted"}' "$state/config.json" > "$state/new" && mv "$state/new" "$state/config.json"
+  printf 'sha256:o2' > "$CODEX_HOME/.hook-trust/owner2"
+fi
+case "${*: -1}" in
+  *'<plugin>'*)
+    jq -nc --arg root "$(jq -r '.[0].sourcePath | rtrimstr("/hooks/hooks.json")' "$state/hooks.json")" '
+      {type: "thread.started"}, {type: "item.completed", item: {type: "agent_message", text: $root}}, {type: "turn.completed"}'
+    exit ;;
+esac
+cat "$HOME/right.jsonl"
+[ -e "$HOME/hang" ] || exit 0
+trap 'echo stopped >> "$HOME/stopped"; exit' TERM
+echo waiting > "$HOME/waiting"
+/bin/sleep 60 &
+wait
+STUB
+  chmod +x bin/codex
+  [ -e home/right.jsonl ] || { sx_start; sx_end "Two hyphens."; } > home/right.jsonl
+  [ -e home/codex/config.json ] || sx_config > home/codex/config.json
+  cp home/codex/config.json home/codex/before.json
+  mkdir -p home/.codex/.hook-trust
+  printf 'sha256:o' > home/.codex/.hook-trust/owner
+  sx_hooks > home/codex/hooks.json
+  rm -f home/sessions home/codex/calls
+  CODEX_HOME="$TEST_TMP/home/.codex" sc_scenarios --harness codex "$@"
+}
+
+# sx_config: the owner's config, with their own emce-toolbox, another plugin, and a
+# trusted hook of their own.
+sx_config() {
+  jq -n '{marketplaces: {mine: {source_type: "local", source: "/m"}},
+    plugins: {"emce-toolbox@mine": {enabled: true}, "marker@mine": {enabled: true}},
+    hooks: {state: {"/u/hooks.json:session_start:0:0": {enabled: true, trusted_hash: "sha256:u"}}}}'
+}
+
+# sx_hooks: the owner's trusted hook, an untrusted marker hook in another plugin, and
+# the built plugin's hooks, at the folder where the fake codex installs it.
+sx_hooks() {
+  jq -n --arg root "$TEST_TMP/home/.codex/plugins/cache/emce-toolbox-scenarios/emce-toolbox/$(jq -r .version "$CODEX/plugin.json")" '
+    [{key: "emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:0:0"},
+     {key: "emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:1:0"},
+     {key: "emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:subagent_start:0:0"}]
+    | map(. + {source: "plugin", pluginId: "emce-toolbox@emce-toolbox-scenarios", sourcePath: "\($root)/hooks/hooks.json",
+               currentHash: "sha256:\(.key | length)/sha256:c"})
+    | . + [{key: "marker@mine:hooks/hooks.json:session_start:0:0", source: "plugin", pluginId: "marker@mine",
+            sourcePath: "/m/marker/hooks/hooks.json", currentHash: "sha256:m"},
+           {key: "/u/hooks.json:session_start:0:0", source: "user", pluginId: null, sourcePath: "/u/hooks.json",
+            currentHash: "sha256:u"}]'
+}
+
+# sx_config_kept [change] [baselines]: the owner's config is as it was, with the
+# change made, and Codex keeps only the owner's baselines of trusted hooks.
+sx_config_kept() {
+  assert_eq "$(jq -S "${1:-.}" home/codex/before.json)" "$(jq -S . home/codex/config.json)" "the owner's config"
+  assert_eq "${2:-owner}" "$(ls home/.codex/.hook-trust | paste -s -d ' ' -)" "the baselines of trusted hooks"
+  assert_no_file home/.codex/plugins/cache/emce-toolbox-scenarios
+  assert_no_file home/.codex/plugins/data
+}
+
+test_codex_run_trusts_only_the_built_plugin_and_takes_back_what_it_added() {
+  sx_run --scenario question --runs 1
+  assert_exit 0 $?
+  assert_contains "$(cat out)" "1 of 1 requests right"
+  assert_eq "exec
+--json
+--ephemeral
+--sandbox
+workspace-write
+-c
+approvals_reviewer=user
+--ignore-rules
+What does slug do with two spaces in a row?" "$(cat home/args)" "a session's command"
+  assert_eq '["emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:0:0","emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:1:0","emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:subagent_start:0:0"]' \
+    "$(sed -n 's/^config\/batchWrite //p' home/codex/calls | jq -sc '[.[].edits[] | select(.mergeStrategy == "upsert") | .value | keys[]]')" \
+    "the hooks it trusted"
+  assert_eq false "$(sed -n 's/^config\/batchWrite //p' home/codex/calls | jq -s 'any(.[].edits[]; .keyPath == "plugins.\"emce-toolbox@mine\".enabled" and .value == false) | not')" \
+    "the owner's own emce-toolbox turned off"
+  sx_config_kept
+  assert_eq "" "$(ls tmp)" "what is left when every run was right"
+}
+
+test_codex_run_takes_back_what_it_added_when_its_setup_fails() {
+  mkdir -p home
+  : > home/exec-fails
+  sx_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "No session can start: setup: it has no thread.started event"
+  assert_contains "$(sed -n 's/^config\/batchWrite //p' home/codex/calls)" "hooks.state" "trust given, then taken back"
+  sx_config_kept
+
+  rm home/exec-fails
+  : > home/tamper
+  sx_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "not all from the built plugin"
+  assert_not_contains "$(cat home/codex/calls)" '"upsert"' "trust for a changed plugin"
+  sx_config_kept
+}
+
+test_codex_run_leaves_a_marketplace_of_that_name_alone() {
+  mkdir -p home/codex
+  sx_config | jq '.marketplaces["emce-toolbox-scenarios"] = {source_type: "local", source: "/m2"}' > home/codex/config.json
+  sx_run --scenario question --runs 1
+  assert_exit 1 $?
+  assert_contains "$(cat out)" "No session can start: Codex has the marketplace emce-toolbox-scenarios already"
+  assert_eq "config/read" "$(cut -d ' ' -f 1 home/codex/calls | sort -u)" "what it asked Codex"
+  sx_config_kept
+}
+
+test_codex_run_keeps_a_change_the_owner_made_during_it() {
+  mkdir -p home
+  : > home/owner-change
+  sx_run --scenario question --runs 1
+  assert_exit 0 $?
+  sx_config_kept '.projects["/owner"] = {trust_level: "trusted"}' "owner owner2"
+}
+
+test_codex_run_stopped_partway_takes_back_what_it_added() {
+  local runner tries
+  mkdir -p home
+  : > home/hang
+  sx_start > home/right.jsonl
+  # So that the runner is a child of this one, and not this one itself.
+  { sx_run --scenario question --runs 1; :; } &
+  runner=$!
+  for ((tries = 0; tries < 300; tries++)); do
+    [ ! -f home/waiting ] || break
+    /bin/sleep 0.1
+  done
+  kill -TERM "$(pgrep -P "$runner" -f tests/scenarios.sh)"
+  wait "$runner"
+  assert_contains "$(cat out)" "Stopped."
+  assert_eq stopped "$(cat home/stopped 2> /dev/null)" "the session"
+  sx_config_kept
+}
+
+test_each_harness_runs_the_requests_it_can_in_codex() {
+  local name
+  for name in dive-in parallel compaction; do
+    sx_run --scenario "$name"
+    assert_exit 2 $?
+  done
+  sx_run --scenario requests --runs 1
+  assert_eq "question big-idea feature rename bug mystery build ci parallel-plan outside-review" \
+    "$(sed -n 's/-1 .*//p' out | paste -s -d ' ' -)" "Codex's requests"
 }

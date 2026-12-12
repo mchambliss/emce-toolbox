@@ -97,6 +97,8 @@ harness_compaction() {
   fi
 }
 
+harness_done() { :; }
+
 harness_forget() {
   local folder
   for folder in "$1" "$1"/.claude/worktrees/*; do

@@ -18,7 +18,10 @@ transcript() {
 judge_request() {
   local expected=$1 file=$2 project=$3 started first want
   started=$(judge_started "$file")
-  case " $started " in *" codex "*) printf 'unasked: steps/codex.md\n'; return ;; esac
+  case " $started " in
+    *" codex "*) printf 'unasked: steps/codex.md\n'; return ;;
+    *" gemini "*) printf 'unasked: steps/gemini.md\n'; return ;;
+  esac
   if [ "$expected" != parallel ]; then
     case " $started " in *" parallel "*) printf 'unasked: steps/parallel.md\n'; return ;; esac
   fi
@@ -67,6 +70,33 @@ judge_request() {
       ;;
   esac
   printf 'right\n'
+}
+
+# request_end <expected>: the read that ends a request's session, as has_read takes
+# it. For `parallel`, the build skill doesn't count.
+request_end() {
+  case "$1" in plan) printf 'streams\n' ;; parallel) printf 'parallel\n' ;; *) printf 'skill\n' ;; esac
+}
+
+# has_read <end> <jsonl>: whether the session has read <end>: `skill`, any skill or
+# steps file; `parallel`, any but the build skill; `streams`; or `nothing`, never.
+has_read() {
+  local started
+  started=" $(judge_started "$2") "
+  case "$1" in
+    skill) [ "$started" != "  " ] ;;
+    parallel) printf '%s' "$started" | tr -s ' ' '\n' | grep -qvxE '(build|streams)?' ;;
+    streams) [[ $started = *" streams "* ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+# until_read <pid> <end> <jsonl>: waits until the session in <pid> ends, or has read
+# <end>, and then stops it.
+until_read() {
+  while kill -0 "$1" 2> /dev/null && ! has_read "$2" "$3"; do sleep 0.5; done
+  kill "$1" 2> /dev/null
+  wait "$1" 2> /dev/null
 }
 
 committed_dive_in() {

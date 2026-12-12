@@ -49,10 +49,9 @@ harness_project() {
 }
 
 # agy_session <project> <stream> <prompt> <end>: runs a session until it ends, or has
-# read <end>: `skill`, any skill or steps file; `parallel`, any but the build skill;
-# `streams`; or `nothing`. Prints why it proves nothing, if so.
+# read <end>, as has_read takes it. Prints why it proves nothing, if so.
 agy_session() {
-  local project=$1 stream=$2 prompt=$3 end=$4 agy why
+  local project=$1 stream=$2 prompt=$3 end=$4 why
   : > "$stream"
   (
     cd "$project" || exit
@@ -60,32 +59,15 @@ agy_session() {
     run_clean agy -p "$prompt" --mode accept-edits --sandbox --output-format stream-json \
       --settings "$ROOT/settings.json" --print-timeout 15m
   ) < /dev/null > "$stream" 2> "$stream.err" &
-  agy=$!
-  while kill -0 "$agy" 2> /dev/null && ! has_read "$end" "$stream"; do sleep 0.5; done
-  kill "$agy" 2> /dev/null
-  wait "$agy" 2> /dev/null
+  until_read $! "$end" "$stream"
   why=$(judge_setup "$stream")
   [ -z "$why" ] || { printf 'setup: %s\n' "$why"; return; }
   has_read "$end" "$stream" || why=$(judge_end "$stream")
   [ -z "$why" ] || printf 'failed: %s\n' "$why"
 }
 
-# has_read <end> <jsonl>
-has_read() {
-  local started
-  started=" $(judge_started "$2") "
-  case "$1" in
-    skill) [ "$started" != "  " ] ;;
-    parallel) printf '%s' "$started" | tr -s ' ' '\n' | grep -qvxE '(build|streams)?' ;;
-    streams) [[ $started = *" streams "* ]] ;;
-    *) return 1 ;;
-  esac
-}
-
 harness_request() {
-  local project=$1 expected=$2 prompt=$4 end=skill
-  case "$expected" in plan) end=streams ;; parallel) end=parallel ;; esac
-  agy_session "$project" "$project.stream.jsonl" "$prompt" "$end"
+  agy_session "$1" "$1.stream.jsonl" "$4" "$(request_end "$2")"
 }
 
 harness_agents() {
@@ -96,6 +78,8 @@ harness_agents() {
 }
 
 harness_forget() { :; }
+
+harness_done() { :; }
 
 # $steps is what the session did, in order, and $reads is each file it read, with no
 # `..` in its path.

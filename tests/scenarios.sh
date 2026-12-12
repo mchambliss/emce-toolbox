@@ -4,7 +4,7 @@
 #
 # Usage: tests/scenarios.sh [--harness <harness>] [--scenario <name>] [--runs <n>]
 #                           [--jobs <n>]
-#   --harness   `claude-code` or `antigravity`. Default: claude-code
+#   --harness   `claude-code`, `antigravity` or `codex`. Default: claude-code
 #   --scenario  one request from the table below, `requests` for all of them,
 #               `agents`, or in Claude Code `compaction`. Default: everything
 #   --runs      how often to run each. Default: 2 for a request, 1 for the others
@@ -34,6 +34,8 @@
 #                                     nothing, if so
 #   harness_<scenario> <project>      runs another scenario, and prints its verdict
 #   harness_forget <project>          removes what its sessions saved elsewhere
+#   harness_done                      takes back what harness_ready changed outside
+#                                     $ROOT. Called once, however this script exits
 #   judge_setup, judge_end <jsonl>    print why a session proves nothing, if so
 #   judge_started <jsonl>             prints the names of the skills and steps files
 #                                     it started, and `streams`, in order
@@ -68,7 +70,7 @@ REQUEST_NAMES=$(printf '%s\n' "$REQUESTS" | cut -d '|' -f 1)
 HARNESS_OTHERS="agents compaction"
 
 usage() {
-  printf 'usage: %s [--harness claude-code | antigravity] [--scenario <name>] [--runs <n>] [--jobs <n>]\nscenarios: requests %s %s\n' \
+  printf 'usage: %s [--harness claude-code | antigravity | codex] [--scenario <name>] [--runs <n>] [--jobs <n>]\nscenarios: requests %s %s\n' \
     "$0" "$HARNESS_OTHERS" "$(printf '%s' "$REQUEST_NAMES" | tr '\n' ' ')" >&2
   exit 2
 }
@@ -85,7 +87,7 @@ while [ "$#" -gt 0 ]; do
   esac
   shift 2
 done
-case "$HARNESS" in claude-code | antigravity) . "$REPO_ROOT/tests/harness-$HARNESS.sh" ;; *) usage ;; esac
+case "$HARNESS" in claude-code | antigravity | codex) . "$REPO_ROOT/tests/harness-$HARNESS.sh" ;; *) usage ;; esac
 REQUEST_NAMES=$(printf '%s\n' "$REQUEST_NAMES" | grep -vFx -- "$HARNESS_SKIPS")
 case "$SCENARIOS" in
   "") SCENARIOS="$REQUEST_NAMES $HARNESS_OTHERS" ;;
@@ -105,10 +107,21 @@ PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '/\.claude/plugins/' | paste 
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/toolbox-scenarios.XXXXXX") && ROOT=$(cd "$ROOT" && pwd -P) || exit 2
 
+# finish: set REMOVE_ROOT to remove $ROOT, unless harness_done fails.
+REMOVE_ROOT=""
+finish() {
+  if ! harness_done; then
+    printf 'What it left is listed in %s\n' "$ROOT"
+    REMOVE_ROOT=""
+  fi
+  [ -z "$REMOVE_ROOT" ] || rm -rf "$ROOT"
+}
+trap finish EXIT
+
 PLUGIN="$ROOT/plugin"
 if ! built=$("$REPO_ROOT/tools/build" "$HARNESS" "$PLUGIN"); then
   printf '%s\n' "$built" >&2
-  rm -rf "$ROOT"
+  REMOVE_ROOT=1
   exit 2
 fi
 
@@ -174,7 +187,7 @@ EOF
 # environment.
 run_clean() {
   local var envs=(TERM=dumb)
-  for var in HOME USER PATH LANG TMPDIR; do
+  for var in HOME USER PATH LANG TMPDIR CODEX_HOME; do
     [ -z "${!var+set}" ] || envs+=("$var=${!var}")
   done
   exec env -i "${envs[@]}" perl -e 'alarm shift @ARGV; exec @ARGV or die' 900 "$@"
@@ -201,6 +214,14 @@ run() {
   harness_forget "$project"
 }
 
+stop() {
+  local job
+  for job in $(jobs -p); do kill -TERM -- "-$job" 2> /dev/null; done
+  printf 'Stopped. The transcripts are in %s\n' "$ROOT"
+  exit 130
+}
+trap stop INT TERM HUP
+
 why=$(harness_ready)
 if [ -n "$why" ]; then
   printf 'No session can start: %s\nWhat it left is in %s\nFAIL\n' "$why" "$ROOT"
@@ -209,13 +230,6 @@ fi
 
 # With job control, each run is a process group that stop can end as a whole.
 set -m
-stop() {
-  local job
-  for job in $(jobs -p); do kill -TERM -- "-$job" 2> /dev/null; done
-  printf 'Stopped. The transcripts are in %s\n' "$ROOT"
-  exit 130
-}
-trap stop INT TERM HUP
 
 started=""
 for scenario in $SCENARIOS; do
@@ -249,7 +263,7 @@ cost=$(total_cost "$ROOT"/*.stream.jsonl)
 [ -z "$cost" ] || printf 'Cost: %s\n' "$cost"
 
 if [ "$failed" = 0 ] && [ "$wrong" = 0 ]; then
-  rm -rf "$ROOT"
+  REMOVE_ROOT=1
 else
   printf 'The transcripts are in %s\n' "$ROOT"
 fi
