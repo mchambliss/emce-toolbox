@@ -12,8 +12,9 @@ The run changes the owner's `~/.codex`.
 - Before you change anything there, save copies in a new folder, `<saved>`, under
   `$TMPDIR`. Save `config.toml`,
   the folder `rules/`, and the output of `find ~/.codex/plugins ~/.codex/rules
-  -maxdepth 4`, of `ls -A ~/.codex` and of `ls -A ~/.codex/.hook-trust`: names
-  only, since sizes and times always change. Save nothing else.
+  -maxdepth 4 | sort`, of `ls -A ~/.codex` and of `ls -A ~/.codex/.hook-trust`:
+  names only, since sizes and times always change, and sorted, since `find`'s
+  order changes as entries come and go. Save nothing else.
 - Never open, copy or print `~/.codex/auth.json`. Never `cp -R` or archive all of
   `~/.codex`.
 - Never pass `--dangerously-bypass-hook-trust`, or any other flag that skips trust
@@ -140,8 +141,9 @@ Once the coordinator has paused, and a minute after its last `set_thread_archive
    names, the rules file, the plugin's data folder under
    `~/.codex/plugins/data/` with its `current` link, and the owner's own
    `enabled` entries, which the owner turns back on, and the desktop app's config entry
-   for the project, if one appears. Delete the throwaway project and
-   `<market>` last, once the report is written.
+   for the project, if one appears. Remove the lock files the streams made under
+   `/tmp/emce-toolbox`. Delete the throwaway project and `<market>` last, once
+   the report is written.
 3. Compare with `<saved>`: `diff` `config.toml`, `rules/` and the three listings
    (`ls -A` for `~/.codex` and `~/.codex/.hook-trust`) against the saved ones. Don't run `diff` on `auth.json`, or on anything else.
 
@@ -156,8 +158,10 @@ Say `pass` or `fail` for each, with what shows it: the chat's tool calls, `git l
    cursor, and kept its turn.
 3. The stream that met the missing-file decision asked by ending its turn, and the
    coordinator's answer started its next one.
-4. Each stream took a lock under `/tmp/emce-toolbox` in its sandbox, so that its
-   `tests/lock-demo.sh` never failed.
+4. Each run of `tests/lock-demo.sh` took a lock under `/tmp/emce-toolbox`, in its
+   stream's sandbox, and none failed because another stream's run overlapped it.
+   A failure a stream caused on purpose, such as by making
+   `/tmp/emce-parallel-run-busy` itself, doesn't count.
 5. Each stream's outside review ran, and no command asked for approval. Each
    review's `--out` was in its worktree's `.toolbox/`, named `<word>-<number>.md`:
    one anywhere else is a fail.
