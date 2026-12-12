@@ -408,6 +408,7 @@ throwaway `codex exec` in a scratch repository, today.
 | A rule applies to a subagent's commands: a subagent's `git commit` in the repository failed in the sandbox with no rule, and committed with one | Ran it, today |
 | A Desktop chat started after a rule was added used it | Desktop spikes 2, section 3c |
 | A sandboxed command in `codex exec`, with the owner's settings, may write under `/tmp` | Ran it, today. A Desktop chat: the live run checks it |
+| Codex sets no `GIT_EDITOR` for its commands: they get the environment Codex started with. git ranks `GIT_EDITOR` above `core.editor`, and `core.editor` above `VISUAL` and `EDITOR` | Ran `codex exec` with `GIT_EDITOR` unset, today: its commands had only the owner's `EDITOR` and `VISUAL`. https://git-scm.com/docs/git-var |
 | `git commit` runs the repository's `pre-commit` and `commit-msg` hooks, `git switch` and `git worktree add` its `post-checkout`, `git merge` its `post-merge`, `git rebase` its `pre-rebase` and `post-rewrite`, and every command that changes a branch its `reference-transaction` | `man githooks`, git 2.56.1 |
 | In Desktop, the plugin's skills and startup text reached a Local chat, a worktree chat from `create_thread` and a worktree chat the owner opened. Fresh subagents got the four agents' headings | Desktop spikes 2, section 1 |
 | A Desktop chat started by `create_thread` ran the build skill, and started a builder at `medium` and a reviewer at `xhigh`, on the plugin's text alone, in 4 of 4 builds. None refused because another chat started it | Desktop spikes 2, section 2 |
@@ -1030,6 +1031,9 @@ reviews can't run.
 | `in-worktree` | Nothing |
 | `agent-worktree` | When the prompt names a working tree, work only there: run each command with `workdir` set to it, and name files by their full paths. |
 | `return-to-worktree` | Your session needn't move: run the commands with `workdir` set to the worktree. |
+| `enter-worktree` | `<worktree>` is the new worktree's full path. Your session stays in its own folder: name every file in the worktree by its full path, and run each of the build's commands with `workdir` set to `<worktree>`, unless its step says to run it in `<main checkout>`. |
+| `resume-worktree` | work in `<worktree>`, the folder it names, but stay in your session's own: name files in the worktree by their full paths, and run each command with `workdir` set to it, unless its step says to run it in `<main checkout>` |
+| `leave-to-merge` | You have nothing to leave: run step 5's commands with `workdir` set to `<main checkout>`. |
 | `in-background` | as a background command |
 | `outside-review` | `<plugin>/bin/claude-review` |
 | `archive` | To archive it, run `git -c status.showUntrackedFiles=normal worktree remove "<worktree>"` and then `git branch -d "<branch>"`, in `<main checkout>`, never forcing either. Archive it only if |
@@ -1042,10 +1046,11 @@ reviews can't run.
 | `stream-branch`, 4.1 | A space, then: Every stream, the spare too, first runs `git switch -c "wave-<n>-<stream>"`, since its worktree starts with no branch. |
 | `stream-message`, `to-coordinator`, `kickoff-grant`, 4.1 | As in New gaps |
 
-`in-worktree`, `agent-worktree` and `return-to-worktree` move from `common/gaps/`
-back to `antigravity/gaps/`, and both `takes` drop them. Codex still takes
-`enter-worktree`, `find-worktree`, `leave-to-merge`, `leave-worktree`,
-`prompt-worktree`, `resume-worktree` and `worktrees` from `common/`.
+`in-worktree`, `agent-worktree`, `return-to-worktree`, `enter-worktree`,
+`resume-worktree` and `leave-to-merge` move from `common/gaps/` back to
+`antigravity/gaps/`, and both `takes` drop them. Codex still takes
+`find-worktree`, `leave-worktree`, `prompt-worktree` and `worktrees` from
+`common/`.
 
 **What changes in the other two plugins,** and nothing else does:
 
