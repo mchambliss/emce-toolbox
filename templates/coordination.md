@@ -37,9 +37,13 @@ Then take what is new on `main`, with the first command, or with the second if y
 already have commits:
 
 ```bash
-git merge --ff-only main
-git rebase main
+cd "<worktree>" && git merge --ff-only main
+cd "<worktree>" && git rebase main
 ```
+
+**Messages.** To message the coordinator, use `send_message`, to the session id
+in the first row of Streams. Work on something else while you wait. With
+nothing else left, end your turn.
 
 **Your outline.** A seam stream builds from its approved outline once woken. Any
 other stream writes its outline first:
@@ -49,7 +53,7 @@ other stream writes its outline first:
    streams contract on size or shared units, ask the coordinator before its review.
 2. Just before its review, commit it and take what is new on `main`, as above, so
    that the review sees every outline approved so far. Run the outside reviews on
-   it, with the prompt from `review-prep spec --doc "<outline>"`, and handle the
+   it, with the prompt from `cd "<worktree>" && review-prep spec --doc "<outline>"`, and handle the
    findings as for a spec.
 3. Ask the coordinator for approval. List what a spec's handover lists about its
    findings, and confirm that the outline stays in your scope. On approval, set its
@@ -86,9 +90,7 @@ the work you're given:
 - Decide what stays inside your own files, and record a ruling.
 - Message the coordinator about anything that reaches another stream's files, a
   shared interface or the spec. First run
-  `git show main:docs/build/coordination.md` again: your branch's copy is old. Then
-  use `send_message`, to the session id in the first row of Streams.
-- Work on something else while you wait. With nothing else left, end your turn.
+  `git show main:docs/build/coordination.md` again: your branch's copy is old.
 
 **Files**
 
@@ -96,7 +98,7 @@ the work you're given:
   Add to a shared file as the cut says.
 - The coordinator owns the spec and the rest of `docs/build/`. Your builders and
   reviewers read your branch's copy of the spec. So when the coordinator changes it,
-  and again before the branch review, commit your work and run `git rebase main`.
+  and again before the branch review, commit your work and run `cd "<worktree>" && git rebase main`.
   Do that only between groups: no builder or reviewer running, and every committed
   group with its `done` lines. A rebase changes commit hashes, so no group may be
   open across one.
@@ -109,8 +111,8 @@ Take a lock with `run_command`, in the background and outside the sandbox:
 
 | To | macOS | Linux |
 |---|---|---|
-| Run one command. It waits its turn | `lockf -k <lock> <command>` | `flock -o <lock> <command>` |
-| Hold it across several. It prints `held`, or exits at once if the lock is taken | `lockf -k -t 0 <lock> sh -c 'echo held; sleep 1800'` | `flock -n -o <lock> sh -c 'echo held; sleep 1800'` |
+| Run one command. It waits its turn | `cd "<worktree>" && lockf -k <lock> <command>` | `cd "<worktree>" && flock -o <lock> <command>` |
+| Hold it across several. It prints `held`, or exits at once if the lock is taken | `cd "<worktree>" && lockf -k -t 0 <lock> sh -c 'echo held; sleep 1800'` | `cd "<worktree>" && flock -n -o <lock> sh -c 'echo held; sleep 1800'` |
 
 A held lock is yours for 30 minutes. Stop the command as soon as you're done.
 
@@ -119,33 +121,34 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
 1. Commit your report. Then this must print nothing:
 
    ```bash
-   git status --short --untracked-files=normal
+   cd "<worktree>" && git status --short --untracked-files=normal
    ```
 
 2. Take in what is new. On a conflict you can't resolve with certainty, run
-   `git rebase --abort` and message the coordinator.
+   `cd "<worktree>" && git rebase --abort` and message the coordinator.
 
    ```bash
-   git rebase main
+   cd "<worktree>" && git rebase main
    ```
 
-   If it took in new commits, run the tests for your changes again.
+   If it took in changes outside `docs/build/`, run the tests for your changes
+   again.
 
 3. Compare the files you changed with what you may touch. Ask the coordinator about
    any other.
 
    ```bash
-   git diff --name-only --no-renames main...HEAD
+   cd "<worktree>" && git diff --name-only --no-renames main...HEAD
    ```
 
 4. You have nothing to leave: merge from the worktree, with these.
-5. Check that this prints `main`:
+5. Check that this, run in `<main checkout>`, prints `main`:
 
    ```bash
    git -C "<main checkout>" branch --show-current
    ```
 
-   Only then merge:
+   Only then merge there:
 
    ```bash
    git -C "<main checkout>" merge --ff-only --no-overwrite-ignore "<branch>"
@@ -162,15 +165,16 @@ gets its own branch review first. Name its groups in that review, and the other
 groups in the last one:
 
 ```bash
-review-prep branch --ledger "<ledger>" --part "<groups>"
+cd "<worktree>" && review-prep branch --ledger "<ledger>" --part "<groups>"
 ```
 
 **When the coordinator asks for a follow-up,** there is no branch review and no
-report. Give it to a builder, and have it reviewed by one `reviewer`
-agent, with the prompt from this command. Handle its findings as for a group.
+report. Give it to a builder, and have it reviewed by one
+`reviewer` agent, with the prompt from this command. Handle its
+findings as for a group.
 
 ```bash
-review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
+cd "<worktree>" && review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
 ```
 
 Merge as above, and put what the owner must know in your message.

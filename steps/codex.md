@@ -14,14 +14,14 @@ Start it with the others, from the working tree,
 with `run_command`, in the background and outside the sandbox:
 
 ```bash
-cd "<worktree>" && codex exec -c sandbox_mode="read-only" -o "<folder>/codex-1.md" - < "<prompt>" > /dev/null 2> "<folder>/codex-1.log"
+cd "<worktree>" && codex exec --sandbox read-only -c approvals_reviewer="user" --ignore-rules -o "<folder>/codex-1.md" - < "<prompt>" > /dev/null 2> "<folder>/codex-1.log"
 ```
 
 Its review is in `codex-1.md`. A later round resumes it, with the id on the
 `session id:` line of `codex-1.log`:
 
 ```bash
-cd "<worktree>" && codex exec resume -c sandbox_mode="read-only" -o "<folder>/codex-<round>.md" <session id> - < "<folder>/review-<round>.md" > /dev/null 2> "<folder>/codex-<round>.log"
+cd "<worktree>" && codex exec --sandbox read-only -c approvals_reviewer="user" --ignore-rules resume -o "<folder>/codex-<round>.md" <session id> - < "<folder>/review-<round>.md" > /dev/null 2> "<folder>/codex-<round>.log"
 ```
 
 Codex failed when `review-check codex` prints a `fail` line, its command exits

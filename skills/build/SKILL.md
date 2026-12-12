@@ -27,7 +27,22 @@ lines.
 2. Read the spec. Its status must be `approved` or `dive in`. For a wave, that is
    the status of the wave's outline. Otherwise stop, and ask the owner whether it
    is approved. For an outline, read the spec it builds on too.
-3. Make a worktree, unless the session is already in one. It gets only what is
+3. If the session is already in a worktree with no branch, find the branch the
+   worktree started from. This lists the local branches at its commit:
+
+   ```bash
+   cd "<worktree>" && git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads/
+   ```
+
+   With exactly one, that branch is the ledger's `Base:`. With none or several,
+   ask the owner which branch the worktree started from. Then make the build's
+   branch there, and the ledger's `Worktree:` is `already here`:
+
+   ```bash
+   cd "<worktree>" && git switch -c "<name>"
+   ```
+
+4. Make a worktree, unless the session is already in one. It gets only what is
    committed, so if the spec has uncommitted changes, commit that file and no other.
    Then, from the repository's top folder:
 
@@ -54,14 +69,14 @@ lines.
    or local settings. Set it up as the project's docs say. If the main checkout has
    a `.worktreeinclude`, copy the ignored files it names.
 
-4. At the top of the working tree, make the ledger's folder and have git ignore it.
+5. At the top of the working tree, make the ledger's folder and have git ignore it.
    Then start the ledger.
 
    ```bash
    cd "<worktree>" && mkdir -p ".toolbox/<name>" && printf '*\n' > .toolbox/.gitignore
    ```
 
-5. Run the project's full check, unless a passing run on this code is already in
+6. Run the project's full check, unless a passing run on this code is already in
    this conversation. Send its output to a log, and read only what failed:
 
    ```bash

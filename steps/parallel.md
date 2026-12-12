@@ -146,7 +146,12 @@ worktree would get the owner's changes.
 1. When every stream has merged, ask one with nothing left to do, such as the spare,
    to run the full check on `main`. A fix for what it finds is a follow-up. Once
    none is left, archive each stream that is still open, the spare too, as above.
-2. If another wave follows, cut it from its sketch in the spec, by the streams
+2. If another wave follows, replace the finished wave's cut in the spec with its
+   summary, by the streams contract. Git keeps the full cut. Only the cut shrinks:
+   the design, the decisions and all that streams share stay. First move out of
+   the cut anything a later wave still needs, such as a shared rule or a hazard a
+   stream found.
+3. If another wave follows, cut it from its sketch in the spec, by the streams
    contract, with what earlier waves built. Write its seam outlines with it. Commit
    them, and have them reviewed as `review.md`, from this file's folder, says, with
    this prompt:
@@ -155,9 +160,9 @@ worktree would get the owner's changes.
    review-prep spec --doc "<spec>" --wave <n>
    ```
 
-3. Complete the checkpoint, with the result of that check. Add what a spec's
+4. Complete the checkpoint, with the result of that check. Add what a spec's
    handover lists about the findings of the cut's review.
-4. Notify the owner, wake nothing, and wait. Their answer starts the next kickoff.
+5. Notify the owner, wake nothing, and wait. Their answer starts the next kickoff.
 
 ## After a compaction, or as a new coordinator
 
