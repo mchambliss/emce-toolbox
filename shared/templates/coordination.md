@@ -128,7 +128,8 @@ A held lock is yours for 30 minutes. Stop the command as soon as you're done.
    {{in-worktree}}git rebase main
    ```
 
-   If it took in new commits, run the tests for your changes again.
+   If it took in changes outside `docs/build/`, run the tests for your changes
+   again.
 
 3. Compare the files you changed with what you may touch. Ask the coordinator about
    any other.
