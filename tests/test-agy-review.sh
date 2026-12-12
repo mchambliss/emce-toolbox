@@ -655,14 +655,15 @@ test_agy_review_refuses_an_out_named_as_no_review_is() {
 # review then reads other text, and writes only where it checked.
 test_agy_review_writes_where_it_checked() {
   ar_setup || return 0
-  STUB_AGY_DURING=$(out_swap "$AR_DIR" gemini-1.md) || { _fail out_swap; return 0; }
+  STUB_AGY_DURING=$(out_swap "$AR_DIR" gemini-1.md '{"conversation_id":"conv-1","status":"SUCCESS","response":"Swapped.","num_turns":1}') ||
+    { _fail out_swap; return 0; }
   export STUB_AGY_DURING
   ar_review
-  ar_expect_fail "fail bad agy output: not JSON"
-  assert_eq "" "$(cat "$TEST_TMP/moved-file")" "the review"
+  ar_expect_ok "ok conversation=conv-1"
+  assert_eq Swapped. "$(cat "$TEST_TMP/moved-file")" "the review"
   assert_eq conv-1 "$(jq -r .conversation_id "$TEST_TMP/moved-folder/gemini-1.json")" "agy's JSON"
-  assert_eq "fail bad agy output: not JSON" "$(tail -n 1 "$TEST_TMP/moved-folder/gemini-1.log")" "the log's last line"
-  out_kept "$AR_DIR"
+  assert_eq "ok conversation=conv-1" "$(tail -n 1 "$TEST_TMP/moved-folder/gemini-1.log")" "the log's last line"
+  out_kept "$AR_DIR" gemini-1.json
 }
 
 # A copy of the reply where a sandboxed command can write could become a link.

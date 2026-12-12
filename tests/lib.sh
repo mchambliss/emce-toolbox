@@ -95,13 +95,16 @@ out_escape() {
   esac
 }
 
-# out_swap <review folder> <review file>: prints a command that moves the review
-# file to $TEST_TMP/moved-file and links its name to $TEST_TMP/outside/mine.md,
-# which holds "mine", then moves the folder to $TEST_TMP/moved-folder and links
-# its name to $TEST_TMP/outside.
+# out_swap <review folder> <review file> <reply JSON>: prints a command that
+# moves the review file to $TEST_TMP/moved-file and links its name to
+# $TEST_TMP/outside/mine.md, which holds "mine", then moves the folder to
+# $TEST_TMP/moved-folder and links its name to $TEST_TMP/outside. There, the
+# reply JSON is under the review's .json name, and the review's name is a link
+# to mine.md, so a review that reads the reply by path reaches a write.
 out_swap() {
   local outside="$TEST_TMP/outside"
-  mkdir -p "$outside" && printf 'mine\n' > "$outside/mine.md" || return 1
+  mkdir -p "$outside" && printf 'mine\n' > "$outside/mine.md" &&
+    printf '%s\n' "$3" > "$outside/${2%.md}.json" && ln -s "$outside/mine.md" "$outside/$2" || return 1
   printf 'mv %q %q && ln -s %q %q && mv %q %q && ln -s %q %q\n' \
     "$1/$2" "$TEST_TMP/moved-file" "$outside/mine.md" "$1/$2" \
     "$1" "$TEST_TMP/moved-folder" "$outside" "$1"
@@ -115,11 +118,11 @@ fake_linked_mktemp() {
   fake_command mktemp "ln -s '$TEST_TMP/outside/mine.md' '$TEST_TMP/copy' && printf '%s\n' '$TEST_TMP/copy'"
 }
 
-# out_kept <review folder>: fails unless $TEST_TMP/outside holds no file but
-# mine.md, as it was, and a prompt that out_escape moved there, and the working
-# tree's top no review file.
+# out_kept <review folder> [<reply JSON's name>]: fails unless $TEST_TMP/outside
+# holds no file but mine.md, as it was, a prompt that out_escape moved there and
+# the reply that out_swap put there, and the working tree's top no review file.
 out_kept() {
-  assert_eq "" "$(find "$TEST_TMP/outside" -type f ! -name mine.md ! -name prompt-1.md)" "the files outside"
+  assert_eq "" "$(find "$TEST_TMP/outside" -type f ! -name mine.md ! -name prompt-1.md ! -name "${2:-prompt-1.md}")" "the files outside"
   assert_eq mine "$(cat "$TEST_TMP/outside/mine.md")" "the file outside"
   assert_eq "" "$(cd "$1/../.." && ls review-1.* 2> /dev/null)" "review files at the working tree's top"
 }

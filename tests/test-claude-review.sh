@@ -399,14 +399,15 @@ test_claude_review_refuses_an_out_named_as_no_review_is() {
 # review then reads other text, and writes only where it checked.
 test_claude_review_writes_where_it_checked() {
   cr_setup || return 0
-  STUB_CLAUDE_DURING=$(out_swap "$CR_DIR" claude-1.md) || { _fail out_swap; return 0; }
+  STUB_CLAUDE_DURING=$(out_swap "$CR_DIR" claude-1.md '{"is_error":false,"session_id":"conv-1","result":"Swapped."}') ||
+    { _fail out_swap; return 0; }
   export STUB_CLAUDE_DURING
   cr_review
-  cr_expect_fail "fail bad claude output: not JSON"
-  assert_eq "" "$(cat "$TEST_TMP/moved-file")" "the review"
+  cr_expect_ok "ok conversation=conv-1"
+  assert_eq Swapped. "$(cat "$TEST_TMP/moved-file")" "the review"
   assert_eq conv-1 "$(jq -r .session_id "$TEST_TMP/moved-folder/claude-1.json")" "claude's JSON"
-  assert_eq "fail bad claude output: not JSON" "$(tail -n 1 "$TEST_TMP/moved-folder/claude-1.log")" "the log's last line"
-  out_kept "$CR_DIR"
+  assert_eq "ok conversation=conv-1" "$(tail -n 1 "$TEST_TMP/moved-folder/claude-1.log")" "the log's last line"
+  out_kept "$CR_DIR" claude-1.json
 }
 
 # A copy of the reply where a sandboxed command can write could become a link.
