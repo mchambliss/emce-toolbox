@@ -330,7 +330,7 @@ No plugin text changes, so no version is raised, and nothing is released.
 
 | Input | Test |
 |---|---|
-| Only `\n` ends a line. Python's `splitlines()` also splits at `\r`, `\f`, ` ` and others | 1.1: shared Markdown with `\r`, `\f` and ` ` inside lines around gaps comes out with only the gaps changed |
+| Only `\n` ends a line. Python's `splitlines()` also splits at `\r`, `\f`, `\u2028` and others | 1.1: shared Markdown with `\r`, `\f` and `\u2028` inside lines around gaps comes out with only the gaps changed |
 | Space means ASCII space. In Python, `\S` and `strip()` on text count a no-break space as space | 1.1: a fill line of only a no-break space is indented, and a lone gap with a no-break space beside it keeps its line |
 | Text that isn't ASCII passes through unchanged | 1.1: an em dash and an accented letter, in shared Markdown and in a fill |
 | A new out that ends in `/`. Today `tools/build one newdir/` builds into `./newdir`, while Python's `os.path.basename('newdir/')` is empty | 1.1: that build makes `newdir` and prints its full path |
