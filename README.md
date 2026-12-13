@@ -214,6 +214,7 @@ Change it there, since an update replaces what is installed.
 | `claude-code/` | What only Claude Code's plugin holds |
 | `antigravity/` | What only Antigravity's plugin holds |
 | `codex/` | What only Codex's plugin holds |
+| `gaps.toml` | Each harness's words for each gap, `{{<name>}}`, in the shared text |
 | `tools/` | `build` makes a plugin in `.build/`, and `release` commits one to the branch it's installed from |
 | `tests/` | The tests |
 

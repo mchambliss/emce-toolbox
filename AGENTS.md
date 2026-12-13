@@ -11,7 +11,7 @@ that loads it.
 | `shared/` | What every harness's plugin holds, laid out as in a built plugin |
 | `common/` | What two harnesses need and the third doesn't, laid out as in a built plugin |
 | `<harness>/plugin/` | What only that harness's plugin holds, laid out the same way |
-| `<harness>/gaps/` | That harness's words for each gap in the shared text |
+| `gaps.toml` | Each harness's words for each gap in the shared text |
 | `<harness>/build.toml` | How that harness's plugin is built and released, in TOML 1.0. Each key is optional, and no other is allowed: `branch`, the branch it is released on, when that isn't the harness's name; `takes`, a list of the paths under `common/` that it takes; and `forms`, what it says in place of each shared form |
 | `tools/` | The scripts that build and release |
 | `tests/` | The tests, which check the built plugins |
@@ -28,12 +28,13 @@ that loads it.
   a folder of the branch's name.
 - `tools/build` makes a harness's plugin from `shared/` and `<harness>/plugin/`,
   with the forms written and the gaps filled in, plus the files of `common/` that
-  the `takes` of `<harness>/build.toml` names, `README.md` and `LICENSE`. A taken
-  `gaps/<name>.md` fills that gap instead. It fails when `<harness>/build.toml` is
-  missing or holds what it can't use, when both folders hold the same file, when
+  the `takes` of `<harness>/build.toml` names, `README.md` and `LICENSE`. It fails
+  when `<harness>/build.toml` is missing or holds what it can't use, when
+  `gaps.toml` holds what it can't use, when both folders hold the same file, when
   `takes` names a path `common/` doesn't hold, when a taken file is also in
-  `shared/` or `<harness>/plugin/`, when a gap has two fills, when a taken fill
-  fills no gap, and when taken Markdown has an unfilled gap or a stray `{{`.
+  `shared/` or `<harness>/plugin/`, when a harness has a fill for a gap that its
+  text doesn't have, and when shared or taken Markdown has an unfilled gap or a
+  stray `{{`.
 - Never edit a built plugin. Change its source, and build again.
 - In the sections after this one, a plugin's file goes by its path in a built
   plugin.
@@ -55,9 +56,12 @@ only one harness has, the others would miss it.
 
 - A gap is `{{<name>}}` in a Markdown file in `shared/`, or in a taken Markdown file
   of `common/`. Its name has lowercase letters, digits and hyphens.
-- In every harness, `<harness>/gaps/<name>.md` holds the words that fill it, or a
-  taken `common/gaps/<name>.md` does. The build fails when a gap has no such file,
-  or a file has no gap.
+- `gaps.toml`, in TOML 1.0, has a table for each gap, `[<name>]`. Each key in it
+  names a harness, or several joined by `, `, such as `"antigravity, codex"`. Its
+  text, less one final line break, fills the gap there.
+- Every harness whose shared or taken Markdown has the gap is named once in its
+  table, even when its fill is empty, and no other harness is. The build fails
+  otherwise, and fails every harness when `gaps.toml` holds anything else.
 - Any other `{{` in that Markdown fails the build too.
 - A gap holds only what a harness forces: a tool, a command, a path or a setting.
   The rule around it stays in the shared text.
@@ -70,7 +74,7 @@ A form is how shared Markdown names a plugin's file, skill or agent. Claude Code
 build leaves forms alone. Each `{ from = '…', to = '…' }` in the `forms` of another
 harness's `build.toml` is a form and what the build writes instead, in their
 order. Each is on one line, and its `from` and `to` are each one line of text. The
-build leaves the words in a gap's file alone. Codex's `forms` write
+build leaves the words that fill a gap alone. Codex's `forms` write
 `${CLAUDE_PLUGIN_ROOT}/`, the plugin's agents and its `bin/` scripts as its own
 paths and words, and then `git -C "<main checkout>" ` as `git `, since its commands
 run with `workdir` set. Antigravity's `forms` write `${CLAUDE_PLUGIN_ROOT}/` and `@ROOT@/`,

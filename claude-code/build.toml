@@ -1,10 +1,5 @@
 takes = [
   'bin/agy-review',
-  'gaps/locks.md',
-  'gaps/reviewer-effort.md',
-  'gaps/third-name.md',
-  'gaps/third.md',
-  'gaps/told.md',
   'lib/codex-check.sh',
   'lib/startup.sh',
   'steps/codex.md',

@@ -1,0 +1,361 @@
+[agent-worktree]
+claude-code = ''
+antigravity = '''
+When the prompt names a working tree, work only there: start each command with
+`cd "<worktree>" && `, and name files by their full paths.
+'''
+codex = '''
+When the prompt names a working tree, work only there: run each command with
+`workdir` set to it, and name files by their full paths.
+'''
+
+[archive]
+claude-code = 'Then archive it with `archive_session`.'
+antigravity = '''
+Then, to archive it, kill it with `manage_subagents`. That returns before
+Antigravity deletes the worktree, so wait until `<worktree>` is gone. Then run
+`git worktree prune` and `git branch -d "<branch>"`, never `-D`.
+'''
+codex = '''
+Then, to archive it, call `set_thread_archived` on its chat. That returns before
+the app removes `<worktree>`, about a minute later, from disk and from
+`git worktree list`: wait until neither shows it. Then run
+`git branch -d "<branch>"` in `<main checkout>`, never `-D`. If either still
+shows it after 5 minutes, leave the branch, and note it in the checkpoint.
+'''
+
+[before-start]
+claude-code = '''
+The app refuses to start a session in a turn that
+the owner didn't start.
+'''
+antigravity = '''
+Just before step 4, check that
+`git status --short --untracked-files=normal` prints nothing again: a stream's
+worktree would get the owner's changes.
+'''
+codex = ''
+
+[builder-settings]
+claude-code = '''
+model: opus
+effort: high
+disallowedTools: Agent
+'''
+antigravity = '''
+mainAgent: false
+subagent: true
+tools:
+  - read_file
+  - edit_file
+  - write_file
+  - run_command
+  - manage_task
+  - search_web
+  - send_message
+'''
+codex = ''
+
+[edit-tool]
+claude-code = 'the Edit tool'
+antigravity = '`edit_file`'
+codex = '`apply_patch`'
+
+[enter-worktree]
+claude-code = '''
+Call `EnterWorktree` with its path. Don't let that tool create the worktree: it
+can start from the remote's branch, without your local commits.
+'''
+antigravity = '''
+`<worktree>` is the new worktree's full path. Your session stays in its own
+folder, so name every file in the worktree by its full path.
+'''
+codex = '''
+`<worktree>` is the new worktree's full path. Your session stays in its own
+folder: name every file in the worktree by its full path, and run each of the
+build's commands with `workdir` set to `<worktree>`, unless its step says to run
+it in `<main checkout>`.
+'''
+
+[find-worktree]
+claude-code = 'which a later session enters with `EnterWorktree`'
+"antigravity, codex" = '''`<worktree>`, the path that `git worktree list` gives for the build's branch'''
+
+[ignore-worktrees]
+claude-code = '''printf '\n.claude/worktrees/\n' >> "$(git rev-parse --git-path info/exclude)"'''
+antigravity = '''printf '\n.worktrees/\n' >> "$(git rev-parse --git-path info/exclude)"'''
+codex = '''mkdir -p .worktrees && printf '\n*\n' >> .worktrees/.gitignore'''
+
+[in-background]
+claude-code = '''with the Bash tool's `run_in_background`'''
+antigravity = 'with `run_command`, in the background and outside the sandbox'
+codex = 'as a background command'
+
+[in-worktree]
+claude-code = ''
+antigravity = 'cd "<worktree>" && '
+codex = ''
+
+[kickoff-grant]
+claude-code = ''
+antigravity = ''
+codex = '''
+ It also lets you create the wave's chats, and send them assignments,
+decisions and follow-ups until the pause.
+'''
+
+[leave-to-merge]
+claude-code = '''
+Call `ExitWorktree` with `keep`. It does nothing in a session that didn't come in
+   with `EnterWorktree`. If it took you out, go back with `EnterWorktree` before any
+   more work on the branch, such as when `main` moved.
+'''
+antigravity = 'You have nothing to leave: merge from the worktree, with these.'
+codex = '''
+You have nothing to leave: run step 5's commands with `workdir` set to
+   `<main checkout>`.
+'''
+
+[leave-worktree]
+claude-code = '''
+Call `ExitWorktree` with `keep`. It does nothing in a session that didn't come in
+   with `EnterWorktree`. Such a session stays in the worktree.
+'''
+"antigravity, codex" = '''
+Go on from your session's own folder. It was never in the worktree, unless it
+   started there. Such a session stays in the worktree.
+'''
+
+[locks]
+"claude-code, antigravity" = '~/.local/state/emce-toolbox'
+codex = '/tmp/emce-toolbox'
+
+[message]
+claude-code = 'SendMessage'
+antigravity = 'send_message'
+codex = 'followup_task'
+
+[notify]
+claude-code = '''
+Send one `PushNotification` under 200 characters that starts with the
+decision.
+'''
+antigravity = '''
+Start the turn's last message with the decision. The owner's phone
+hears of it only once every stream has stopped.
+'''
+codex = 'Start your next message to the owner with the decision.'
+
+[notify-check]
+claude-code = '`get_session` with `"self"` shows `remoteControlState` as `"on"`'
+antigravity = 'The owner says that Remote Control is on'
+codex = 'The owner says that Codex alerts their phone'
+
+[outside]
+claude-code = 'agy'
+antigravity = 'claude'
+codex = 'claude'
+
+[outside-name]
+claude-code = 'Gemini'
+antigravity = 'Claude'
+codex = 'Claude'
+
+[outside-review]
+claude-code = 'agy-review'
+antigravity = 'claude-review'
+codex = '<plugin>/bin/claude-review'
+
+[own-id]
+claude-code = '''
+`get_session` with `"self"`
+  gives your title and session id.
+'''
+antigravity = '''
+Your own conversation
+  id is your session id.
+'''
+codex = '''
+Your session id is what
+  `printenv CODEX_THREAD_ID` prints.
+'''
+
+[own-name]
+claude-code = 'Claude'
+antigravity = 'Gemini'
+codex = 'GPT'
+
+[prompt-worktree]
+claude-code = ''
+"antigravity, codex" = '''It names the worktree's full path as the working tree.'''
+
+[quota]
+claude-code = '`get_usage`'
+antigravity = '`agy usage --json`, where 80% used is a `remaining_fraction` of 0.2'
+codex = '`get_usage_limits`'
+
+[quota-check]
+claude-code = '`get_usage` shows under 80% of the weekly limit for all models'
+antigravity = '`agy usage --json` shows a `remaining_fraction` over 0.2 for every weekly limit'
+codex = '`get_usage_limits` shows under 80% used of the window of 10,080 minutes'
+
+[report]
+claude-code = ''
+antigravity = 'Send your report to your parent with `send_message`.'
+codex = ''
+
+[resume-worktree]
+claude-code = '''call `EnterWorktree` with its working tree, unless you're already there'''
+antigravity = '''
+work in `<worktree>`, the folder it names, but stay in your session's own: name
+  files in the worktree by their full paths
+'''
+codex = '''
+work in `<worktree>`, the folder it names, but stay in your session's own: name
+  files in the worktree by their full paths, and run each command with `workdir`
+  set to it, unless its step says to run it in `<main checkout>`
+'''
+
+[return-to-worktree]
+claude-code = '''
+If you left the
+  worktree, go back with `EnterWorktree`.
+'''
+antigravity = '''
+Your session needn't
+  move, since the commands go to the worktree by themselves.
+'''
+codex = '''
+Your session needn't
+  move: run the commands with `workdir` set to the worktree.
+'''
+
+[reviewer-effort]
+"claude-code, antigravity" = 'Pass no model or effort.'
+codex = 'Pass the effort that the Subagents rule gives the reviewer.'
+
+[reviewer-settings]
+claude-code = '''
+model: opus
+effort: xhigh
+disallowedTools: Agent, Edit, Write, NotebookEdit
+'''
+antigravity = '''
+mainAgent: false
+subagent: true
+tools:
+  - read_file
+  - run_command
+  - manage_task
+  - search_web
+  - send_message
+'''
+codex = ''
+
+[sandboxes]
+claude-code = 'Antigravity or Codex'
+antigravity = 'Claude Code or Codex'
+codex = 'Claude Code or Antigravity'
+
+[start-check]
+claude-code = '''| `start_session` is available | Streams can't run. Say so |'''
+antigravity = ''
+codex = '''| `create_thread`, `wait_threads`, `read_thread`, `send_message_to_thread` and `set_thread_archived` are available | Streams can't run, as outside the Codex desktop app. Say so |'''
+
+[start-more]
+claude-code = '''| `background` | The project's goal and the spec's path, in at least 80 characters |'''
+antigravity = ''
+codex = ''
+
+[start-prompt]
+claude-code = '`prompt`'
+antigravity = '`Prompt`'
+codex = '`prompt`'
+
+[start-settings]
+claude-code = '''
+| `initiation` | `"user_asked"` |
+| `use_worktree` | `true` |
+| `source_branch` | `main` |
+| `title` | The stream's name and what it builds, under 60 characters |
+'''
+antigravity = '''
+| `TypeName` | `"self"` |
+| `Role` | `"Stream <stream>"` |
+| `Workspace` | `"share"` |
+'''
+codex = '''
+| `projectId`, in its project target | The id of the project whose folder is `<main checkout>` itself, not a folder above it |
+| `environment`, in its project target | `{"type": "worktree", "startingState": {"type": "branch", "branchName": "main"}}` |
+'''
+
+[start-tool]
+claude-code = '`start_session`'
+antigravity = '`invoke_subagent`'
+codex = '`create_thread`, resolving each pending id alone with `wait_threads`,'
+
+[stream-branch]
+claude-code = ''
+antigravity = '''
+ Every stream, the spare too, first runs
+`git switch -c "wave-<n>-<stream>"`, since ending it deletes the branch it was given.
+'''
+codex = '''
+ Every stream, the spare too, first runs
+`git switch -c "wave-<n>-<stream>"`, since its worktree starts with no branch.
+'''
+
+[stream-message]
+claude-code = 'SendMessage'
+antigravity = 'send_message'
+codex = 'send_message_to_thread'
+
+[third]
+"claude-code, antigravity" = 'codex'
+codex = 'gemini'
+
+[third-name]
+"claude-code, antigravity" = 'Codex'
+codex = 'Gemini'
+
+[to-coordinator]
+claude-code = '''
+use `SendMessage`, to the session id
+in the first row of Streams. Work on something else while you wait. With
+nothing else left, end your turn.
+'''
+antigravity = '''
+use `send_message`, to the session id
+in the first row of Streams. Work on something else while you wait. With
+nothing else left, end your turn.
+'''
+codex = '''
+first do whatever doesn't depend on its answer.
+Then end your turn with the message as your last words. The coordinator reads it
+there, and its answer starts your next turn.
+'''
+
+[told]
+"claude-code, antigravity" = '''You're told when each finishes.'''
+codex = 'Nothing tells you when either finishes: wait for both as the Subagents rule says.'
+
+[woken]
+claude-code = '**If the app wakes you without a message,**'
+antigravity = '''
+**While a stream is busy,** keep one `schedule` timer, with `DurationSeconds` 1800
+  and `TimerCondition` `"any"`. A message cancels it, so set it again after each
+  one. A stream that `manage_subagents` lists as `waiting_for_dependents` waits for
+  its own agents or tasks, however old its `lastStepTime`: it hasn't stopped. When
+  the timer fires,
+'''
+codex = '''
+**While any stream is busy,** keep waiting with `wait_threads` on the busy
+  streams' chats only, each with its last cursor: nothing else wakes you. A wait
+  that brings no new turn changes nothing: wait again. For each new turn, known
+  by its thread and turn ids, read what that chat said with `read_thread`, act on
+  it once, and
+'''
+
+[worktrees]
+claude-code = '.claude/worktrees'
+"antigravity, codex" = '.worktrees'

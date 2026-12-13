@@ -44,6 +44,19 @@ bd_refuses() {
   assert_eq "$before" "$(bd_tree "$TEST_TMP")" "the files after build $*"
 }
 
+# bd_refuses_toml <file> <args>: the build fails with one line, the reader's
+# message about that file, and nothing is left or lost.
+bd_refuses_toml() {
+  local file=$1 before
+  shift
+  before=$(bd_tree "$TEST_TMP")
+  bd_run "$@"
+  assert_eq "fail $file" "${BD_OUT%%:*}" "build $*"
+  assert_eq 1 "$(printf '%s\n' "$BD_OUT" | wc -l | tr -d ' ')" "the lines of build $*"
+  assert_exit 1 "$BD_RC"
+  assert_eq "$before" "$(bd_tree "$TEST_TMP")" "the files after build $*"
+}
+
 test_build_holds_both_folders() {
   local path
   bd_setup || return 1
@@ -172,11 +185,15 @@ bd_built() {
 test_build_fills_gaps_as_they_are() {
   bd_setup || return 1
   bd_write shared/rules.md 'Use {{tool}}, then {{a-2}}{{tool}}. Not {tool}.\n'
-  mkdir "$BD_SRC/one/gaps" || return 1
-  cat > "$BD_SRC/one/gaps/tool.md" <<'TEXT'
+  cat > "$BD_SRC/gaps.toml" <<'TEXT'
+[a-2]
+one = 'no break'
+
+[tool]
+one = '''
 `$HOME` & \1 \\n $& @x %s {{x}} {{tool}}
+'''
 TEXT
-  bd_write one/gaps/a-2.md 'no break'
   bd_run one out
   assert_exit 0 "$BD_RC"
   assert_eq 'Use `$HOME` & \1 \\n $& @x %s {{x}} {{tool}}, then no break`$HOME` & \1 \\n $& @x %s {{x}} {{tool}}. Not {tool}.
@@ -186,7 +203,15 @@ TEXT
 test_build_indents_a_fill_of_several_lines() {
   bd_setup || return 1
   bd_write shared/rules.md '- One\n  - Do {{steps}} last.\n\t{{steps}}\n{{steps}}\n'
-  bd_write one/gaps/steps.md 'a\n\n  b\nc\n'
+  cat > "$BD_SRC/gaps.toml" <<'TEXT'
+[steps]
+one = '''
+a
+
+  b
+c
+'''
+TEXT
   bd_run one out
   assert_exit 0 "$BD_RC"
   assert_eq "$(printf -- '- One\n  - Do a\n\n    b\n  c last.\n\ta\n\n\t  b\n\tc\na\n\n  b\nc\n.')" \
@@ -196,8 +221,7 @@ test_build_indents_a_fill_of_several_lines() {
 test_build_drops_a_line_left_empty() {
   bd_setup || return 1
   bd_write shared/rules.md 'Above.\n{{none}}\n  {{none}}\nIn {{none}} line.\n\nBelow.\n\t{{bare}}'
-  bd_write one/gaps/none.md '\n'
-  bd_write one/gaps/bare.md ''
+  printf '%s\n' '[bare]' "one = ''" '[none]' 'one = "\n"' > "$BD_SRC/gaps.toml"
   bd_run one out
   assert_exit 0 "$BD_RC"
   assert_eq 'Above.
@@ -210,8 +234,7 @@ Below.
 test_build_ends_lines_only_at_line_feeds() {
   bd_setup || return 1
   bd_write shared/rules.md 'one\r{{none}}\ntwo\f{{none}}\nthree\342\200\250{{none}}\n{{none}}\r\nfour\r  {{steps}}\n'
-  bd_write one/gaps/none.md ''
-  bd_write one/gaps/steps.md 'a\nb\n'
+  printf '%s\n' '[none]' "one = ''" '[steps]' "one = '''" a b "'''" > "$BD_SRC/gaps.toml"
   bd_run one out
   assert_exit 0 "$BD_RC"
   assert_eq "$(printf 'one\r\ntwo\f\nthree\342\200\250\n\r\nfour\r  a\nb\n.')" "$(bd_built rules.md)" "rules.md"
@@ -220,8 +243,7 @@ test_build_ends_lines_only_at_line_feeds() {
 test_build_counts_only_ascii_space_as_space() {
   bd_setup || return 1
   bd_write shared/rules.md '  - {{steps}}\n{{none}}\302\240\n'
-  bd_write one/gaps/none.md ''
-  bd_write one/gaps/steps.md 'a\n\302\240\nb\n'
+  bd_write gaps.toml "[none]\none = ''\n[steps]\none = '''\na\n\302\240\nb\n'''\n"
   bd_run one out
   assert_exit 0 "$BD_RC"
   assert_eq "$(printf '  - a\n  \302\240\n  b\n\302\240\n.')" "$(bd_built rules.md)" "rules.md"
@@ -230,10 +252,10 @@ test_build_counts_only_ascii_space_as_space() {
 test_build_passes_other_bytes_through() {
   bd_setup || return 1
   bd_write shared/rules.md 'Caf\303\251 \342\200\224 \377 {{tool}}\n'
-  bd_write one/gaps/tool.md 'na\303\257ve \342\200\224 \376\n'
+  bd_write gaps.toml "[tool]\none = 'na\303\257ve \342\200\224'\n"
   bd_run one out
   assert_exit 0 "$BD_RC"
-  assert_eq "$(printf 'Caf\303\251 \342\200\224 \377 na\303\257ve \342\200\224 \376\n.')" "$(bd_built rules.md)" "rules.md"
+  assert_eq "$(printf 'Caf\303\251 \342\200\224 \377 na\303\257ve \342\200\224\n.')" "$(bd_built rules.md)" "rules.md"
 }
 
 test_build_reports_files_in_byte_order_of_their_paths() {
@@ -257,26 +279,100 @@ test_build_refuses_gaps_and_fills_that_do_not_match() {
   bd_write shared/steps/a.md 'Run {{tool}}.\n'
   bd_write shared/bin/run '{{script}}\n'
   bd_write one/plugin/own.md '{{own}}\n'
-  bd_write one/gaps/used.md 'Used.\n'
-  bd_write one/gaps/own.md 'Only its own file names it.\n'
-  bd_write one/gaps/script.md 'Only a script names it.\n'
-  bd_write two/gaps/tool.md 'Another harness.\n'
+  cat > "$BD_SRC/gaps.toml" <<'TEXT'
+[used]
+one = 'Used.'
+
+[script]
+one = 'Only a script names it.'
+
+[own]
+one = 'Only its own file names it.'
+
+[tool]
+two = 'Another harness.'
+TEXT
   bd_refuses "fail one doesn't fill {{path}}, in shared/rules.md
 fail one doesn't fill {{tool}}, in shared/rules.md
 fail one doesn't fill {{tool}}, in shared/steps/a.md
-fail one/gaps/own.md fills no gap
-fail one/gaps/script.md fills no gap" one
+fail gaps.toml fills {{own}} for one, whose text has no such gap
+fail gaps.toml fills {{script}} for one, whose text has no such gap" one
   bd_write one/plugin/rules.md 'Its own.\n'
   bd_refuses "fail src exists
 fail rules.md is in shared/ and one/plugin/
 fail one doesn't fill {{path}}, in shared/rules.md
 fail one doesn't fill {{tool}}, in shared/rules.md
 fail one doesn't fill {{tool}}, in shared/steps/a.md
-fail one/gaps/own.md fills no gap
-fail one/gaps/script.md fills no gap" one src
+fail gaps.toml fills {{own}} for one, whose text has no such gap
+fail gaps.toml fills {{script}} for one, whose text has no such gap" one src
 }
 
-test_build_without_gaps_folder_fills_none() {
+test_build_fills_both_harnesses_of_a_pair() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'Use [{{tool}}].\n'
+  printf '%s\n' '[tool]' "\"one, two\" = ' a tool  '" > "$BD_SRC/gaps.toml"
+  bd_run one out
+  assert_exit 0 "$BD_RC"
+  assert_eq 'Use [ a tool  ].' "$(cat "$TEST_TMP/out/rules.md")" "one's rules.md"
+  bd_run two two-out
+  assert_exit 0 "$BD_RC"
+  assert_eq 'Use [ a tool  ].' "$(cat "$TEST_TMP/two-out/rules.md")" "two's rules.md"
+}
+
+test_build_refuses_a_gaps_toml_it_cannot_read() {
+  local text
+  bd_setup || return 1
+  for text in 'tool = no\n' "[tool]\none = 'x'\none = 'y'\n" '[tool]\none = "\377"\n'; do
+    bd_write gaps.toml "$text"
+    bd_refuses_toml gaps.toml one out
+    bd_refuses_toml gaps.toml two out
+  done
+}
+
+test_build_refuses_a_gaps_toml_it_cannot_use() {
+  local harness
+  bd_setup || return 1
+  mkdir "$BD_SRC/three" || return 1
+  bd_write one/plugin/rules.md 'Its own.\n'
+  cat > "$BD_SRC/gaps.toml" <<'TEXT'
+Tool = 'x'
+bare = 'x'
+
+[empty]
+
+[path]
+one = 'a'
+"one, three" = 'b'
+"two,one" = 'c'
+shared = 'd'
+
+[tool]
+two = 1
+"two, two" = 'e'
+
+[x_y]
+one = 'f'
+TEXT
+  for harness in one two; do
+    bd_refuses "fail src exists
+fail gaps.toml: Tool isn't a gap name
+fail gaps.toml: {{bare}} isn't a table of fills
+fail gaps.toml: {{empty}} isn't a table of fills
+fail gaps.toml names one twice for {{path}}
+fail gaps.toml: {{path}} names three, which is no harness
+fail gaps.toml: {{path}} names two,one, which is no harness
+fail gaps.toml: {{path}} names shared, which is no harness
+fail gaps.toml: {{tool}} for two isn't text
+fail gaps.toml names two twice for {{tool}}
+fail gaps.toml: x_y isn't a gap name" "$harness" src
+  done
+  printf "colour = 'red'\n" > "$BD_SRC/one/build.toml"
+  printf '%s\n' '[tool]' "three = 'x'" > "$BD_SRC/gaps.toml"
+  bd_refuses "fail one/build.toml has colour, which is none of branch, takes and forms
+fail gaps.toml: {{tool}} names three, which is no harness" one out
+}
+
+test_build_without_gaps_toml_fills_none() {
   bd_setup || return 1
   bd_write shared/rules.md 'Use {{tool}}.\n'
   bd_refuses "fail one doesn't fill {{tool}}, in shared/rules.md" one out
@@ -289,8 +385,7 @@ test_build_writes_forms_before_gaps() {
 Read `${ROOT}/a` and ${ROOT}/b, not $ROOT/c. Use plug:go.
 A a.c, an abc, an x1. {{tool}}
 TEXT
-  mkdir "$BD_SRC/one/gaps" || return 1
-  printf '%s\n' 'Keeps ${ROOT}/ and plug:.' > "$BD_SRC/one/gaps/tool.md"
+  printf '%s\n' '[tool]' "one = 'Keeps \${ROOT}/ and plug:.'" > "$BD_SRC/gaps.toml"
   cat > "$BD_SRC/one/build.toml" <<'TEXT'
 forms = [
   { from = '${ROOT}/', to = '../../' },
@@ -324,16 +419,11 @@ fail one has no build.toml' one src
 }
 
 test_build_refuses_a_build_toml_it_cannot_read() {
-  local text before
+  local text
   bd_setup || return 1
   for text in 'forms = no\n' "a = 'x'\na = 'y'\n" 'branch = "\377"\n'; do
     bd_write one/build.toml "$text"
-    before=$(bd_tree "$TEST_TMP")
-    bd_run one out
-    assert_eq 'fail one/build.toml' "${BD_OUT%%:*}" "the output for $text"
-    assert_eq 1 "$(printf '%s\n' "$BD_OUT" | wc -l | tr -d ' ')" "the lines for $text"
-    assert_exit 1 "$BD_RC"
-    assert_eq "$before" "$(bd_tree "$TEST_TMP")" "the files after $text"
+    bd_refuses_toml one/build.toml one out
   done
 }
 
@@ -385,10 +475,10 @@ test_build_refuses_braces_that_start_no_gap() {
   bd_write shared/c.md 'Only {{tool}}, {tool} and }}.\n'
   bd_write shared/bin/run 'echo {{ x }}\n'
   bd_write one/plugin/own.md '{{ x }}\n'
-  bd_write one/gaps/tool.md '{{ x }}\n'
+  printf '%s\n' '[tool]' "one = '{{ x }}'" > "$BD_SRC/gaps.toml"
   bd_refuses 'fail {{ starts no gap, in shared/a.md
 fail {{ starts no gap, in shared/b.md' one out
-  rm "$BD_SRC/one/gaps/tool.md"
+  rm "$BD_SRC/gaps.toml"
   bd_refuses "fail {{ starts no gap, in shared/a.md
 fail one doesn't fill {{tool}}, in shared/b.md
 fail {{ starts no gap, in shared/b.md
@@ -407,14 +497,18 @@ test_build_takes_files_from_common() {
   bd_write shared/rules.md 'Use {{tool}}.\n'
   bd_write common/bin/run 'echo {{tool}} $1\n'
   bd_write common/steps/a.md 'Read ${ROOT}/a with {{tool}} and {{own}}.\n'
-  bd_write common/gaps/tool.md 'the common tool\n'
-  bd_write common/gaps/unused.md 'Taken by no one.\n'
   bd_write common/steps/b.md 'Taken by no one, so {{never}} fails no build.\n'
-  bd_write one/gaps/own.md 'its own fill\n'
-  bd_write two/gaps/tool.md 'its own tool\n'
+  cat > "$BD_SRC/gaps.toml" <<'TEXT'
+[own]
+one = 'its own fill'
+
+[tool]
+one = 'the common tool'
+two = 'its own tool'
+TEXT
   chmod +x "$BD_SRC/common/bin/run"
   printf "%s\n" "forms = [{ from = '\${ROOT}/', to = '../../' }]" \
-    "takes = ['steps/a.md', 'gaps/tool.md', 'bin/run', 'steps/a.md']" > "$BD_SRC/one/build.toml"
+    "takes = ['steps/a.md', 'bin/run', 'steps/a.md']" > "$BD_SRC/one/build.toml"
   bd_run one out
   assert_eq "plugin=$TEST_TMP/out" "$BD_OUT" "the output"
   assert_exit 0 "$BD_RC"
@@ -469,27 +563,12 @@ test_build_refuses_a_taken_file_that_is_also_elsewhere() {
 fail rules.md is in common/ and shared/' one out
 }
 
-test_build_refuses_taken_fills_that_do_not_match() {
-  bd_setup || return 1
-  bd_write shared/rules.md 'Use {{tool}} and {{path}}.\n'
-  bd_write common/gaps/tool.md 'the common tool\n'
-  bd_write common/gaps/path.md 'the common path\n'
-  bd_write common/gaps/extra.md 'No gap.\n'
-  bd_write common/gaps/unused.md 'Taken by no one.\n'
-  bd_write common/gaps/deep/path.md 'A folder down.\n'
-  bd_write one/gaps/tool.md 'its own tool\n'
-  printf '%s\n' "takes = ['gaps/tool.md', 'gaps/path.md', 'gaps/extra.md', 'gaps/deep/path.md']" > "$BD_SRC/one/build.toml"
-  bd_refuses 'fail common/gaps/deep/path.md fills no gap
-fail common/gaps/extra.md fills no gap
-fail one fills {{tool}} twice' one out
-}
-
 test_build_refuses_gaps_in_taken_markdown_that_do_not_match() {
   bd_setup || return 1
   bd_write common/steps/a.md 'Use {{tool}} and {{ x }}.\n'
   bd_write common/steps/b.md 'Use {{tool}}, then {{path}}.\n'
   bd_write common/bin/run 'echo {{ x }}\n'
-  bd_write one/gaps/path.md 'the path\n'
+  printf '%s\n' '[path]' "one = 'the path'" > "$BD_SRC/gaps.toml"
   printf '%s\n' "takes = ['steps/a.md', 'steps/b.md', 'bin/run']" > "$BD_SRC/one/build.toml"
   bd_refuses "fail one doesn't fill {{tool}}, in common/steps/a.md
 fail {{ starts no gap, in common/steps/a.md

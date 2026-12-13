@@ -2,10 +2,9 @@
 # build <harness> [<out>]: puts the harness's plugin in <out>, or in
 # .build/<harness> at the top of the repository. The plugin is everything in
 # shared/ and <harness>/plugin/, each file of common/ that the takes of
-# <harness>/build.toml name, plus README.md and LICENSE. A taken gaps/<name>.md
-# fills a gap instead. In shared and taken Markdown, it writes the forms of
-# <harness>/build.toml in order. Then <harness>/gaps/<name>.md, or a taken fill,
-# fills each gap, {{<name>}}.
+# <harness>/build.toml name, plus README.md and LICENSE. In shared and taken
+# Markdown, it writes the forms of <harness>/build.toml in order. Then it fills
+# each gap, {{<name>}}, with the harness's text for it in gaps.toml.
 # Prints plugin=<full path>. On failure it prints a "fail <reason>" line for each
 # problem, exits 1 and leaves no new files.
 # Needs Python 3.14 or later. It parses on older ones, so that it can say so.
@@ -22,7 +21,8 @@ import shutil
 import tempfile
 import tomllib
 
-GAP = rb"\{\{([a-z0-9-]+)\}\}"
+NAME = rb"[a-z0-9-]+"
+GAP = rb"\{\{(" + NAME + rb")\}\}"
 LONE_GAP = rb"[ \t]*" + GAP + rb"[ \t]*\n?"
 STRAY = rb"(?!" + GAP + rb")\{\{"
 SETTINGS = ("branch", "takes", "forms")
@@ -60,15 +60,6 @@ def files(folder):
 
     walk(folder, "")
     return byte_order(found)
-
-
-def fill_files(gaps):
-    """The names of the fills in a harness's gaps folder, as its glob *.md gives them."""
-    try:
-        names = os.listdir(gaps)
-    except OSError:
-        return []
-    return byte_order(name for name in names if name.endswith(".md") and not name.startswith("."))
 
 
 def read(path):
@@ -109,6 +100,46 @@ def settings(home, harness):
         else:
             forms.append((form["from"].encode(), form["to"].encode()))
     return branch, byte_order(set(takes)), forms, problems
+
+
+def gaps_of(root, harness):
+    """The harness's fills in gaps.toml, by gap name, and the problems of the whole file."""
+    try:
+        with open(os.path.join(root, "gaps.toml"), "rb") as source:
+            found = tomllib.load(source)
+    except FileNotFoundError:
+        return {}, []
+    except OSError as error:
+        return {}, ["gaps.toml: " + error.strerror]
+    except ValueError as error:
+        return {}, ["gaps.toml: %s" % error]
+    fills = {}
+    problems = []
+    for name in byte_order(found):
+        table = found[name]
+        if not re.fullmatch(NAME, name.encode()):
+            problems.append("gaps.toml: %s isn't a gap name" % name)
+            continue
+        if not isinstance(table, dict) or not table:
+            problems.append("gaps.toml: {{%s}} isn't a table of fills" % name)
+            continue
+        named = []
+        for key, text in table.items():
+            for word in key.split(", "):
+                if not is_harness(root, word):
+                    problems.append("gaps.toml: {{%s}} names %s, which is no harness" % (name, word))
+                elif named.count(word) == 1:
+                    problems.append("gaps.toml names %s twice for {{%s}}" % (word, name))
+                named.append(word)
+            if not isinstance(text, str):
+                problems.append("gaps.toml: {{%s}} for %s isn't text" % (name, key))
+            elif harness in key.split(", "):
+                fills[name.encode()] = text.removesuffix("\n").encode()
+    return fills, problems
+
+
+def is_harness(root, name):
+    return name != "" and not name.startswith(".") and "/" not in name and os.path.isdir(os.path.join(root, name, "plugin"))
 
 
 def one_line_pair(form):
@@ -156,11 +187,9 @@ def build(args):
     out = args[1] if len(args) > 1 else ""
     if len(args) > 2 or (len(args) == 2 and out == ""):
         fail(usage)
-    if harness == "" or harness.startswith(".") or "/" in harness:
+    if not is_harness(root, harness):
         fail(usage)
     home = os.path.join(root, harness)
-    if not os.path.isdir(os.path.join(home, "plugin")):
-        fail(usage)
 
     def listed(folder, name):
         try:
@@ -177,8 +206,9 @@ def build(args):
     if os.path.exists(out) or os.path.exists(trimmed) or os.path.islink(trimmed):
         problems.append(out + " exists")
     _, takes, forms, unusable = settings(home, harness)
-    if unusable:
-        for problem in problems + unusable:
+    fills, unfit = gaps_of(root, harness)
+    if unusable or unfit:
+        for problem in problems + unusable + unfit:
             say("fail " + problem)
         raise Failed
     for path in own:
@@ -186,12 +216,9 @@ def build(args):
             problems.append("%s is in shared/ and %s/plugin/" % (path, harness))
 
     taken = []
-    taken_fills = []
     for path in takes:
         if path not in common:
             problems.append("%s/build.toml takes %s, which common/ doesn't hold" % (harness, path))
-        elif path.startswith("gaps/"):
-            taken_fills.append(path)
         else:
             taken.append(path)
             if os.path.exists(os.path.join(root, "shared", path)):
@@ -199,8 +226,6 @@ def build(args):
             if os.path.exists(os.path.join(home, "plugin", path)):
                 problems.append("%s is in common/ and %s/plugin/" % (path, harness))
 
-    gaps = os.path.join(home, "gaps")
-    taken_names = {path[len("gaps/") :] for path in taken_fills}
     named = set()
     for folder, paths in (("shared", shared), ("common", taken)):
         for path in paths:
@@ -210,21 +235,15 @@ def build(args):
                 text = read(os.path.join(root, folder, path))
             except OSError:
                 text = b""  # Adding the file reports it.
-            for name in byte_order({os.fsdecode(name) for name in re.findall(GAP, text)}):
+            for name in sorted(set(re.findall(GAP, text))):
                 named.add(name)
-                if not os.path.isfile(os.path.join(gaps, name + ".md")) and name + ".md" not in taken_names:
-                    problems.append("%s doesn't fill {{%s}}, in %s/%s" % (harness, name, folder, path))
+                if name not in fills:
+                    problems.append("%s doesn't fill {{%s}}, in %s/%s" % (harness, name.decode(), folder, path))
             if re.search(STRAY, text):
                 problems.append("{{ starts no gap, in %s/%s" % (folder, path))
-    for file in fill_files(gaps):
-        if file.removesuffix(".md") not in named:
-            problems.append("%s/gaps/%s fills no gap" % (harness, file))
-    for path in taken_fills:
-        name = path[len("gaps/") :].removesuffix(".md")
+    for name in sorted(fills):
         if name not in named:
-            problems.append("common/%s fills no gap" % path)
-        if os.path.exists(os.path.join(gaps, name + ".md")):
-            problems.append("%s fills {{%s}} twice" % (harness, name))
+            problems.append("gaps.toml fills {{%s}} for %s, whose text has no such gap" % (name.decode(), harness))
     if problems:
         for problem in problems:
             say("fail " + problem)
@@ -240,7 +259,7 @@ def build(args):
     except OSError:
         fail("cannot write " + to)
     try:
-        make(root, harness, os.path.join(work, "plugin"), shared, own, taken, taken_fills, forms)
+        make(root, harness, os.path.join(work, "plugin"), shared, own, taken, forms, fills)
         to = os.path.join(parent, name)
         if not out:
             try:
@@ -259,21 +278,7 @@ def build(args):
     say("plugin=" + to)
 
 
-def make(root, harness, plugin, shared, own, taken, taken_fills, forms):
-    gaps = os.path.join(root, harness, "gaps")
-    fills = {}
-    for file in fill_files(gaps):
-        try:
-            fills[os.fsencode(file.removesuffix(".md"))] = read(os.path.join(gaps, file)).removesuffix(b"\n")
-        except OSError:
-            fail("cannot read " + os.path.join(gaps, file))
-    for path in taken_fills:
-        try:
-            text = read(os.path.join(root, "common", path))
-        except OSError:
-            fail("cannot read common/" + path)
-        fills[os.fsencode(os.path.basename(path).removesuffix(".md"))] = text.removesuffix(b"\n")
-
+def make(root, harness, plugin, shared, own, taken, forms, fills):
     def add(folder, path):
         source = os.path.join(folder, path)
         target = os.path.join(plugin, path)

@@ -193,11 +193,13 @@ test_release_finds_a_manifest_at_the_top() {
 
 # Codex's plugin, from a copy of this repository's sources, has its manifest at
 # the top, and goes on a branch that no folder of the sources is named like.
+# gaps.toml names every harness, so the copy holds them all.
 test_release_finds_codexs_manifest() {
   local version
   RL_SRC=$(new_repo) || return 1
-  cp -R "$REPO_ROOT/tools" "$REPO_ROOT/shared" "$REPO_ROOT/common" "$REPO_ROOT/codex" "$REPO_ROOT/LICENSE" \
-    "$RL_SRC/" && cp "$REPO_ROOT/README.md" "$RL_SRC/" && rl_commit || return 1
+  cp -R "$REPO_ROOT/tools" "$REPO_ROOT/shared" "$REPO_ROOT/common" "$REPO_ROOT/claude-code" "$REPO_ROOT/antigravity" \
+    "$REPO_ROOT/codex" "$REPO_ROOT/gaps.toml" "$REPO_ROOT/LICENSE" "$RL_SRC/" &&
+    cp "$REPO_ROOT/README.md" "$RL_SRC/" && rl_commit || return 1
   version=$(jq -r .version "$REPO_ROOT/codex/plugin/plugin.json")
   assert_no_file "$REPO_ROOT/codex-plugin"
   rl_releases codex codex-plugin
@@ -240,9 +242,8 @@ test_release_refuses_a_failed_build() {
   rl_releases one
   printf 'Use {{tool}}.\n' > "$RL_SRC/shared/rules.md"
   printf "branch = 'a..b'\n" > "$RL_SRC/one/build.toml"
-  mkdir "$RL_SRC/one/gaps" || return 1
-  printf 'Unused.\n' > "$RL_SRC/one/gaps/path.md"
+  printf "[path]\none = 'Unused.'\n" > "$RL_SRC/gaps.toml"
   rl_manifest one/plugin/.claude-plugin/plugin.json '{"version": "0.2.0"}'
   rl_refuses "fail one doesn't fill {{tool}}, in shared/rules.md
-fail one/gaps/path.md fills no gap" one
+fail gaps.toml fills {{path}} for one, whose text has no such gap" one
 }

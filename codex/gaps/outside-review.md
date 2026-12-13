@@ -1,1 +1,0 @@
-<plugin>/bin/claude-review
