@@ -115,7 +115,11 @@ def branch_in(root, source, harness):
     """The release branch in the build.toml that the build has checked."""
     with open(os.path.join(source, harness, "build.toml"), "rb") as settings:
         branch = tomllib.load(settings).get("branch", harness)
-    if "\0" in branch or git(root, "check-ref-format", "--branch", branch, quiet=True)[0] != 0:
+    if "\0" in branch:
+        fail("%s/build.toml names no branch" % harness)
+    # --branch expands @{-1} and the like to another branch, which would then be moved.
+    code, checked = git(root, "check-ref-format", "--branch", branch, quiet=True)
+    if code != 0 or checked != branch:
         fail("%s/build.toml names no branch" % harness)
     return branch
 

@@ -141,10 +141,12 @@ rules.md' "$(rl_git ls-tree -r --name-only one-plugin)" "the branch's files"
   assert_eq "$first" "$(rl_git log -1 --format=%P one-plugin --)" "the parent"
 }
 
+# git expands @{-1} to the branch checked out before, which a release must not move.
 test_release_refuses_a_build_toml_that_names_no_branch() {
   local name
   rl_setup || return 1
-  for name in "''" "'two words'" "'a..b'" "'-x'" '"a\nb"' '"a\u0000b"'; do
+  rl_git switch -q -c feature || return 1
+  for name in "''" "'two words'" "'a..b'" "'-x'" '"a\nb"' '"a\u0000b"' "'@{-1}'"; do
     printf 'branch = %s\n' "$name" > "$RL_SRC/one/build.toml"
     rl_commit || return 1
     rl_refuses 'fail one/build.toml names no branch' one
