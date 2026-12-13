@@ -1,64 +1,170 @@
-#!/bin/bash
+#!/usr/bin/env python3
 # release <harness>: commits the harness's plugin, built from HEAD, to its local
 # release branch: the one HEAD's <harness>/branch names, or else the one named
 # after the harness. Never pushes.
 # Prints branch=<branch> commit=<hash>. On failure it prints a "fail <reason>"
 # line for each problem, exits 1 and changes no branch.
+# Needs Python 3.14 or later. It parses on older ones, so that it can say so.
 
-set -u -o pipefail
+import sys
 
-fail() {
-  printf 'fail %s\n' "$*"
-  exit 1
-}
+if sys.version_info < (3, 14):
+    sys.stdout.write("fail tools/release needs Python 3.14 or later, not %d.%d.%d\n" % sys.version_info[:3])
+    sys.exit(1)
 
-# version_in <tree>: the version in the plugin's manifest, or nothing.
-version_in() {
-  local path
-  for path in .claude-plugin/plugin.json plugin.json; do
-    if git -C "$root" cat-file -e "$1:$path" 2> /dev/null; then
-      git -C "$root" cat-file blob "$1:$path" | jq -r '.version | strings'
-      return
-    fi
-  done
-}
+import json
+import os
+import shutil
+import subprocess
+import tempfile
 
-root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || fail "cannot find the repository"
-harness=${1:-}
-usage='usage: tools/release <harness>'
-[ "$#" -eq 1 ] || fail "$usage"
-case "$harness" in '' | .* | */*) fail "$usage" ;; esac
-head=$(git -C "$root" rev-parse --verify 'HEAD^{commit}') || fail "cannot read HEAD"
-[ "$(git -C "$root" cat-file -t "$head:$harness/plugin" 2> /dev/null)" = tree ] || fail "$usage"
-branch=$harness
-if git -C "$root" cat-file -e "$head:$harness/branch" 2> /dev/null; then
-  branch=$(git -C "$root" cat-file blob "$head:$harness/branch") || fail "cannot read $harness/branch"
-  git -C "$root" check-ref-format --branch "$branch" > /dev/null 2>&1 || fail "$harness/branch names no branch"
-fi
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/emce-toolbox-release.XXXXXX") || fail "cannot make a temporary folder"
-trap 'rm -rf "$work"' EXIT
-mkdir "$work/source" && git -C "$root" archive --format=tar "$head" | tar -xf - -C "$work/source" ||
-  fail "cannot unpack HEAD"
-"$work/source/tools/build" "$harness" "$work/plugin" > "$work/built" || { cat "$work/built"; exit 1; }
+class Failed(Exception):
+    pass
 
-# An index of its own leaves the repository's alone, and -f adds what git ignores.
-git_dir=$(git -C "$root" rev-parse --absolute-git-dir) || fail "cannot find the repository"
-export GIT_INDEX_FILE="$work/index"
-git -C "$work/plugin" --git-dir="$git_dir" --work-tree=. add -A -f . && tree=$(git -C "$root" write-tree) ||
-  fail "cannot commit the plugin"
-unset GIT_INDEX_FILE
 
-version=$(version_in "$tree")
-[ -n "$version" ] || fail "$harness has no version"
-parent=$(git -C "$root" rev-parse -q --verify "refs/heads/$branch^{commit}" ||
-  git -C "$root" rev-parse -q --verify "refs/remotes/origin/$branch^{commit}")
-if [ -n "$parent" ] && [ "$(version_in "$parent")" = "$version" ]; then
-  fail "$harness $version is already released: raise its version"
-fi
+def say(line):
+    sys.stdout.buffer.write(os.fsencode(line + "\n"))
+    sys.stdout.flush()
 
-commit=$(git -C "$root" commit-tree ${parent:+-p "$parent"} -m "$version, built from $head" "$tree") ||
-  fail "cannot commit the plugin"
-# Unlike update-ref, this refuses a branch that another worktree has checked out.
-git -C "$root" branch -f "$branch" "$commit" || fail "cannot move the branch $branch"
-printf 'branch=%s commit=%s\n' "$branch" "$commit"
+
+def fail(reason):
+    say("fail " + reason)
+    raise Failed
+
+
+def run(command, capture=True, quiet=False, env=None):
+    """Runs a command; gives its exit code and its output. One that can't start gives 127, as a shell does."""
+    try:
+        done = subprocess.run(
+            command,
+            stdout=subprocess.PIPE if capture else None,
+            stderr=subprocess.DEVNULL if quiet else None,
+            env=env,
+        )
+    except OSError as error:
+        if not quiet:
+            sys.stderr.write("%s: %s\n" % (command[0], error.strerror))
+        return 127, b""
+    return done.returncode, done.stdout or b""
+
+
+def git(root, *args, **options):
+    """Runs git in the repository; gives its exit code and its output, less the final line feeds."""
+    code, out = run(["git", "-C", root, *args], **options)
+    return code, os.fsdecode(out.rstrip(b"\n"))
+
+
+def version_in(root, tree):
+    """The version in the plugin's manifest, or nothing."""
+    for path in (".claude-plugin/plugin.json", "plugin.json"):
+        if git(root, "cat-file", "-e", "%s:%s" % (tree, path), quiet=True)[0] == 0:
+            manifest = run(["git", "-C", root, "cat-file", "blob", "%s:%s" % (tree, path)])[1]
+            try:
+                version = json.loads(manifest).get("version")
+            except (ValueError, AttributeError):
+                return ""
+            return version.rstrip("\n") if isinstance(version, str) else ""
+    return ""
+
+
+def unpack(root, head, source):
+    try:
+        archive = subprocess.Popen(["git", "-C", root, "archive", "--format=tar", head], stdout=subprocess.PIPE)
+    except OSError as error:
+        sys.stderr.write("git: %s\n" % error.strerror)
+        return False
+    try:
+        tar = subprocess.run(["tar", "-xf", "-", "-C", source], stdin=archive.stdout).returncode
+    except OSError as error:
+        sys.stderr.write("tar: %s\n" % error.strerror)
+        tar = 127
+    archive.stdout.close()
+    return archive.wait() == 0 and tar == 0
+
+
+def release(args):
+    try:
+        root = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    except OSError:
+        fail("cannot find the repository")
+    usage = "usage: tools/release <harness>"
+    if len(args) != 1:
+        fail(usage)
+    harness = args[0]
+    if harness == "" or harness.startswith(".") or "/" in harness:
+        fail(usage)
+    code, head = git(root, "rev-parse", "--verify", "HEAD^{commit}")
+    if code != 0:
+        fail("cannot read HEAD")
+    if git(root, "cat-file", "-t", "%s:%s/plugin" % (head, harness), quiet=True)[1] != "tree":
+        fail(usage)
+    branch = harness
+    if git(root, "cat-file", "-e", "%s:%s/branch" % (head, harness), quiet=True)[0] == 0:
+        code, branch = git(root, "cat-file", "blob", "%s:%s/branch" % (head, harness))
+        if code != 0:
+            fail("cannot read %s/branch" % harness)
+        if "\0" in branch or git(root, "check-ref-format", "--branch", branch, quiet=True)[0] != 0:
+            fail("%s/branch names no branch" % harness)
+
+    try:
+        work = tempfile.mkdtemp(prefix="emce-toolbox-release.", dir=os.environ.get("TMPDIR") or "/tmp")
+    except OSError:
+        fail("cannot make a temporary folder")
+    try:
+        commit(root, harness, head, branch, work)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def commit(root, harness, head, branch, work):
+    source = os.path.join(work, "source")
+    plugin = os.path.join(work, "plugin")
+    try:
+        os.mkdir(source)
+    except OSError:
+        fail("cannot unpack HEAD")
+    if not unpack(root, head, source):
+        fail("cannot unpack HEAD")
+    code, built = run([os.path.join(source, "tools", "build"), harness, plugin])
+    if code != 0:
+        sys.stdout.buffer.write(built)
+        sys.stdout.flush()
+        raise Failed
+
+    code, git_dir = git(root, "rev-parse", "--absolute-git-dir")
+    if code != 0:
+        fail("cannot find the repository")
+    # An index of its own leaves the repository's alone, and -f adds what git ignores.
+    private = dict(os.environ, GIT_INDEX_FILE=os.path.join(work, "index"))
+    add = ["git", "-C", plugin, "--git-dir=" + git_dir, "--work-tree=.", "add", "-A", "-f", "."]
+    if run(add, capture=False, env=private)[0] != 0:
+        fail("cannot commit the plugin")
+    code, tree = git(root, "write-tree", env=private)
+    if code != 0:
+        fail("cannot commit the plugin")
+
+    version = version_in(root, tree)
+    if not version:
+        fail("%s has no version" % harness)
+    code, parent = git(root, "rev-parse", "-q", "--verify", "refs/heads/%s^{commit}" % branch)
+    if code != 0:
+        parent = git(root, "rev-parse", "-q", "--verify", "refs/remotes/origin/%s^{commit}" % branch)[1]
+    if parent and version_in(root, parent) == version:
+        fail("%s %s is already released: raise its version" % (harness, version))
+
+    parents = ["-p", parent] if parent else []
+    code, made = git(root, "commit-tree", *parents, "-m", "%s, built from %s" % (version, head), tree)
+    if code != 0:
+        fail("cannot commit the plugin")
+    # Unlike update-ref, this refuses a branch that another worktree has checked out.
+    if git(root, "branch", "-f", branch, made, capture=False)[0] != 0:
+        fail("cannot move the branch " + branch)
+    say("branch=%s commit=%s" % (branch, made))
+
+
+if __name__ == "__main__":
+    try:
+        release(sys.argv[1:])
+    except Failed:
+        sys.exit(1)
