@@ -54,7 +54,7 @@ claude plugin marketplace update emce-toolbox
 claude plugin update emce-toolbox@emce-toolbox
 ```
 
-To try a checkout for one session:
+To try a checkout for one session, with Python 3.14 or later:
 
 ```sh
 /path/to/emce-toolbox/tools/build claude-code
@@ -102,7 +102,7 @@ Run it again to update. It replaces `emce-toolbox-agy`. Then start a new session
 check the reviews, ask it to run `review-check claude`. It prints `ok`, or a line
 that says what is missing.
 
-To try a checkout, which replaces the installed plugin:
+To try a checkout, which replaces the installed plugin, with Python 3.14 or later:
 
 ```sh
 /path/to/emce-toolbox/tools/build antigravity
@@ -214,6 +214,7 @@ Change it there, since an update replaces what is installed.
 | `claude-code/` | What only Claude Code's plugin holds |
 | `antigravity/` | What only Antigravity's plugin holds |
 | `codex/` | What only Codex's plugin holds |
+| `gaps.toml` | Each harness's words for each gap, `{{<name>}}`, in the shared text |
 | `tools/` | `build` makes a plugin in `.build/`, and `release` commits one to the branch it's installed from |
 | `tests/` | The tests |
 
@@ -221,7 +222,8 @@ Change it there, since an update replaces what is installed.
 bash tests/emce-toolbox.test.sh
 ```
 
-runs the offline tests. Two more scripts use your accounts, so run them by hand:
+runs the offline tests, with Python 3.14 or later. Two more scripts use your
+accounts, so run them by hand:
 
 - `tests/live-smoke.sh` checks that the sandboxes of both outside reviewers hold:
   Gemini's on your Antigravity account, and Claude's on your Claude account.
