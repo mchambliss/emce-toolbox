@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env python3
 # build <harness> [<out>]: puts the harness's plugin in <out>, or in
 # .build/<harness> at the top of the repository. The plugin is everything in
 # shared/ and <harness>/plugin/, each file of common/ that a line of
@@ -8,202 +8,293 @@
 # <harness>/gaps/<name>.md, or a taken fill, fills each gap, {{<name>}}.
 # Prints plugin=<full path>. On failure it prints a "fail <reason>" line for each
 # problem, exits 1 and leaves no new files.
+# Needs Python 3.14 or later. It parses on older ones, so that it can say so.
 
-set -u -o pipefail
+import sys
 
-failed=no
+if sys.version_info < (3, 14):
+    sys.stdout.write("fail tools/build needs Python 3.14 or later, not %d.%d.%d\n" % sys.version_info[:3])
+    sys.exit(1)
 
-problem() {
-  printf 'fail %s\n' "$*"
-  failed=yes
-}
+import os
+import re
+import shutil
+import tempfile
 
-fail() {
-  problem "$@"
-  exit 1
-}
+GAP = rb"\{\{([a-z0-9-]+)\}\}"
+LONE_GAP = rb"[ \t]*" + GAP + rb"[ \t]*\n?"
+STRAY = rb"(?!" + GAP + rb")\{\{"
+FORM = rb"[^\t\n]+\t"
+SPACE = b" \t\n\r\v\f"
 
-# files <folder>: each file in it, by its path from there.
-files() {
-  (cd "$1" 2> /dev/null && find . ! -type d ! -name .DS_Store) | sed 's|^\./||' | LC_ALL=C sort
-}
 
-# add <folder> <path>: puts the folder's file at that path in the plugin. cp
-# keeps it executable.
-add() {
-  [ ! -e "$plugin/$2" ] && mkdir -p "$(dirname -- "$plugin/$2")" && cp "$1/$2" "$plugin/$2" ||
-    fail "cannot add $2"
-}
+class Failed(Exception):
+    pass
 
-export GAP='\{\{([a-z0-9-]+)\}\}'
 
-# gaps_in <file>: the name of each gap in it, once.
-gaps_in() {
-  perl -ne 'print "$1\n" while /$ENV{GAP}/g' "$1" | LC_ALL=C sort -u
-}
+def say(line):
+    sys.stdout.buffer.write(os.fsencode(line + "\n"))
+    sys.stdout.flush()
 
-# stray <file>: each line of it with a {{ that starts no gap.
-stray() {
-  perl -ne 'print if /(?!$ENV{GAP})\{\{/' "$1"
-}
 
-# fill <file> <harness folder> <gaps folder>: prints the file with the harness's
-# forms written, and its gaps filled from the gaps folder.
-fill() {
-  perl -e '
-    my ($file, $harness, $gaps) = @ARGV;
-    my $gap = qr/$ENV{GAP}/;
-    sub text {
-      my $path = "$gaps/$_[0].md";
-      open my $in, "<", $path or die "$path: $!\n";
-      my $text = join "", <$in>;
-      $text =~ s/\n\z//;
-      return $text;
-    }
-    my @forms;
-    if (-e "$harness/forms") {
-      open my $in, "<", "$harness/forms" or die "$harness/forms: $!\n";
-      chomp(my @lines = <$in>);
-      @forms = map { [split /\t/, $_, 2] } @lines;
-    }
-    open my $in, "<", $file or die "$file: $!\n";
-    while (my $line = <$in>) {
-      for (@forms) {
-        my ($form, $own) = @$_;
-        $line =~ s/\Q$form\E/$own/g;
-      }
-      next if $line =~ /^[ \t]*(?:$gap)[ \t]*$/ && text($1) eq "";
-      my ($indent) = $line =~ /^([ \t]*)/;
-      $line =~ s{$gap}{
-        my $text = text($1);
-        $text =~ s/\n(?=[^\n]*\S)/\n$indent/g;
-        $text;
-      }ge;
-      print $line;
-    }
-    close STDOUT or die "$!\n";
-  ' "$1" "$2" "$3"
-}
+def fail(reason):
+    say("fail " + reason)
+    raise Failed
 
-root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || fail "cannot find the repository"
-harness=${1:-}
-out=${2:-}
-usage='usage: tools/build <harness> [<out>]'
-[ "$#" -le 2 ] && [ -n "${2-none}" ] || fail "$usage"
-case "$harness" in '' | .* | */*) fail "$usage" ;; esac
-[ -d "$root/$harness/plugin" ] || fail "$usage"
 
-shared=$(files "$root/shared") || fail "cannot read shared/"
-own=$(files "$root/$harness/plugin") || fail "cannot read $harness/plugin/"
-common=
-if [ -d "$root/common" ]; then
-  common=$(files "$root/common") || fail "cannot read common/"
-fi
-takes=
-if [ -e "$root/$harness/takes" ]; then
-  takes=$(grep -v '^[[:space:]]*$' "$root/$harness/takes" | LC_ALL=C sort -u) || [ "$?" -eq 1 ] ||
-    fail "cannot read $harness/takes"
-fi
+def byte_order(paths):
+    return sorted(paths, key=os.fsencode)
 
-if [ -e "$out" ] || [ -e "${out%/}" ] || [ -L "${out%/}" ]; then
-  problem "$out exists"
-fi
-while IFS= read -r path; do
-  [ -z "$path" ] || [ ! -e "$root/shared/$path" ] || problem "$path is in shared/ and $harness/plugin/"
-done <<< "$own"
 
-taken=
-taken_fills=
-while IFS= read -r path; do
-  [ -n "$path" ] || continue
-  if ! printf '%s\n' "$common" | grep -Fqx -- "$path"; then
-    problem "$harness/takes names $path, which common/ doesn't hold"
-    continue
-  fi
-  case "$path" in
-    gaps/*) taken_fills+="$path"$'\n' ;;
-    *)
-      taken+="$path"$'\n'
-      [ ! -e "$root/shared/$path" ] || problem "$path is in common/ and shared/"
-      [ ! -e "$root/$harness/plugin/$path" ] || problem "$path is in common/ and $harness/plugin/"
-      ;;
-  esac
-done <<< "$takes"
+def files(folder):
+    """Each file in the folder, by its path from there, as find lists them."""
+    found = []
 
-forms="$root/$harness/forms"
-if [ -e "$forms" ]; then
-  for number in $(perl -ne 'print "$.\n" unless /^[^\t\n]+\t/' "$forms"); do
-    problem "$harness/forms line $number isn't a form, a tab and what replaces it"
-  done
-fi
+    def walk(path, prefix):
+        with os.scandir(path) as entries:
+            for entry in entries:
+                if entry.is_dir(follow_symlinks=False):
+                    walk(entry.path, prefix + entry.name + "/")
+                elif entry.name != ".DS_Store":
+                    found.append(prefix + entry.name)
 
-gaps="$root/$harness/gaps"
-named=" "
-# check_gaps <folder> <paths>: a problem for each gap in the folder's Markdown
-# that the harness doesn't fill, and each {{ that starts no gap.
-check_gaps() {
-  local folder=$1 path name
-  while IFS= read -r path; do
-    case "$path" in *.md) ;; *) continue ;; esac
-    for name in $(gaps_in "$root/$folder/$path"); do
-      named+="$name "
-      [ -f "$gaps/$name.md" ] || printf '%s' "$taken_fills" | grep -Fqx -- "gaps/$name.md" ||
-        problem "$harness doesn't fill {{$name}}, in $folder/$path"
-    done
-    [ -z "$(stray "$root/$folder/$path")" ] || problem "{{ starts no gap, in $folder/$path"
-  done <<< "$2"
-}
-check_gaps shared "$shared"
-check_gaps common "$taken"
-for path in "$gaps"/*.md; do
-  [ -e "$path" ] || continue
-  name=$(basename -- "$path" .md)
-  case "$named" in *" $name "*) ;; *) problem "$harness/gaps/$name.md fills no gap" ;; esac
-done
-while IFS= read -r path; do
-  [ -n "$path" ] || continue
-  name=${path#gaps/}
-  name=${name%.md}
-  case "$named" in *" $name "*) ;; *) problem "common/$path fills no gap" ;; esac
-  [ ! -e "$gaps/$name.md" ] || problem "$harness fills {{$name}} twice"
-done <<< "$taken_fills"
-[ "$failed" = no ] || exit 1
+    walk(folder, "")
+    return byte_order(found)
 
-to=${out:-$root/.build/$harness}
-parent=$(dirname -- "$to")
-mkdir -p -- "$parent" && parent=$(CDPATH= cd -- "$parent" && pwd -P) &&
-  work=$(mktemp -d "$parent/.build.XXXXXX") || fail "cannot write $to"
-trap 'rm -rf "$work"' EXIT
-plugin="$work/plugin"
-fills="$work/gaps"
-mkdir "$fills" || fail "cannot write $to"
-for path in "$gaps"/*.md; do
-  [ ! -e "$path" ] || cp "$path" "$fills/" || fail "cannot read $path"
-done
-while IFS= read -r path; do
-  [ -z "$path" ] || cp "$root/common/$path" "$fills/" || fail "cannot read common/$path"
-done <<< "$taken_fills"
 
-# add_filled <folder> <paths>: adds each, with its Markdown filled.
-add_filled() {
-  local folder=$1 path
-  while IFS= read -r path; do
-    [ -z "$path" ] || add "$root/$folder" "$path"
-    case "$path" in
-      *.md) fill "$root/$folder/$path" "$root/$harness" "$fills" > "$plugin/$path" ||
-        fail "cannot fill the gaps in $folder/$path" ;;
-    esac
-  done <<< "$2"
-}
-add_filled shared "$shared"
-add_filled common "$taken"
-while IFS= read -r path; do
-  [ -z "$path" ] || add "$root/$harness/plugin" "$path"
-done <<< "$own"
-add "$root" README.md
-add "$root" LICENSE
+def fill_files(gaps):
+    """The names of the fills in a harness's gaps folder, as its glob *.md gives them."""
+    try:
+        names = os.listdir(gaps)
+    except OSError:
+        return []
+    return byte_order(name for name in names if name.endswith(".md") and not name.startswith("."))
 
-to="$parent/$(basename -- "$to")"
-[ -n "$out" ] || rm -rf "$to" || fail "cannot replace $to"
-mv "$plugin" "$to" || fail "cannot write $to"
-printf 'plugin=%s\n' "$to"
+
+def read(path):
+    with open(path, "rb") as source:
+        return source.read()
+
+
+def lines_of(data):
+    """Its lines, each with its line feed. Only a line feed ends one."""
+    parts = data.split(b"\n")
+    lines = [part + b"\n" for part in parts[:-1]]
+    if parts[-1]:
+        lines.append(parts[-1])
+    return lines
+
+
+def indented(text, indent):
+    return re.sub(rb"\n(?=[^\n]*\S)", lambda _: b"\n" + indent, text)
+
+
+def fill(text, forms, fills):
+    """The text with the forms written, and then its gaps filled."""
+    out = []
+    for line in lines_of(text):
+        for form, own in forms:
+            line = line.replace(form, own)
+        lone = re.fullmatch(LONE_GAP, line)
+        if lone and fills[lone.group(1)] == b"":
+            continue
+        indent = re.match(rb"[ \t]*", line).group(0)
+        out.append(re.sub(GAP, lambda gap: indented(fills[gap.group(1)], indent), line))
+    return b"".join(out)
+
+
+def dirname(path):
+    """As dirname(1) gives it, so that newdir/ is in ."""
+    stripped = path.rstrip("/")
+    if not stripped:
+        return "/" if path else "."
+    if "/" not in stripped:
+        return "."
+    return stripped[: stripped.rindex("/")].rstrip("/") or "/"
+
+
+def basename(path):
+    """As basename(1) gives it, so that newdir/ is newdir."""
+    stripped = path.rstrip("/")
+    if not stripped:
+        return "/" if path else ""
+    return stripped[stripped.rfind("/") + 1 :]
+
+
+def build(args):
+    try:
+        root = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    except OSError:
+        fail("cannot find the repository")
+    usage = "usage: tools/build <harness> [<out>]"
+    harness = args[0] if args else ""
+    out = args[1] if len(args) > 1 else ""
+    if len(args) > 2 or (len(args) == 2 and out == ""):
+        fail(usage)
+    if harness == "" or harness.startswith(".") or "/" in harness:
+        fail(usage)
+    home = os.path.join(root, harness)
+    if not os.path.isdir(os.path.join(home, "plugin")):
+        fail(usage)
+
+    def listed(folder, name):
+        try:
+            return files(os.path.join(root, folder))
+        except OSError:
+            fail("cannot read " + name)
+
+    shared = listed("shared", "shared/")
+    own = listed(os.path.join(harness, "plugin"), harness + "/plugin/")
+    common = listed("common", "common/") if os.path.isdir(os.path.join(root, "common")) else []
+    takes = []
+    if os.path.exists(os.path.join(home, "takes")):
+        try:
+            lines = lines_of(read(os.path.join(home, "takes")))
+        except OSError:
+            fail("cannot read %s/takes" % harness)
+        takes = byte_order({os.fsdecode(line.rstrip(b"\n")) for line in lines if line.strip(SPACE)})
+
+    problems = []
+    trimmed = out[:-1] if out.endswith("/") else out
+    if os.path.exists(out) or os.path.exists(trimmed) or os.path.islink(trimmed):
+        problems.append(out + " exists")
+    for path in own:
+        if os.path.exists(os.path.join(root, "shared", path)):
+            problems.append("%s is in shared/ and %s/plugin/" % (path, harness))
+
+    taken = []
+    taken_fills = []
+    for path in takes:
+        if path not in common:
+            problems.append("%s/takes names %s, which common/ doesn't hold" % (harness, path))
+        elif path.startswith("gaps/"):
+            taken_fills.append(path)
+        else:
+            taken.append(path)
+            if os.path.exists(os.path.join(root, "shared", path)):
+                problems.append("%s is in common/ and shared/" % path)
+            if os.path.exists(os.path.join(home, "plugin", path)):
+                problems.append("%s is in common/ and %s/plugin/" % (path, harness))
+
+    forms = []
+    if os.path.exists(os.path.join(home, "forms")):
+        try:
+            lines = lines_of(read(os.path.join(home, "forms")))
+        except OSError:
+            forms = None  # Filling the Markdown reports it.
+        else:
+            for number, line in enumerate(lines, 1):
+                if not re.match(FORM, line):
+                    problems.append("%s/forms line %d isn't a form, a tab and what replaces it" % (harness, number))
+            forms = [tuple(line.rstrip(b"\n").split(b"\t", 1)) for line in lines]
+
+    gaps = os.path.join(home, "gaps")
+    taken_names = {path[len("gaps/") :] for path in taken_fills}
+    named = set()
+    for folder, paths in (("shared", shared), ("common", taken)):
+        for path in paths:
+            if not path.endswith(".md"):
+                continue
+            try:
+                text = read(os.path.join(root, folder, path))
+            except OSError:
+                text = b""  # Adding the file reports it.
+            for name in byte_order({os.fsdecode(name) for name in re.findall(GAP, text)}):
+                named.add(name)
+                if not os.path.isfile(os.path.join(gaps, name + ".md")) and name + ".md" not in taken_names:
+                    problems.append("%s doesn't fill {{%s}}, in %s/%s" % (harness, name, folder, path))
+            if re.search(STRAY, text):
+                problems.append("{{ starts no gap, in %s/%s" % (folder, path))
+    for file in fill_files(gaps):
+        if file.removesuffix(".md") not in named:
+            problems.append("%s/gaps/%s fills no gap" % (harness, file))
+    for path in taken_fills:
+        name = path[len("gaps/") :].removesuffix(".md")
+        if name not in named:
+            problems.append("common/%s fills no gap" % path)
+        if os.path.exists(os.path.join(gaps, name + ".md")):
+            problems.append("%s fills {{%s}} twice" % (harness, name))
+    if problems:
+        for problem in problems:
+            say("fail " + problem)
+        raise Failed
+
+    to = out or os.path.join(root, ".build", harness)
+    try:
+        parent = dirname(to)
+        os.makedirs(parent, exist_ok=True)
+        parent = os.path.realpath(parent)
+        work = tempfile.mkdtemp(prefix=".build.", dir=parent)
+    except OSError:
+        fail("cannot write " + to)
+    try:
+        make(root, harness, os.path.join(work, "plugin"), shared, own, taken, taken_fills, forms)
+        to = os.path.join(parent, basename(to))
+        if not out:
+            try:
+                if os.path.isdir(to) and not os.path.islink(to):
+                    shutil.rmtree(to)
+                elif os.path.lexists(to):
+                    os.remove(to)
+            except OSError:
+                fail("cannot replace " + to)
+        try:
+            os.rename(os.path.join(work, "plugin"), to)
+        except OSError:
+            fail("cannot write " + to)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    say("plugin=" + to)
+
+
+def make(root, harness, plugin, shared, own, taken, taken_fills, forms):
+    gaps = os.path.join(root, harness, "gaps")
+    fills = {}
+    for file in fill_files(gaps):
+        try:
+            fills[os.fsencode(file.removesuffix(".md"))] = read(os.path.join(gaps, file)).removesuffix(b"\n")
+        except OSError:
+            fail("cannot read " + os.path.join(gaps, file))
+    for path in taken_fills:
+        try:
+            text = read(os.path.join(root, "common", path))
+        except OSError:
+            fail("cannot read common/" + path)
+        fills[os.fsencode(basename(path).removesuffix(".md"))] = text.removesuffix(b"\n")
+
+    def add(folder, path):
+        source = os.path.join(folder, path)
+        target = os.path.join(plugin, path)
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            # Made as cp makes it: with the source's mode, less the umask.
+            made = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, os.stat(source).st_mode & 0o777)
+            with os.fdopen(made, "wb") as copy:
+                copy.write(read(source))
+        except OSError:
+            fail("cannot add " + path)
+
+    for folder, paths in (("shared", shared), ("common", taken)):
+        for path in paths:
+            add(os.path.join(root, folder), path)
+            if not path.endswith(".md"):
+                continue
+            try:
+                if forms is None:
+                    raise OSError
+                text = fill(read(os.path.join(root, folder, path)), forms, fills)
+                with open(os.path.join(plugin, path), "wb") as target:
+                    target.write(text)
+            except (OSError, LookupError):
+                fail("cannot fill the gaps in %s/%s" % (folder, path))
+    for path in own:
+        add(os.path.join(root, harness, "plugin"), path)
+    add(root, "README.md")
+    add(root, "LICENSE")
+
+
+if __name__ == "__main__":
+    try:
+        build(sys.argv[1:])
+    except Failed:
+        sys.exit(1)

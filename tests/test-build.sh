@@ -105,6 +105,18 @@ my plugin' "$(LC_ALL=C ls -a "$TEST_TMP/new folder")" "the files beside it"
   assert_no_file "$BD_SRC/.build"
 }
 
+test_build_makes_a_new_out_that_ends_in_a_slash() {
+  bd_setup || return 1
+  bd_run one newdir/
+  assert_eq "plugin=$TEST_TMP/newdir" "$BD_OUT" "the output"
+  assert_exit 0 "$BD_RC"
+  assert_file "$TEST_TMP/newdir/rules.md"
+  assert_eq '.
+..
+newdir
+src' "$(LC_ALL=C ls -a "$TEST_TMP")" "the files beside it"
+}
+
 test_build_refuses_an_out_that_exists() {
   local out
   bd_setup || return 1
@@ -190,6 +202,50 @@ In  line.
 
 Below.
 .' "$(bd_built rules.md)" "rules.md"
+}
+
+test_build_ends_lines_only_at_line_feeds() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'one\r{{none}}\ntwo\f{{none}}\nthree\342\200\250{{none}}\n{{none}}\r\nfour\r  {{steps}}\n'
+  bd_write one/gaps/none.md ''
+  bd_write one/gaps/steps.md 'a\nb\n'
+  bd_run one out
+  assert_exit 0 "$BD_RC"
+  assert_eq "$(printf 'one\r\ntwo\f\nthree\342\200\250\n\r\nfour\r  a\nb\n.')" "$(bd_built rules.md)" "rules.md"
+}
+
+test_build_counts_only_ascii_space_as_space() {
+  bd_setup || return 1
+  bd_write shared/rules.md '  - {{steps}}\n{{none}}\302\240\n'
+  bd_write one/gaps/none.md ''
+  bd_write one/gaps/steps.md 'a\n\302\240\nb\n'
+  bd_run one out
+  assert_exit 0 "$BD_RC"
+  assert_eq "$(printf '  - a\n  \302\240\n  b\n\302\240\n.')" "$(bd_built rules.md)" "rules.md"
+}
+
+test_build_passes_other_bytes_through() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'Caf\303\251 \342\200\224 \377 {{tool}}\n'
+  bd_write one/gaps/tool.md 'na\303\257ve \342\200\224 \376\n'
+  bd_run one out
+  assert_exit 0 "$BD_RC"
+  assert_eq "$(printf 'Caf\303\251 \342\200\224 \377 na\303\257ve \342\200\224 \376\n.')" "$(bd_built rules.md)" "rules.md"
+}
+
+test_build_reports_files_in_byte_order_of_their_paths() {
+  local path
+  bd_setup || return 1
+  for path in rules.md contracts/a.md b.md ab.md a/x.md a.md a-b.md; do
+    bd_write "shared/$path" '{{x}}\n'
+  done
+  bd_refuses "fail one doesn't fill {{x}}, in shared/a-b.md
+fail one doesn't fill {{x}}, in shared/a.md
+fail one doesn't fill {{x}}, in shared/a/x.md
+fail one doesn't fill {{x}}, in shared/ab.md
+fail one doesn't fill {{x}}, in shared/b.md
+fail one doesn't fill {{x}}, in shared/contracts/a.md
+fail one doesn't fill {{x}}, in shared/rules.md" one out
 }
 
 test_build_refuses_gaps_and_fills_that_do_not_match() {

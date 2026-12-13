@@ -185,8 +185,10 @@ reads in procedures are the same in each. The rest belongs to the harness:
 Only the owner, or a session running a build that calls for them, runs
 `tests/live-smoke.sh` and `tests/scenarios.sh`.
 
-Scripts must run on macOS bash 3.2 and on Linux. Run the tests on both. On
-Linux they need `git`, `jq` and `perl`.
+The plugin's scripts and the tests must run on macOS bash 3.2 and on Linux. The
+tools in `tools/` need Python 3.14 or later, and use only its standard library,
+each in one file. Run the tests on both. On Linux they need `git`, `jq`, `perl`
+and `python3`.
 
 Codex has no validate command.
 
