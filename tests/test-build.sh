@@ -434,6 +434,9 @@ TEXT
   bd_refuses "fail one/build.toml: form 2 matches nothing
 fail one/build.toml: form 5 matches nothing
 fail one/build.toml: form 7 matches nothing" one
+  bd_refuses "fail one/build.toml: form 2 matches nothing
+fail one/build.toml: form 5 matches nothing
+fail one/build.toml: form 7 matches nothing" one new/out
   bd_write shared/steps/c.md '{{tool}}\n'
   bd_refuses "fail one doesn't fill {{tool}}, in shared/steps/c.md" one
 }
