@@ -73,8 +73,9 @@ only one harness has, the others would miss it.
 A form is how shared Markdown names a plugin's file, skill or agent. Claude Code's
 build leaves forms alone. Each `{ from = '…', to = '…' }` in the `forms` of another
 harness's `build.toml` is a form and what the build writes instead, in their
-order. Each is on one line, and its `from` and `to` are each one line of text. The
-build leaves the words that fill a gap alone. Codex's `forms` write
+order. Each is on one line, and its `from` and `to` are each one line of text. A
+form that matches nothing in that harness's shared and taken Markdown fails the
+build. The build leaves the words that fill a gap alone. Codex's `forms` write
 `${CLAUDE_PLUGIN_ROOT}/`, the plugin's agents and its `bin/` scripts as its own
 paths and words, and then `git -C "<main checkout>" ` as `git `, since its commands
 run with `workdir` set. Antigravity's `forms` write `${CLAUDE_PLUGIN_ROOT}/` and `@ROOT@/`,

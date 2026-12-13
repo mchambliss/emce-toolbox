@@ -409,6 +409,35 @@ A $& \1 @x, an abc, an x3. Keeps ${ROOT}/ and plug:.
   done
 }
 
+test_build_refuses_a_form_that_matches_nothing() {
+  local path
+  bd_setup || return 1
+  bd_write shared/rules.md 'Use plug:go and x1.\n'
+  for path in README.md shared/bin/run one/plugin/own.md; do
+    bd_write "$path" 'Only gone.\n'
+  done
+  bd_write common/steps/a.md 'Taken.\n'
+  bd_write common/steps/b.md 'Untaken.\n'
+  bd_write .build/one/kept.md 'Kept.\n'
+  cat > "$BD_SRC/one/build.toml" <<'TEXT'
+takes = ['steps/a.md']
+forms = [
+  { from = 'plug:', to = '' },
+  { from = 'gone', to = 'here' },
+  { from = 'x1', to = 'x2' },
+  { from = 'x2', to = 'x3' },
+  { from = 'x1', to = 'y' },
+  { from = 'Taken', to = 'Kept' },
+  { from = 'Untaken', to = 'Kept' },
+]
+TEXT
+  bd_refuses "fail one/build.toml: form 2 matches nothing
+fail one/build.toml: form 5 matches nothing
+fail one/build.toml: form 7 matches nothing" one
+  bd_write shared/steps/c.md '{{tool}}\n'
+  bd_refuses "fail one doesn't fill {{tool}}, in shared/steps/c.md" one
+}
+
 test_build_needs_a_build_toml() {
   bd_setup || return 1
   rm "$BD_SRC/one/build.toml" || return 1

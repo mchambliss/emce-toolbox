@@ -164,17 +164,19 @@ def indented(text, indent):
 
 
 def fill(text, forms, fills):
-    """The text with the forms written, and then its gaps filled."""
+    """The text with the forms written, and then its gaps filled, and how many replacements each form made."""
     out = []
+    made = [0] * len(forms)
     for line in lines_of(text):
-        for form, own in forms:
+        for number, (form, own) in enumerate(forms):
+            made[number] += line.count(form)
             line = line.replace(form, own)
         lone = re.fullmatch(LONE_GAP, line)
         if lone and fills[lone.group(1)] == b"":
             continue
         indent = re.match(rb"[ \t]*", line).group(0)
         out.append(re.sub(GAP, lambda gap: indented(fills[gap.group(1)], indent), line))
-    return b"".join(out)
+    return b"".join(out), made
 
 
 def build(args):
@@ -259,7 +261,12 @@ def build(args):
     except OSError:
         fail("cannot write " + to)
     try:
-        make(root, harness, os.path.join(work, "plugin"), shared, own, taken, forms, fills)
+        made = make(root, harness, os.path.join(work, "plugin"), shared, own, taken, forms, fills)
+        unmatched = [number for number, count in enumerate(made, 1) if count == 0]
+        if unmatched:
+            for number in unmatched:
+                say("fail %s/build.toml: form %d matches nothing" % (harness, number))
+            raise Failed
         to = os.path.join(parent, name)
         if not out:
             try:
@@ -279,6 +286,9 @@ def build(args):
 
 
 def make(root, harness, plugin, shared, own, taken, forms, fills):
+    """Puts the plugin in its folder. Gives how many replacements each form made."""
+    made = [0] * len(forms)
+
     def add(folder, path):
         source = os.path.join(folder, path)
         target = os.path.join(plugin, path)
@@ -297,15 +307,17 @@ def make(root, harness, plugin, shared, own, taken, forms, fills):
             if not path.endswith(".md"):
                 continue
             try:
-                text = fill(read(os.path.join(root, folder, path)), forms, fills)
+                text, counts = fill(read(os.path.join(root, folder, path)), forms, fills)
                 with open(os.path.join(plugin, path), "wb") as target:
                     target.write(text)
             except (OSError, LookupError):
                 fail("cannot fill the gaps in %s/%s" % (folder, path))
+            made = [total + count for total, count in zip(made, counts)]
     for path in own:
         add(os.path.join(root, harness, "plugin"), path)
     add(root, "README.md")
     add(root, "LICENSE")
+    return made
 
 
 if __name__ == "__main__":
