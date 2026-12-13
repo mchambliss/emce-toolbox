@@ -103,24 +103,6 @@ def fill(text, forms, fills):
     return b"".join(out)
 
 
-def dirname(path):
-    """As dirname(1) gives it, so that newdir/ is in ."""
-    stripped = path.rstrip("/")
-    if not stripped:
-        return "/" if path else "."
-    if "/" not in stripped:
-        return "."
-    return stripped[: stripped.rindex("/")].rstrip("/") or "/"
-
-
-def basename(path):
-    """As basename(1) gives it, so that newdir/ is newdir."""
-    stripped = path.rstrip("/")
-    if not stripped:
-        return "/" if path else ""
-    return stripped[stripped.rfind("/") + 1 :]
-
-
 def build(args):
     try:
         root = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -221,7 +203,8 @@ def build(args):
 
     to = out or os.path.join(root, ".build", harness)
     try:
-        parent = dirname(to)
+        parent, name = os.path.split(to.rstrip("/"))
+        parent = parent or "."
         os.makedirs(parent, exist_ok=True)
         parent = os.path.realpath(parent)
         work = tempfile.mkdtemp(prefix=".build.", dir=parent)
@@ -229,7 +212,7 @@ def build(args):
         fail("cannot write " + to)
     try:
         make(root, harness, os.path.join(work, "plugin"), shared, own, taken, taken_fills, forms)
-        to = os.path.join(parent, basename(to))
+        to = os.path.join(parent, name)
         if not out:
             try:
                 if os.path.isdir(to) and not os.path.islink(to):
@@ -260,7 +243,7 @@ def make(root, harness, plugin, shared, own, taken, taken_fills, forms):
             text = read(os.path.join(root, "common", path))
         except OSError:
             fail("cannot read common/" + path)
-        fills[os.fsencode(basename(path).removesuffix(".md"))] = text.removesuffix(b"\n")
+        fills[os.fsencode(os.path.basename(path).removesuffix(".md"))] = text.removesuffix(b"\n")
 
     def add(folder, path):
         source = os.path.join(folder, path)
