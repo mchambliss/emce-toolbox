@@ -1,0 +1,22 @@
+branch = 'codex-plugin'
+
+takes = [
+  'bin/agy-review',
+  'bin/claude-review',
+  'gaps/find-worktree.md',
+  'gaps/leave-worktree.md',
+  'gaps/prompt-worktree.md',
+  'gaps/worktrees.md',
+  'harness/worktree.md',
+  'lib/startup.sh',
+]
+
+forms = [
+  { from = '${CLAUDE_PLUGIN_ROOT}/', to = '../../' },
+  { from = '`emce-toolbox:builder` agent', to = 'builder subagent (`<plugin>/agents/builder.md`)' },
+  { from = '`emce-toolbox:reviewer` agent', to = 'reviewer subagent (`<plugin>/agents/reviewer.md`)' },
+  { from = 'review-prep', to = '<plugin>/bin/review-prep' },
+  { from = 'review-check', to = '<plugin>/bin/review-check' },
+  { from = 'build-status', to = '<plugin>/bin/build-status' },
+  { from = 'git -C "<main checkout>" ', to = 'git ' },
+]

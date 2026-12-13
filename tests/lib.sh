@@ -160,6 +160,11 @@ path_without() {
   printf '%s\n' "$out"
 }
 
+# toml_json <file>: the TOML file as JSON, for jq.
+toml_json() {
+  python3 -I -c 'import json, sys, tomllib; json.dump(tomllib.load(open(sys.argv[1], "rb")), sys.stdout)' "$1"
+}
+
 # fake_command <command> <script>: puts a fake <command> first on PATH.
 fake_command() {
   mkdir -p "$TEST_TMP/fakebin"

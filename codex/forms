@@ -1,7 +1,0 @@
-${CLAUDE_PLUGIN_ROOT}/	../../
-`emce-toolbox:builder` agent	builder subagent (`<plugin>/agents/builder.md`)
-`emce-toolbox:reviewer` agent	reviewer subagent (`<plugin>/agents/reviewer.md`)
-review-prep	<plugin>/bin/review-prep
-review-check	<plugin>/bin/review-check
-build-status	<plugin>/bin/build-status
-git -C "<main checkout>" 	git 

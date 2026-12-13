@@ -232,18 +232,17 @@ test_each_contract_and_harness_file_reaches_a_reader() {
 }
 
 # layers_takers <root>: a line for each file in its common/ that fewer than two
-# harnesses take. A harness's takes are read as tools/build reads them.
+# harnesses take, by the takes in each harness's build.toml.
 layers_takers() {
-  local root=$1 path harness count
+  local root=$1 path harness taken="" count
+  for harness in "$root"/*/plugin; do
+    harness=${harness%/plugin}
+    [ -f "$harness/build.toml" ] || continue
+    taken+=$(toml_json "$harness/build.toml" | jq -r '.takes // [] | unique[]')$'\n'
+  done
   while IFS= read -r path; do
     [ -n "$path" ] || continue
-    count=0
-    for harness in "$root"/*/plugin; do
-      harness=${harness%/plugin}
-      [ -f "$harness/takes" ] || continue
-      grep -v '^[[:space:]]*$' "$harness/takes" | LC_ALL=C sort -u | grep -qxF -- "$path" &&
-        count=$((count + 1))
-    done
+    count=$(printf '%s' "$taken" | grep -cxF -- "$path")
     [ "$count" -ge 2 ] || printf 'common/%s is taken by %s harness(es)\n' "$path" "$count"
   done < <(layers_shared "$root/common")
 }
@@ -257,10 +256,10 @@ test_layers_check_finds_a_common_file_with_one_taker() {
   local root="$TEST_TMP/repo"
   mkdir -p "$root/common/gaps" "$root/one/plugin" "$root/two/plugin" "$root/three/plugin" "$root/shared" || return 1
   printf 'x\n' | tee "$root/common/both.md" "$root/common/once.md" "$root/common/twice.md" > "$root/common/gaps/none.md"
-  printf 'both.md\n  \nonce.md\ntwice.md\ntwice.md\n' > "$root/one/takes"
-  printf '\nboth.md\n' > "$root/two/takes"
-  printf 'once.md \n' > "$root/three/takes"
-  printf 'both.md\nonce.md\n' > "$root/shared/takes"
+  printf '%s\n' "takes = ['both.md', 'once.md', 'twice.md', 'twice.md']" > "$root/one/build.toml"
+  printf '%s\n' "takes = ['both.md']" > "$root/two/build.toml"
+  printf '%s\n' "takes = ['once.md ']" > "$root/three/build.toml"
+  printf '%s\n' "takes = ['both.md', 'once.md']" > "$root/shared/build.toml"
   assert_eq "common/gaps/none.md is taken by 0 harness(es)
 common/once.md is taken by 1 harness(es)
 common/twice.md is taken by 1 harness(es)" "$(layers_takers "$root")" "the findings"

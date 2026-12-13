@@ -3,11 +3,13 @@
 RL_USAGE='fail usage: tools/release <harness>'
 
 # rl_setup: RL_SRC, a repository of a stand-in source. Its harness `one` is at
-# 0.1.0, and both its ignore files name `bin/`, where one of its scripts is.
+# 0.1.0, with an empty build.toml, and both its ignore files name `bin/`, where
+# one of its scripts is.
 rl_setup() {
   RL_SRC=$(new_repo) || return 1
   mkdir -p "$RL_SRC/tools" "$RL_SRC/shared/bin" "$RL_SRC/one/plugin" "$RL_SRC/docs" || return 1
   cp "$REPO_ROOT/tools/build" "$REPO_ROOT/tools/release" "$RL_SRC/tools/" || return 1
+  : > "$RL_SRC/one/build.toml"
   printf 'Terms.\n' > "$RL_SRC/LICENSE"
   printf 'The rules.\n' > "$RL_SRC/shared/rules.md"
   printf 'Not shipped.\n' > "$RL_SRC/docs/spec.md"
@@ -123,7 +125,7 @@ test_release_follows_origin_without_a_local_branch() {
 test_release_to_the_branch_the_harness_names() {
   local first
   rl_setup || return 1
-  printf 'one-plugin\n' > "$RL_SRC/one/branch"
+  printf "branch = 'one-plugin'\n" > "$RL_SRC/one/build.toml"
   rl_commit || return 1
   rl_releases one one-plugin
   first=$(rl_git rev-parse refs/heads/one-plugin)
@@ -139,14 +141,13 @@ rules.md' "$(rl_git ls-tree -r --name-only one-plugin)" "the branch's files"
   assert_eq "$first" "$(rl_git log -1 --format=%P one-plugin --)" "the parent"
 }
 
-test_release_refuses_a_branch_file_that_names_no_branch() {
+test_release_refuses_a_build_toml_that_names_no_branch() {
   local name
   rl_setup || return 1
-  for name in '' 'two words' 'a..b' '-x' 'a
-b'; do
-    printf '%s\n' "$name" > "$RL_SRC/one/branch"
+  for name in "''" "'two words'" "'a..b'" "'-x'" '"a\nb"' '"a\u0000b"'; do
+    printf 'branch = %s\n' "$name" > "$RL_SRC/one/build.toml"
     rl_commit || return 1
-    rl_refuses 'fail one/branch names no branch' one
+    rl_refuses 'fail one/build.toml names no branch' one
   done
 }
 
@@ -161,7 +162,7 @@ test_release_ignores_uncommitted_work() {
   rl_git add shared/staged.md one || return 1
   printf 'Untracked.\n' > "$RL_SRC/shared/untracked.md"
   printf 'Untracked.\n' > "$RL_SRC/one/plugin/untracked.md"
-  printf 'untracked\n' > "$RL_SRC/one/branch"
+  printf "branch = 'uncommitted'\n" > "$RL_SRC/one/build.toml"
   printf 'Ignored.\n' > "$RL_SRC/shared/bin/ignored"
   printf 'Changed.\n' > "$RL_SRC/README.md"
   before=$(rl_state)
@@ -179,6 +180,7 @@ rules.md' "$(rl_git ls-tree -r --name-only one)" "the branch's files"
 
 test_release_finds_a_manifest_at_the_top() {
   rl_setup || return 1
+  mkdir "$RL_SRC/two" && : > "$RL_SRC/two/build.toml" || return 1
   rl_manifest two/plugin/plugin.json '{"version": "1.0.0"}'
   rl_releases two
   assert_eq "1.0.0, built from $(rl_git rev-parse HEAD)" "$(rl_git log -1 --format=%B two --)" "the message"
@@ -232,10 +234,12 @@ test_release_refuses_a_plugin_without_a_version() {
   rl_refuses 'fail one has no version' one
 }
 
+# The build reads build.toml before the release reads its branch.
 test_release_refuses_a_failed_build() {
   rl_setup || return 1
   rl_releases one
   printf 'Use {{tool}}.\n' > "$RL_SRC/shared/rules.md"
+  printf "branch = 'a..b'\n" > "$RL_SRC/one/build.toml"
   mkdir "$RL_SRC/one/gaps" || return 1
   printf 'Unused.\n' > "$RL_SRC/one/gaps/path.md"
   rl_manifest one/plugin/.claude-plugin/plugin.json '{"version": "0.2.0"}'

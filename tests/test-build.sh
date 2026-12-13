@@ -3,6 +3,7 @@
 BD_USAGE='fail usage: tools/build <harness> [<out>]'
 
 # bd_setup: BD_SRC, a stand-in source of two harnesses, with tools/build in it.
+# Each harness has an empty build.toml.
 bd_setup() {
   BD_SRC="$TEST_TMP/src"
   mkdir -p "$BD_SRC/tools" "$BD_SRC/two/plugin" || return 1
@@ -11,6 +12,8 @@ bd_setup() {
   bd_write LICENSE 'Terms.\n'
   bd_write shared/rules.md 'The rules.\n'
   bd_write one/plugin/hooks/hooks.json '{}\n'
+  bd_write one/build.toml ''
+  bd_write two/build.toml ''
 }
 
 # bd_write <path> <format>: writes a file of the source.
@@ -288,9 +291,16 @@ A a.c, an abc, an x1. {{tool}}
 TEXT
   mkdir "$BD_SRC/one/gaps" || return 1
   printf '%s\n' 'Keeps ${ROOT}/ and plug:.' > "$BD_SRC/one/gaps/tool.md"
-  printf '%s\t%s\n' '${ROOT}/' '../../' 'plug:' '' 'a.c' '$& \1 @x' 'x1' 'x2' > "$BD_SRC/one/forms"
-  printf '%s\t%s' 'x2' 'x3' >> "$BD_SRC/one/forms"
-  printf '%s\t%s\n' 'Read' 'Another harness' > "$BD_SRC/two/forms"
+  cat > "$BD_SRC/one/build.toml" <<'TEXT'
+forms = [
+  { from = '${ROOT}/', to = '../../' },
+  { from = 'plug:', to = '' },
+  { from = 'a.c', to = '$& \1 @x' },
+  { from = 'x1', to = 'x2' },
+  { from = 'x2', to = 'x3' },
+]
+TEXT
+  printf "forms = [{ from = 'Read', to = 'Another harness' }]\n" > "$BD_SRC/two/build.toml"
   for path in README.md shared/bin/run one/plugin/own.md; do
     bd_write "$path" 'Keeps plug: too.\n'
   done
@@ -304,12 +314,68 @@ A $& \1 @x, an abc, an x3. Keeps ${ROOT}/ and plug:.
   done
 }
 
-test_build_refuses_forms_it_cannot_read() {
+test_build_needs_a_build_toml() {
   bd_setup || return 1
-  printf 'a\tb\nc\n\td\n\ne\t\n' > "$BD_SRC/one/forms"
-  bd_refuses "fail one/forms line 2 isn't a form, a tab and what replaces it
-fail one/forms line 3 isn't a form, a tab and what replaces it
-fail one/forms line 4 isn't a form, a tab and what replaces it" one out
+  rm "$BD_SRC/one/build.toml" || return 1
+  bd_write one/plugin/rules.md 'Its own.\n'
+  bd_refuses 'fail one has no build.toml' one out
+  bd_refuses 'fail src exists
+fail one has no build.toml' one src
+}
+
+test_build_refuses_a_build_toml_it_cannot_read() {
+  local text before
+  bd_setup || return 1
+  for text in 'forms = no\n' "a = 'x'\na = 'y'\n" 'branch = "\377"\n'; do
+    bd_write one/build.toml "$text"
+    before=$(bd_tree "$TEST_TMP")
+    bd_run one out
+    assert_eq 'fail one/build.toml' "${BD_OUT%%:*}" "the output for $text"
+    assert_eq 1 "$(printf '%s\n' "$BD_OUT" | wc -l | tr -d ' ')" "the lines for $text"
+    assert_exit 1 "$BD_RC"
+    assert_eq "$before" "$(bd_tree "$TEST_TMP")" "the files after $text"
+  done
+}
+
+test_build_refuses_settings_it_cannot_use() {
+  local text
+  bd_setup || return 1
+  bd_write one/plugin/rules.md 'Its own.\n'
+  cat > "$BD_SRC/one/build.toml" <<'TEXT'
+colour = 'red'
+branch = 1
+takes = ['steps/a.md', 2]
+forms = [
+  { from = 'a', to = 'b' },
+  'a',
+  { from = 'a' },
+  { from = 'a', to = 'b', and = 'c' },
+  { from = 1, to = 'b' },
+  { from = "a\nb", to = 'b' },
+  { from = 'a', to = "b\n" },
+  { from = '', to = 'b' },
+]
+[forms-too]
+TEXT
+  bd_refuses "fail src exists
+fail one/build.toml has colour, which is none of branch, takes and forms
+fail one/build.toml has forms-too, which is none of branch, takes and forms
+fail one/build.toml: branch isn't text
+fail one/build.toml: takes isn't a list of text
+fail one/build.toml: form 2 isn't a from and a to, each one line of text
+fail one/build.toml: form 3 isn't a from and a to, each one line of text
+fail one/build.toml: form 4 isn't a from and a to, each one line of text
+fail one/build.toml: form 5 isn't a from and a to, each one line of text
+fail one/build.toml: form 6 isn't a from and a to, each one line of text
+fail one/build.toml: form 7 isn't a from and a to, each one line of text
+fail one/build.toml: form 8 replaces nothing" one src
+  for text in "takes = 'steps/a.md'" '[takes]' 'forms = 1' '[forms]' "forms = { from = 'a', to = 'b' }"; do
+    printf '%s\n' "$text" > "$BD_SRC/one/build.toml"
+    case $text in
+      *takes*) bd_refuses "fail one/build.toml: takes isn't a list of text" one out ;;
+      *) bd_refuses "fail one/build.toml: forms isn't a list" one out ;;
+    esac
+  done
 }
 
 test_build_refuses_braces_that_start_no_gap() {
@@ -347,8 +413,8 @@ test_build_takes_files_from_common() {
   bd_write one/gaps/own.md 'its own fill\n'
   bd_write two/gaps/tool.md 'its own tool\n'
   chmod +x "$BD_SRC/common/bin/run"
-  printf '%s\t%s\n' '${ROOT}/' '../../' > "$BD_SRC/one/forms"
-  printf 'steps/a.md\n\ngaps/tool.md\nbin/run' > "$BD_SRC/one/takes"
+  printf "%s\n" "forms = [{ from = '\${ROOT}/', to = '../../' }]" \
+    "takes = ['steps/a.md', 'gaps/tool.md', 'bin/run', 'steps/a.md']" > "$BD_SRC/one/build.toml"
   bd_run one out
   assert_eq "plugin=$TEST_TMP/out" "$BD_OUT" "the output"
   assert_exit 0 "$BD_RC"
@@ -381,14 +447,15 @@ test_build_refuses_a_taken_file_common_lacks() {
   bd_setup || return 1
   bd_write common/bin/run 'echo\n'
   bd_write common/steps/a.md 'A step.\n'
-  printf 'steps/a.md\nbin\nsteps/gone.md\n../shared/rules.md\ngaps/gone.md\n' > "$BD_SRC/one/takes"
-  bd_refuses "fail one/takes names ../shared/rules.md, which common/ doesn't hold
-fail one/takes names bin, which common/ doesn't hold
-fail one/takes names gaps/gone.md, which common/ doesn't hold
-fail one/takes names steps/gone.md, which common/ doesn't hold" one out
+  printf '%s\n' "takes = ['steps/a.md', 'bin', 'steps/gone.md', '../shared/rules.md', 'gaps/gone.md', 'steps/gone.md']" \
+    > "$BD_SRC/one/build.toml"
+  bd_refuses "fail one/build.toml takes ../shared/rules.md, which common/ doesn't hold
+fail one/build.toml takes bin, which common/ doesn't hold
+fail one/build.toml takes gaps/gone.md, which common/ doesn't hold
+fail one/build.toml takes steps/gone.md, which common/ doesn't hold" one out
   rm -r "$BD_SRC/common" || return 1
-  printf 'steps/a.md\n' > "$BD_SRC/one/takes"
-  bd_refuses "fail one/takes names steps/a.md, which common/ doesn't hold" one out
+  printf '%s\n' "takes = ['steps/a.md']" > "$BD_SRC/one/build.toml"
+  bd_refuses "fail one/build.toml takes steps/a.md, which common/ doesn't hold" one out
 }
 
 test_build_refuses_a_taken_file_that_is_also_elsewhere() {
@@ -397,7 +464,7 @@ test_build_refuses_a_taken_file_that_is_also_elsewhere() {
   bd_write common/hooks/hooks.json '{}\n'
   bd_write common/steps/a.md 'A step.\n'
   bd_write two/plugin/steps/a.md 'Another harness.\n'
-  printf 'rules.md\nhooks/hooks.json\nsteps/a.md\n' > "$BD_SRC/one/takes"
+  printf '%s\n' "takes = ['rules.md', 'hooks/hooks.json', 'steps/a.md']" > "$BD_SRC/one/build.toml"
   bd_refuses 'fail hooks/hooks.json is in common/ and one/plugin/
 fail rules.md is in common/ and shared/' one out
 }
@@ -411,7 +478,7 @@ test_build_refuses_taken_fills_that_do_not_match() {
   bd_write common/gaps/unused.md 'Taken by no one.\n'
   bd_write common/gaps/deep/path.md 'A folder down.\n'
   bd_write one/gaps/tool.md 'its own tool\n'
-  printf 'gaps/tool.md\ngaps/path.md\ngaps/extra.md\ngaps/deep/path.md\n' > "$BD_SRC/one/takes"
+  printf '%s\n' "takes = ['gaps/tool.md', 'gaps/path.md', 'gaps/extra.md', 'gaps/deep/path.md']" > "$BD_SRC/one/build.toml"
   bd_refuses 'fail common/gaps/deep/path.md fills no gap
 fail common/gaps/extra.md fills no gap
 fail one fills {{tool}} twice' one out
@@ -423,7 +490,7 @@ test_build_refuses_gaps_in_taken_markdown_that_do_not_match() {
   bd_write common/steps/b.md 'Use {{tool}}, then {{path}}.\n'
   bd_write common/bin/run 'echo {{ x }}\n'
   bd_write one/gaps/path.md 'the path\n'
-  printf 'steps/a.md\nsteps/b.md\nbin/run\n' > "$BD_SRC/one/takes"
+  printf '%s\n' "takes = ['steps/a.md', 'steps/b.md', 'bin/run']" > "$BD_SRC/one/build.toml"
   bd_refuses "fail one doesn't fill {{tool}}, in common/steps/a.md
 fail {{ starts no gap, in common/steps/a.md
 fail one doesn't fill {{tool}}, in common/steps/b.md" one out

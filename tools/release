@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # release <harness>: commits the harness's plugin, built from HEAD, to its local
-# release branch: the one HEAD's <harness>/branch names, or else the one named
-# after the harness. Never pushes.
+# release branch: the branch in HEAD's <harness>/build.toml, or else the one
+# named after the harness. Never pushes.
 # Prints branch=<branch> commit=<hash>. On failure it prints a "fail <reason>"
 # line for each problem, exits 1 and changes no branch.
 # Needs Python 3.14 or later. It parses on older ones, so that it can say so.
@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import tomllib
 
 
 class Failed(Exception):
@@ -99,25 +100,27 @@ def release(args):
         fail("cannot read HEAD")
     if git(root, "cat-file", "-t", "%s:%s/plugin" % (head, harness), quiet=True)[1] != "tree":
         fail(usage)
-    branch = harness
-    if git(root, "cat-file", "-e", "%s:%s/branch" % (head, harness), quiet=True)[0] == 0:
-        code, branch = git(root, "cat-file", "blob", "%s:%s/branch" % (head, harness))
-        if code != 0:
-            fail("cannot read %s/branch" % harness)
-        if "\0" in branch or git(root, "check-ref-format", "--branch", branch, quiet=True)[0] != 0:
-            fail("%s/branch names no branch" % harness)
 
     try:
         work = tempfile.mkdtemp(prefix="emce-toolbox-release.", dir=os.environ.get("TMPDIR") or "/tmp")
     except OSError:
         fail("cannot make a temporary folder")
     try:
-        commit(root, harness, head, branch, work)
+        commit(root, harness, head, work)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def commit(root, harness, head, branch, work):
+def branch_in(root, source, harness):
+    """The release branch in the build.toml that the build has checked."""
+    with open(os.path.join(source, harness, "build.toml"), "rb") as settings:
+        branch = tomllib.load(settings).get("branch", harness)
+    if "\0" in branch or git(root, "check-ref-format", "--branch", branch, quiet=True)[0] != 0:
+        fail("%s/build.toml names no branch" % harness)
+    return branch
+
+
+def commit(root, harness, head, work):
     source = os.path.join(work, "source")
     plugin = os.path.join(work, "plugin")
     try:
@@ -131,6 +134,7 @@ def commit(root, harness, head, branch, work):
         sys.stdout.buffer.write(built)
         sys.stdout.flush()
         raise Failed
+    branch = branch_in(root, source, harness)
 
     code, git_dir = git(root, "rev-parse", "--absolute-git-dir")
     if code != 0:

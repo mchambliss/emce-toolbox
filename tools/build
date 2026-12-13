@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # build <harness> [<out>]: puts the harness's plugin in <out>, or in
 # .build/<harness> at the top of the repository. The plugin is everything in
-# shared/ and <harness>/plugin/, each file of common/ that a line of
-# <harness>/takes names, plus README.md and LICENSE. A taken gaps/<name>.md
-# fills a gap instead. In shared and taken Markdown, it writes the forms in
-# <harness>/forms, each line a form, a tab and what replaces it. Then
-# <harness>/gaps/<name>.md, or a taken fill, fills each gap, {{<name>}}.
+# shared/ and <harness>/plugin/, each file of common/ that the takes of
+# <harness>/build.toml name, plus README.md and LICENSE. A taken gaps/<name>.md
+# fills a gap instead. In shared and taken Markdown, it writes the forms of
+# <harness>/build.toml in order. Then <harness>/gaps/<name>.md, or a taken fill,
+# fills each gap, {{<name>}}.
 # Prints plugin=<full path>. On failure it prints a "fail <reason>" line for each
 # problem, exits 1 and leaves no new files.
 # Needs Python 3.14 or later. It parses on older ones, so that it can say so.
@@ -20,12 +20,12 @@ import os
 import re
 import shutil
 import tempfile
+import tomllib
 
 GAP = rb"\{\{([a-z0-9-]+)\}\}"
 LONE_GAP = rb"[ \t]*" + GAP + rb"[ \t]*\n?"
 STRAY = rb"(?!" + GAP + rb")\{\{"
-FORM = rb"[^\t\n]+\t"
-SPACE = b" \t\n\r\v\f"
+SETTINGS = ("branch", "takes", "forms")
 
 
 class Failed(Exception):
@@ -74,6 +74,49 @@ def fill_files(gaps):
 def read(path):
     with open(path, "rb") as source:
         return source.read()
+
+
+def settings(home, harness):
+    """The branch, the takes and the forms in the harness's build.toml, and its problems."""
+    name = harness + "/build.toml"
+    try:
+        with open(os.path.join(home, "build.toml"), "rb") as source:
+            found = tomllib.load(source)
+    except FileNotFoundError:
+        return None, [], [], ["%s has no build.toml" % harness]
+    except OSError as error:
+        return None, [], [], ["%s: %s" % (name, error.strerror)]
+    except ValueError as error:
+        return None, [], [], ["%s: %s" % (name, error)]
+    problems = ["%s has %s, which is none of branch, takes and forms" % (name, key) for key in found if key not in SETTINGS]
+    branch = found.get("branch", harness)
+    if not isinstance(branch, str):
+        problems.append(name + ": branch isn't text")
+    takes = found.get("takes", [])
+    if not isinstance(takes, list) or not all(isinstance(path, str) for path in takes):
+        problems.append(name + ": takes isn't a list of text")
+        takes = []
+    listed = found.get("forms", [])
+    if not isinstance(listed, list):
+        problems.append(name + ": forms isn't a list")
+        listed = []
+    forms = []
+    for number, form in enumerate(listed, 1):
+        if not one_line_pair(form):
+            problems.append("%s: form %d isn't a from and a to, each one line of text" % (name, number))
+        elif form["from"] == "":
+            problems.append("%s: form %d replaces nothing" % (name, number))
+        else:
+            forms.append((form["from"].encode(), form["to"].encode()))
+    return branch, byte_order(set(takes)), forms, problems
+
+
+def one_line_pair(form):
+    return (
+        isinstance(form, dict)
+        and form.keys() == {"from", "to"}
+        and all(isinstance(text, str) and "\n" not in text for text in form.values())
+    )
 
 
 def lines_of(data):
@@ -128,18 +171,16 @@ def build(args):
     shared = listed("shared", "shared/")
     own = listed(os.path.join(harness, "plugin"), harness + "/plugin/")
     common = listed("common", "common/") if os.path.isdir(os.path.join(root, "common")) else []
-    takes = []
-    if os.path.exists(os.path.join(home, "takes")):
-        try:
-            lines = lines_of(read(os.path.join(home, "takes")))
-        except OSError:
-            fail("cannot read %s/takes" % harness)
-        takes = byte_order({os.fsdecode(line.rstrip(b"\n")) for line in lines if line.strip(SPACE)})
 
     problems = []
     trimmed = out[:-1] if out.endswith("/") else out
     if os.path.exists(out) or os.path.exists(trimmed) or os.path.islink(trimmed):
         problems.append(out + " exists")
+    _, takes, forms, unusable = settings(home, harness)
+    if unusable:
+        for problem in problems + unusable:
+            say("fail " + problem)
+        raise Failed
     for path in own:
         if os.path.exists(os.path.join(root, "shared", path)):
             problems.append("%s is in shared/ and %s/plugin/" % (path, harness))
@@ -148,7 +189,7 @@ def build(args):
     taken_fills = []
     for path in takes:
         if path not in common:
-            problems.append("%s/takes names %s, which common/ doesn't hold" % (harness, path))
+            problems.append("%s/build.toml takes %s, which common/ doesn't hold" % (harness, path))
         elif path.startswith("gaps/"):
             taken_fills.append(path)
         else:
@@ -157,18 +198,6 @@ def build(args):
                 problems.append("%s is in common/ and shared/" % path)
             if os.path.exists(os.path.join(home, "plugin", path)):
                 problems.append("%s is in common/ and %s/plugin/" % (path, harness))
-
-    forms = []
-    if os.path.exists(os.path.join(home, "forms")):
-        try:
-            lines = lines_of(read(os.path.join(home, "forms")))
-        except OSError:
-            forms = None  # Filling the Markdown reports it.
-        else:
-            for number, line in enumerate(lines, 1):
-                if not re.match(FORM, line):
-                    problems.append("%s/forms line %d isn't a form, a tab and what replaces it" % (harness, number))
-            forms = [tuple(line.rstrip(b"\n").split(b"\t", 1)) for line in lines]
 
     gaps = os.path.join(home, "gaps")
     taken_names = {path[len("gaps/") :] for path in taken_fills}
@@ -263,8 +292,6 @@ def make(root, harness, plugin, shared, own, taken, taken_fills, forms):
             if not path.endswith(".md"):
                 continue
             try:
-                if forms is None:
-                    raise OSError
                 text = fill(read(os.path.join(root, folder, path)), forms, fills)
                 with open(os.path.join(plugin, path), "wb") as target:
                     target.write(text)

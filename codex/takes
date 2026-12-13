@@ -1,8 +1,0 @@
-bin/agy-review
-bin/claude-review
-gaps/find-worktree.md
-gaps/leave-worktree.md
-gaps/prompt-worktree.md
-gaps/worktrees.md
-harness/worktree.md
-lib/startup.sh
