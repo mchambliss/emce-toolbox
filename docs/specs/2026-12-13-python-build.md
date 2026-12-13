@@ -1,6 +1,6 @@
 # Build the plugins with Python, from TOML
 
-Status: draft
+Status: approved 2026-12-13
 
 ## What
 
