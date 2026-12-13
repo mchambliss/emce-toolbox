@@ -230,6 +230,7 @@ def build(args):
 
     named = set()
     made = [0] * len(forms)
+    unfillable = None
     for folder, paths in (("shared", shared), ("common", taken)):
         for path in paths:
             if not path.endswith(".md"):
@@ -245,11 +246,18 @@ def build(args):
             if re.search(STRAY, text):
                 problems.append("{{ starts no gap, in %s/%s" % (folder, path))
             if gaps <= fills.keys():
-                made = [total + count for total, count in zip(made, fill(text, forms, fills)[1])]
+                try:
+                    counts = fill(text, forms, fills)[1]
+                except LookupError:
+                    unfillable = unfillable or "%s/%s" % (folder, path)
+                else:
+                    made = [total + count for total, count in zip(made, counts)]
     for name in sorted(fills):
         if name not in named:
             problems.append("gaps.toml fills {{%s}} for %s, whose text has no such gap" % (name.decode(), harness))
     if not problems:
+        if unfillable:
+            fail("cannot fill the gaps in " + unfillable)
         for number, count in enumerate(made, 1):
             if count == 0:
                 problems.append("%s/build.toml: form %d matches nothing" % (harness, number))

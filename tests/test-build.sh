@@ -441,6 +441,15 @@ fail one/build.toml: form 7 matches nothing" one new/out
   bd_refuses "fail one doesn't fill {{tool}}, in shared/steps/c.md" one
 }
 
+test_build_refuses_a_form_that_breaks_a_gap() {
+  bd_setup || return 1
+  bd_write shared/rules.md 'Use {{tool}}.\n'
+  printf '%s\n' '[tool]' "one = 'a tool'" > "$BD_SRC/gaps.toml"
+  printf '%s\n' "forms = [{ from = 'tool', to = 'other' }]" > "$BD_SRC/one/build.toml"
+  bd_refuses 'fail cannot fill the gaps in shared/rules.md' one new/out
+  bd_refuses 'fail src exists' one src
+}
+
 test_build_needs_a_build_toml() {
   bd_setup || return 1
   rm "$BD_SRC/one/build.toml" || return 1
