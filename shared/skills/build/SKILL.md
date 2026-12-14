@@ -137,7 +137,7 @@ yourself. Later builders that fix its findings add none.
        `{{in-worktree}}review-prep group` takes `--tip` with the tip of the first
        prompt's range. Start a fresh one with a single message:
        `Read <prompt> and follow it.`, then the message the resumed reviewer would
-       get. That names only this group's fixes' commits, which are under review
+       get. {{reviewer-effort}} That message names only this group's fixes' commits, which are under review
        too. With it go each finding so far, what was done about it, and the
        request to confirm the fixes and report only new `must-fix` problems. Every
        such message ends with `Write your report to <folder>/own-<round>.md.`
@@ -207,8 +207,8 @@ Stop only for:
    to a builder, as the kind of work it is. Have the fix reviewed by one
    `emce-toolbox:reviewer` agent, with
    `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`, where
-   `<prompt>` is the path this command prints, and `<folder>` its folder. Handle its
-   findings as in step 4 of "After each report".
+   `<prompt>` is the path this command prints, and `<folder>` its folder.
+   {{reviewer-effort}} Handle its findings as in step 4 of "After each report".
    Then run the full check again.
 
    ```bash

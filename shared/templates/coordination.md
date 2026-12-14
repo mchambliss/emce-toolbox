@@ -180,8 +180,8 @@ the spec's main file, with the parts the coordinator's message names. Have it
 reviewed by one
 `emce-toolbox:reviewer` agent, with
 `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`, where
-`<prompt>` is the path this command prints, and `<folder>` its folder. Handle its
-findings as for a group.
+`<prompt>` is the path this command prints, and `<folder>` its folder.
+{{reviewer-effort}} Handle its findings as for a group.
 
 ```bash
 {{in-worktree}}review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"
