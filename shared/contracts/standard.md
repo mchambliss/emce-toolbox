@@ -34,5 +34,8 @@ spec's plan.
 - Reuse before you write. Share code that two places need now. Build
   nothing for a need you don't have.
 
+**Comments** explain the code, never the build that made it: no task, wave,
+stream, review or finding.
+
 The standard is part of every spec. Only the owner's decision, recorded in
 the spec, waives it.
