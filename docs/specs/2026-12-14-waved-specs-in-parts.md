@@ -133,7 +133,9 @@ any form works. Outlines point at parts and copy none of them.
    - In a spec review of a main file or of an outline, and in a code review whose
      spec is a main file, such as a stream's follow-up, the prompt names the main
      file and, when it has one, its folder of parts. It fails when a `.md` file
-     in that folder isn't named, by its path, in the main file.
+     in that folder isn't named in the main file, by its path from the top of
+     the working tree or from the main file's folder, as a relative link gives
+     it.
    - It tells the two kinds of outline apart by the main file on the `Spec:`
      line. A stream's outline builds on a parallel plan, and its review gets the
      streams contract and the outlines approved beside it, as today. A review of
@@ -284,7 +286,7 @@ both validators pass.
 | `Relies on: none` | The prompt names the outline and the main file only |
 | A path with a space, as the main file's name may have | The prompt names it whole |
 | A part in a folder inside the folder of parts | It must be named too |
-| A part named in a table, or in a link | Passes |
+| A part named in a table, or by a link relative to the main file | Passes |
 | No `Relies on:` line | Fails |
 | `Relies on:` with nothing after it | Fails as missing |
 | A file on `Relies on:` that can't be read | Fails, naming the file |
