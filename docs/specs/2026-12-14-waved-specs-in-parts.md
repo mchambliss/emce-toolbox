@@ -131,7 +131,9 @@ any form works. Outlines point at parts and copy none of them.
      `## ` heading. The list is the run of `- ` lines right after it. It fails
      when the line is missing, when the list is empty, when a `- ` line comes
      after the list has ended, as past a blank line, and when an item names a
-     file it can't read.
+     file it can't read. The line itself holds nothing after `Relies on:` but
+     `none`, and `none` has no items under it. A path written on the line
+     fails with a message that says to list it.
    - In a group, branch or tree review whose spec is an outline, the prompt
      names the outline, the main file and each file on that list, and says to
      read only those files of the spec. With `Relies on: none`, that is the
@@ -326,6 +328,8 @@ both validators pass.
   - `fail no Relies on line in <outline>`
   - `fail the Relies on list in <outline> is empty: write Relies on: none`
   - `fail the Relies on list in <outline> has a gap: keep its items together`
+  - `fail the Relies on line in <outline> holds a path: list it below as - <path>`
+  - `fail the Relies on line in <outline> says none, then lists items`
   - `fail --wave is for a parallel plan: review the wave's outline with --doc`
 
   `<outline>` is a full path, as in `review-prep`'s other `fail` lines. A file on
@@ -350,6 +354,8 @@ both validators pass.
 | A file on the list that can't be read | Fails, naming the file |
 | `Relies on:` after the first `## ` heading | Fails as missing |
 | A `- ` item after a blank line that ended the list | Fails: the list has a gap |
+| `Relies on: docs/specs/foo/api.md`, one path on the line | Fails: the line holds a path, and the message says to list it |
+| `Relies on: none`, then a `- <path>` line | Fails: none, then items |
 | A path with `, ` in it | Named whole |
 | A review of one session's outline | Its scope line names no outlines beside it, and it has no streams contract |
 | A folder of parts with no files | Passes |
