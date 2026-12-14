@@ -213,11 +213,13 @@ any form works. Outlines point at parts and copy none of them.
 
 | Fact | Source | Checked |
 |---|---|---|
-| Claude Code's Read tool refuses a file over 25,000 tokens, and asks for it in parts. The desktop app's limit is 10,000 | [claude-code#15687](https://github.com/anthropics/claude-code/issues/15687), [claude-code#40357](https://github.com/anthropics/claude-code/issues/40357) | 2026-12-14 |
+| Claude Code's Read tool returns at most 25,000 tokens a call. A longer file comes back as its first page, or as an error that says how to read it, unless the session asks for it whole. Earlier versions refused such a file outright | Claude Code's Read tool description, read in a session on 2026-12-14; [tools reference](https://code.claude.com/docs/en/tools-reference); [claude-code#15687](https://github.com/anthropics/claude-code/issues/15687) for the refusal | 2026-12-14 |
 
 The other numbers under "Intent and why" are from the owner's report of waves 3
 and 4, and from `wc -c` and a count by section of the plan and its outlines on
-2026-12-14. Only this repository's scripts and text change.
+2026-12-14. No decision rests on how the read limit behaves: the cost of every
+session reading the whole spec drives the split. Only this repository's scripts
+and text change.
 
 ## What is left to the builder
 
