@@ -58,7 +58,10 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
 6. **If Codex's reviewer can't write its file** in the owner's run, its reply
    holds the report, as D2's fallback says, so reviews keep working. The build
    then stops for the owner's call on naming an agent type in Codex's Subagents
-   rule.
+   rule. A passing run proves only the type that run's session picked, which
+   its `SPAWN reviewer` line shows, and a later session may pick another. So
+   once a run shows a type that writes, a follow-up names that type in Codex's
+   Subagents rule.
 
 ## Outside facts
 
