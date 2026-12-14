@@ -68,8 +68,7 @@ Routine work is well specified: existing patterns, styling, straightforward
 wiring, renames, configuration, docs and routine test additions. Lookups are
 routine too. Everything else is judgment work, such as a marked risk, complex
 logic, concurrency or debugging, a refactor across many modules, or designing
-or building an interface or a shared unit. Judge the kind from the work, not
-from a label in a spec.
+or building an interface or a shared unit.
 
 ## Git
 

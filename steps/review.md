@@ -27,8 +27,10 @@ changes:
 
 ## The first round
 
-1. Check that the outside reviewer may run. On a `fail` line, your own reviewer
-   reviews alone:
+1. When the owner has turned the outside reviewer off, your own reviewer reviews
+   alone: skip this check and the outside reviewer. In a build, record that in a
+   `Ruling:` line that says it is the owner's decision. Otherwise check that the
+   outside reviewer may run. On a `fail` line, your own reviewer reviews alone:
 
    ```bash
    <plugin>/bin/review-check claude
@@ -40,7 +42,7 @@ changes:
    | Review | Command |
    |---|---|
    | A spec | `<plugin>/bin/review-prep spec --doc "<spec>"` |
-   | Wave `<n>`'s outline | `<plugin>/bin/review-prep spec --doc "<spec>" --wave <n>` |
+   | A wave's outline | `<plugin>/bin/review-prep spec --doc "<outline>"` |
    | A branch | `<plugin>/bin/review-prep branch --ledger "<ledger>"` |
 
    It prints `prompt=<path>`. `<folder>` below is that file's folder. On a `fail`
@@ -55,12 +57,13 @@ changes:
      ```
 
    - Your own reviewer: the reviewer subagent (`<plugin>/agents/reviewer.md`), with the prompt
-     `Read <prompt> and follow it.` Pass the effort that the Subagents rule gives the reviewer.
+     `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`
+     Pass the effort that the Subagents rule gives the reviewer.
 
 4. Wait for both. Nothing tells you when either finishes: wait for both as the Subagents rule says. Until then, change nothing in
    the working tree. The outside reviewer's review is in `outside-1.md`, and its
    command prints `ok conversation=<conversation>`. Your own reviewer's review is
-   the agent's report.
+   in `own-1.md`, or in its reply when it couldn't write that file.
 
 5. In a build, add a `Review` line to the ledger, with its entries as
    `outside <conversation>, own <agent id>`.
@@ -85,15 +88,17 @@ Read `findings.md`, in this file's folder, and follow it.
    ```
 
 3. Resume your own reviewer with `followup_task` to the agent's id:
-   `Read <folder>/review-<round>.md and follow it.` If that agent is gone, start a
-   fresh one with a new prompt from the command that made the first, then the
-   same message. For a `tree --base` review, that command takes `--base` with
-   the start commit the first prompt names on its Scope line, so fixes committed
-   since stay in scope.
+   `Read <folder>/review-<round>.md and follow it. Write your report to <folder>/own-<round>.md.`
+   If that agent is gone, make a new prompt with the command that made the first,
+   and start a fresh one with a single message: `Read <prompt> and follow it.`,
+   then the line above, which alone names the report. Pass the effort that the Subagents rule gives the reviewer.
+   For a `tree --base` review, that command takes `--base` with the start commit
+   the first prompt names on its Scope line, so fixes committed since stay in
+   scope.
 
 4. Wait for whichever reviewers ran. Until then, change nothing in the working
-   tree. In a build, add the new `Review <round>:` line to the ledger once they
-   finish.
+   tree. Your own reviewer's review is in `own-<round>.md`, or in its reply. In a
+   build, add the new `Review <round>:` line to the ledger once they finish.
 
 ## When a reviewer fails
 

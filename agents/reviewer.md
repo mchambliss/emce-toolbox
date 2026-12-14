@@ -23,5 +23,10 @@ When the prompt names a working tree, work only there: run each command with
   that breaks it.
 - Check the versions and APIs it relies on against current sources.
 
-Change no tracked file. Stop everything you started before you report. Your last
-message is your report.
+Change no tracked file. Stop everything you started before you report.
+
+Write your report, in the form your prompt gives, to the file that your message
+says to write it to. That file is the one thing you write, and the one exception
+to your prompt's "change nothing". Your last message is your verdict and that
+file's path. When your message names no such file, or you can't write it, your
+last message is your report.
