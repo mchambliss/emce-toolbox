@@ -267,6 +267,10 @@ both validators pass.
 - New `fail` lines:
   - `fail no Relies on line in <outline>`
   - `fail the Relies on line in <outline> ends in a comma: keep it on one line`
+
+  `<outline>` and `<main file>` are full paths, as in `review-prep`'s other
+  `fail` lines. `<part>` is from the top of the working tree. A file on
+  `Relies on:` that can't be read fails with today's `fail cannot read <path>`.
   - `fail <part> is not named in <main file>`
   - `fail --wave is for a parallel plan: review the wave's outline with --doc`
 
@@ -278,6 +282,9 @@ both validators pass.
 | A path with a space, as the main file's name may have | The prompt names it whole |
 | A part in a folder inside the folder of parts | It must be named too |
 | A part named in a table, or in a link | Passes |
+| No `Relies on:` line | Fails |
+| `Relies on:` with nothing after it | Fails as missing |
+| A file on `Relies on:` that can't be read | Fails, naming the file |
 | `Relies on:` after the first `## ` heading | Fails as missing |
 | A `Relies on:` line wrapped after a comma | Fails, naming the line |
 | A folder of parts with no files | Passes |
