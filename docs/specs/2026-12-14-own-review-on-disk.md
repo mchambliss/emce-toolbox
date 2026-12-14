@@ -33,7 +33,9 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
    reviewer: `Read <file> and follow it. Write your report to <folder>/own-<round>.md.`
    `<folder>` is the folder of the review's prompt, and `<round>` is the review's
    round. The reviewer's last message is its verdict and that path. When it can't
-   write the file, its last message is the report, as today.
+   write the file, its last message is the report, as today. Antigravity's agents
+   send their last message to their parent, so its `[report]` fill says that, for
+   the builder too.
 3. **A group's prompt moves into a folder of its own:**
    `.toolbox/<name>/group-<n>/review-group.md`, in place of
    `.toolbox/<name>/review-group-<n>.md`. Groups that run at the same time are
@@ -81,7 +83,7 @@ before it.
 | Task | Change | Files |
 |---|---|---|
 | 1.1 | `review-prep group` writes its prompt to `.toolbox/<name>/group-<n>/review-group.md`, and prints that path | `shared/bin/review-prep`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
-| 1.2 | The reviewer writes its report to the file its message names and replies with its verdict and the path, or with the report when it can't write the file. Claude Code's reviewer may use Write, and Antigravity's has `write_file`. Both harnesses' scenario judges move that tool from what the reviewer lacks to what it has | `shared/agents/reviewer.md`, `gaps.toml`, `tests/test-hooks.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
+| 1.2 | The reviewer writes its report to the file its message names and replies with its verdict and the path, or with the report when it can't write the file. Claude Code's reviewer may use Write, and Antigravity's has `write_file`. Both harnesses' scenario judges move that tool from what the reviewer lacks to what it has. Antigravity's `[report]` fill, which the builder shares, sends the last message instead of the report | `shared/agents/reviewer.md`, `gaps.toml`, `tests/test-hooks.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
 | 1.3 | Each harness's agents scenario tells the reviewer to write its report to a path in the project, and its judge fails when that file is missing or empty | `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/harness-codex.sh`, `tests/test-scenarios.sh` |
 | 1.4 | Every message that starts or resumes the own reviewer names `<folder>/own-<round>.md`, and the lead reads the report there: a review's first and later rounds, a group's first and later rounds, the fix review at Finish, and a stream's follow-up | `shared/steps/review.md`, `shared/skills/build/SKILL.md`, `shared/templates/coordination.md` |
 
@@ -109,6 +111,7 @@ validators pass, and the owner's agents runs pass in all three harnesses.
 - A group's prompt: `.toolbox/<name>/group-<n>/review-group.md`.
 - Claude Code's reviewer: `disallowedTools: Agent, Edit, NotebookEdit`.
 - Antigravity's reviewer tools: those it has now, plus `write_file`.
+- Antigravity's `[report]` fill: ``Send your last message to your parent with `send_message`.``
 
 ### Inputs most likely to break it
 
