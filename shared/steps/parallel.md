@@ -106,8 +106,8 @@ Do all of this in the same turn. {{before-start}}
 - **A change to the spec,** such as an interface change, is yours to decide and
   make. Tell every stream it touches.
 - **Work that comes up after a merge,** such as a follow-up or an interface change,
-  goes to the spare. Say what to build and which files it owns, record that in the
-  cut, and update the table.
+  goes to the spare. Say what to build, which files it owns and which parts of the
+  spec it relies on. Record that in the cut, and update the table.
 - **What only the owner can decide,** such as extra scope, a shortcut, a requirement
   changed or dropped, or anything destructive or security-sensitive, goes into the
   checkpoint. {{notify}} Streams carry on with whatever doesn't depend on it.

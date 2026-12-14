@@ -172,7 +172,8 @@ groups in the last one:
 ```
 
 **When the coordinator asks for a follow-up,** there is no branch review and no
-report. Give it to a builder, and have it reviewed by one
+report. Give it to a builder, whose prompt names the spec's main file and the
+parts the coordinator's message names. Have it reviewed by one
 `emce-toolbox:reviewer` agent, with
 `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`, where
 `<prompt>` is the path this command prints, and `<folder>` its folder. Handle its
