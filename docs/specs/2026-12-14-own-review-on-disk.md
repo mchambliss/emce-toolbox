@@ -71,7 +71,9 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
 
 - **The reviewer agent,** `shared/agents/reviewer.md`: writes its report, in the
   form its prompt gives, to the file its message names, and writes nothing else.
-  Its last message is its verdict and that path.
+  That file is the one exception to its prompt's "change nothing", which stays,
+  since the outside reviewer gets the same prompt. Its last message is its
+  verdict and that path.
 - **The report file,** `<folder>/own-<round>.md`: the reviewer writes it, and the
   lead reads it, as it reads `outside-<round>.md`.
 - **The rule** that each message starting or resuming the own reviewer names the
@@ -90,7 +92,7 @@ before it.
 | Task | Change | Files |
 |---|---|---|
 | 1.1 | `review-prep group` writes its prompt to `.toolbox/<name>/group-<n>/review-group.md`, and prints that path | `shared/bin/review-prep`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
-| 1.2 | The reviewer writes its report to the file its message names and replies with its verdict and the path, or with the report when it can't write the file. Claude Code's reviewer may use Write, and Antigravity's has `write_file`. Both harnesses' scenario judges move that tool from what the reviewer lacks to what it has. Antigravity's `[report]` fill, which the builder shares, sends the last message instead of the report. A test pins the tools of Antigravity's built reviewer | `shared/agents/reviewer.md`, `gaps.toml`, `tests/test-hooks.sh`, `tests/test-antigravity-hooks.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
+| 1.2 | The reviewer writes its report to the file its message names and replies with its verdict and the path, or with the report when it can't write the file. Its file says that the report is the one exception to its prompt's "change nothing". Claude Code's reviewer may use Write, and Antigravity's has `write_file`. Both harnesses' scenario judges move that tool from what the reviewer lacks to what it has. Antigravity's `[report]` fill, which the builder shares, sends the last message instead of the report. A test pins the tools of Antigravity's built reviewer | `shared/agents/reviewer.md`, `gaps.toml`, `tests/test-hooks.sh`, `tests/test-antigravity-hooks.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
 | 1.3 | Each harness's agents scenario tells the reviewer to write its report to a path in the project, and its judge fails when that file is missing or empty. The reviewer's reply is then only its verdict and the path, so Antigravity's judge reads the reviewer's `TOOLS:` and `HEADINGS:` lines from that file, and Codex's reads its `HEADINGS:` line there | `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/harness-codex.sh`, `tests/test-scenarios.sh` |
 | 1.4 | Every message that starts or resumes the own reviewer names `<folder>/own-<round>.md`, and the lead reads the report there: a review's first and later rounds, a group's first and later rounds, the fix review at Finish, and a stream's follow-up | `shared/steps/review.md`, `shared/skills/build/SKILL.md`, `shared/templates/coordination.md` |
 
