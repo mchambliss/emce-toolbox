@@ -104,7 +104,7 @@ any form works. Outlines point at parts and copy none of them.
    | Role | Reads |
    |---|---|
    | A planner, a coordinator, and a lead writing the next wave's outline | The main file and every part |
-   | A spec, cut or outline reviewer | The main file and every part, and for an outline the outlines approved beside it |
+   | A spec, cut or outline reviewer | The main file and every part, and for a stream's outline the outlines approved beside it |
    | A builder, a group or branch reviewer, and a lead resuming a build | The outline, the main file, and the files on the outline's `Relies on:` line |
 
 4. **`review-prep`:**
@@ -116,8 +116,13 @@ any form works. Outlines point at parts and copy none of them.
    - In a spec review of a main file, or of an outline, the prompt names the main
      file and, when it has one, its folder of parts. It fails when a `.md` file
      in that folder isn't named, by its path, in the main file.
-   - `--wave <n>` reviews a wave's cut in a parallel plan, and fails on any other
-     spec.
+   - It tells the two kinds of outline apart by the main file on the `Spec:`
+     line. A stream's outline builds on a parallel plan, and its review gets the
+     streams contract and the outlines approved beside it, as today. A review of
+     one session's outline gets neither, and goes in the folder that today's
+     `--wave` review of it uses.
+   - `--wave <n>` reviews a wave's cut in a parallel plan. It fails on an outline,
+     and on a spec that isn't a parallel plan.
 5. **At the end of a wave,** before the next wave's outline is written, the spec
    drops what only finished waves used. A summary in the main file replaces the
    finished wave's outline or cut. Outside facts that only finished waves used
@@ -230,6 +235,8 @@ both validators pass.
 
 - Folder of parts: the main file's path without `.md`.
 - One session's outline: `<folder>/wave-<n>.md`.
+- The folder of a review of one session's outline:
+  `.toolbox/<spec name>-wave-<n>/spec/`.
 - The line: `Relies on: <path>, <path>`, or `Relies on: none`. Paths are from the
   top of the working tree, like `Spec:`.
 - New `fail` lines:
