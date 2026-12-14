@@ -50,6 +50,7 @@ Every wave's outline:
   only the outline, the main file and those files;
 - holds the build outline, its own calls and the outside facts they rest on. It
   restates nothing of the spec;
+- starts each of its sections with a `## ` heading, which ends its first lines;
 - is never deleted. It is its build's record.
 
 **Once waves have landed,** and before the next wave's outline is written, the
