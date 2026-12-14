@@ -57,12 +57,13 @@ changes:
      ```
 
    - Your own reviewer: the `emce-toolbox:reviewer` agent, with the prompt
-     `Read <prompt> and follow it.` {{reviewer-effort}}
+     `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`
+     {{reviewer-effort}}
 
 4. Wait for both. {{told}} Until then, change nothing in
    the working tree. The outside reviewer's review is in `outside-1.md`, and its
    command prints `ok conversation=<conversation>`. Your own reviewer's review is
-   the agent's report.
+   in `own-1.md`, or in its reply when it couldn't write that file.
 
 5. In a build, add a `Review` line to the ledger, with its entries as
    `outside <conversation>, own <agent id>`.
@@ -87,15 +88,15 @@ Read `findings.md`, in this file's folder, and follow it.
    ```
 
 3. Resume your own reviewer with `{{message}}` to the agent's id:
-   `Read <folder>/review-<round>.md and follow it.` If that agent is gone, start a
-   fresh one with a new prompt from the command that made the first, then the
-   same message. For a `tree --base` review, that command takes `--base` with
-   the start commit the first prompt names on its Scope line, so fixes committed
-   since stay in scope.
+   `Read <folder>/review-<round>.md and follow it. Write your report to <folder>/own-<round>.md.`
+   If that agent is gone, start a fresh one with a new prompt from the command
+   that made the first, then the same message. For a `tree --base` review, that
+   command takes `--base` with the start commit the first prompt names on its
+   Scope line, so fixes committed since stay in scope.
 
 4. Wait for whichever reviewers ran. Until then, change nothing in the working
-   tree. In a build, add the new `Review <round>:` line to the ledger once they
-   finish.
+   tree. Your own reviewer's review is in `own-<round>.md`, or in its reply. In a
+   build, add the new `Review <round>:` line to the ledger once they finish.
 
 ## When a reviewer fails
 

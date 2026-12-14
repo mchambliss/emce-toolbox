@@ -114,8 +114,11 @@ yourself. Later builders that fix its findings add none.
   1. Look at the diff and the commits to confirm the report.
   2. Run `{{in-worktree}}review-prep group --ledger "<ledger>" --group <n>`. When later commits
      are already on the branch, add `--tip <commit>` with the group's last commit.
-  3. Start one `emce-toolbox:reviewer` agent with `Read <prompt> and follow it.`
-     {{reviewer-effort}}
+     It prints `prompt=<prompt>`, and `<folder>` is that file's folder.
+  3. Start one `emce-toolbox:reviewer` agent with
+     `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`
+     {{reviewer-effort}} Its review is in that file, or in its reply when it
+     couldn't write the file.
   4. Read `${CLAUDE_PLUGIN_ROOT}/steps/findings.md`. Grade and fix the findings
      by its "Group or branch" column, and check the risks as it says. For the
      fixes and any later round:
@@ -129,7 +132,8 @@ yourself. Later builders that fix its findings add none.
        the first prompt's range. Then add the message the resumed reviewer would get. It names only
        this group's fixes' commits, which are under review too. With
        it go each finding so far, what was done about it, and the request to
-       confirm the fixes and report only new `must-fix` problems.
+       confirm the fixes and report only new `must-fix` problems. Every such
+       message ends with `Write your report to <folder>/own-<round>.md.`
   5. Then add the `done` lines.
 
   A build with one group skips steps 2 to 4: the branch review covers the same
@@ -194,7 +198,9 @@ Stop only for:
    that a `Ruling:` line recorded at Start as already failing. A check that
    didn't exist at Start has no such line, so its failure gets fixed. Give the fix
    to a builder, as the kind of work it is. Have the fix reviewed by one
-   `emce-toolbox:reviewer` agent, with the prompt from this command. Handle its
+   `emce-toolbox:reviewer` agent, with
+   `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`, where
+   `<prompt>` is the path this command prints, and `<folder>` its folder. Handle its
    findings as in step 4 of "After each report".
    Then run the full check again.
 

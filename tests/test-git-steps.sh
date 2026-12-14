@@ -536,6 +536,32 @@ test_outside_review_commands_in_the_text() {
   assert_file "$folder/outside-2.md"
 }
 
+# gs_says <file> <from> <to> <text> <case>: asserts that <text> is in the file,
+# from the first line that holds <from> up to the next that holds <to>, with its
+# lines joined.
+gs_says() {
+  local part
+  part=$(awk -v from="$2" -v to="$3" '
+    !on { if (!index($0, from)) next; on = 1; print; next }
+    index($0, to) { exit }
+    { print }' "$1" | tr -s ' \n' '  ')
+  assert_contains "$part" "$4" "$5"
+}
+
+# Each message that starts or resumes the own reviewer names the file for its
+# report: own-1.md in a first round, and own-<round>.md in a later one.
+test_own_reviewer_messages_name_the_report() {
+  local first='`Read <prompt> and follow it. Write your report to <folder>/own-1.md.`'
+  local later='Write your report to <folder>/own-<round>.md.`'
+  gs_says "$GS_REVIEW" '3. Start both' '4. Wait for both' "$first" "a review's first round"
+  gs_says "$GS_REVIEW" '3. Resume your own' '4. Wait for' "\`Read <folder>/review-<round>.md and follow it. $later" \
+    "a review's later round"
+  gs_says "$GS_BUILD" '**After each report:**' '4. Read' "$first" "a group's first round"
+  gs_says "$GS_BUILD" 'when another round runs' '5. Then add' "$later" "a group's later round"
+  gs_says "$GS_BUILD" '## Finish' 'review-prep branch' "$first" "the fix review at Finish"
+  gs_says "$GS_COORDINATION" 'asks for a follow-up' 'Merge as above' "$first" "a stream's follow-up"
+}
+
 # A review that may leave its sandbox, through the owner's auto review or allow
 # rules, can write on the owner's account.
 test_codex_review_commands_in_the_text() {
@@ -1314,7 +1340,7 @@ for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   worktree_never_replaces_a_branch full_check_runs_in_the_worktree \
   review_prep_commands_in_the_text group_review_commands_in_the_text \
   review_command_for_a_fix_after_the_full_check outside_review_commands_in_the_text \
-  codex_review_commands_in_the_text \
+  codex_review_commands_in_the_text own_reviewer_messages_name_the_report \
   review_commands_for_a_parallel_plan_and_an_outline review_command_for_a_streams_follow_up \
   set_aside_keeps_all_work set_aside_with_nothing_to_stash set_aside_when_the_revert_conflicts \
   landing_on_a_moved_base landing_shows_what_the_worktree_still_holds landing_never_removes_uncommitted_work \
