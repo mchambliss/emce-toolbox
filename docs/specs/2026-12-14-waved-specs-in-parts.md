@@ -124,7 +124,7 @@ any form works. Outlines point at parts and copy none of them.
    | A spec, cut or outline reviewer | The main file and every part, and for a stream's outline the outlines approved beside it |
    | A builder, a group or branch reviewer, a seam stream, and a lead starting or resuming a build from an outline | The outline, the main file, and the files on the outline's `Relies on:` list |
    | The spare, until it's given work | The main file |
-   | A builder given a main file, as for a follow-up | The main file, and the parts its prompt names |
+   | The spare with a follow-up, and the follow-up's builder | The main file, and the parts the coordinator's message names, which the spare's prompt passes on |
 
 4. **`review-prep`:**
    - For an outline, it reads `Relies on:` as it reads `Spec:`, before the first
@@ -224,7 +224,7 @@ layout of the tests.
 
 ## Build outline
 
-**Size:** Medium, 9 tasks.
+**Size:** Medium, 10 tasks.
 
 ### Shape
 
@@ -241,7 +241,8 @@ layout of the tests.
   a pause. Tasks 1.1, 1.3, 1.6 and 2.3.
 - **Who reads what:** `agents/builder.md` for a builder,
   `skills/build/SKILL.md` for a lead, `templates/stream-start.md` for a stream's
-  lead and the spare, and `review-prep` for reviewers. Tasks 1.4 and 2.1.
+  lead and the spare, `steps/parallel.md` and `templates/coordination.md` for a
+  follow-up, and `review-prep` for reviewers. Tasks 1.4, 1.7 and 2.1.
 - **The `review-prep` commands in the text,** which `tests/test-git-steps.sh`
   runs, as today. Tasks 1.3, 2.1 and 2.2.
 - Tests make repositories in a temporary folder, as `tests/test-review-prep.sh`
@@ -260,9 +261,10 @@ which runs the text's commands against `review-prep`.
 | 1.1 | The spec contract: a spec built in waves is a main file and parts, the main file names each part by its path, and the spec drops what only landed waves used: at a pause, and in one session at Finish for the waves before | `shared/contracts/spec.md` |
 | 1.2 | The spec contract: one session's outline is `docs/build/outlines/<spec name>-wave-<n>.md` with its first lines, is never deleted, and holds only the build outline, its own calls and their facts. A table's cell holds a phrase or a sentence | `shared/contracts/spec.md` |
 | 1.3 | The streams contract and the coordinator: the plan is a main file and parts, its `## Parallel streams` section stays in the main file and names the cut's part, a stream's outline adds `Relies on:` and restates nothing, and a pause prunes by the spec contract. The coordinator's check before starting looks for the cut's part under that heading. The throwaway plan in the Codex parallel run's guide becomes a main file with its cut in a part | `shared/contracts/streams.md`, `shared/steps/parallel.md`, `tests/test-git-steps.sh`, `tests/codex-parallel-run.md` |
-| 1.4 | Who reads what: a builder, and a lead starting or resuming from an outline, read it and the files on its `Spec:` line and `Relies on:` list. A stream's lead reads the whole spec to write its outline. A seam stream's start message names its approved outline, so it reads as a builder does, and the spare reads the main file until it's given work. A builder given a main file, as for a follow-up, reads it and the parts its prompt names | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/templates/stream-start.md` |
+| 1.4 | Who reads what, as Design 3's table gives it, for a builder, a lead, a stream's lead, a seam stream and the spare. A stream's start message points at its entry in the cut's part, not under `## Parallel streams` | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/templates/stream-start.md` |
 | 1.5 | One session's waves: the build takes the wave's outline as its spec, and every build is named for its outline's file, as a stream's is today. Start commits the spec's uncommitted files. Finish reads the main file and every part, then drops what only the waves before this one used, and writes the next wave's outline in `docs/build/outlines/` | `shared/skills/build/SKILL.md` |
 | 1.6 | Brainstorming writes a spec in waves as a main file and parts, with the first wave's outline in `docs/build/outlines/`, or its cut and seam outlines, and commits them | `shared/skills/brainstorm/SKILL.md` |
+| 1.7 | Follow-ups: the coordinator's message to the spare names the parts the work relies on, and the spare's prompt to its builder names them too | `shared/steps/parallel.md`, `shared/templates/coordination.md` |
 
 **Group 2: `review-prep`.**
 
