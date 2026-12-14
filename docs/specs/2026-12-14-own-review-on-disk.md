@@ -1,6 +1,6 @@
 # The own reviewer's report goes on disk
 
-Status: draft
+Status: approved 2026-12-14
 
 ## What
 
