@@ -1,6 +1,6 @@
 # Waved specs in parts, read by scope
 
-Status: draft
+Status: approved 2026-12-14
 
 ## Intent and why
 
