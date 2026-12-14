@@ -317,6 +317,7 @@ rp_left_alone() {
 # another plan's, an approved one's, or one whose spec is gone.
 test_review_prep_spec_leaves_other_outlines_alone() {
   rp_setup || return 1
+  printf 'Status: approved\n' > "$RP_REPO/docs/specs/old.md"
   rp_left_alone wave-1-old.md '# Outline: old, wave 1' 'Spec: docs/specs/old.md' 'Status: draft' || return 1
   rp_left_alone thing-wave-1.md '# Outline: wave 1' "Spec: $RP_SPEC" 'Relies on:' '- docs/specs/thing/dropped.md' \
     'Status: approved 2026-12-14' '' '## Shape' '' 'Status: draft' || return 1
