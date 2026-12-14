@@ -149,7 +149,8 @@ any form works. Outlines point at parts and copy none of them.
      the list of each outline in `docs/build/outlines/` whose `Spec:` line names
      that main file and whose status is still `draft`, such as the first wave's
      outline or a cut's seam outlines. An approved outline was checked at its own
-     review, and another plan's outlines are left alone.
+     review, and another plan's outlines are left alone, even when the spec their
+     `Spec:` line names is gone.
    - It tells the two kinds of outline apart by the main file on the `Spec:`
      line. A stream's outline builds on a parallel plan, and its review gets the
      streams contract and the outlines approved beside it, as today. A review of
@@ -309,7 +310,8 @@ both validators pass.
   Where this outline and the spec differ, the spec governs.
   ```
 
-- A `draft` outline: one whose `Status:` line reads `Status: draft`.
+- A `draft` outline: one whose `Status:` line, before its first `## ` heading,
+  reads `Status: draft`.
 - The list: `Relies on:` and then one `- <path>` line for each file, or the one
   line `Relies on: none`. Paths are from the top of the working tree, like
   `Spec:`.
@@ -346,6 +348,8 @@ both validators pass.
 | A seam outline whose `Relies on:` names a missing file | The review of the cut fails |
 | An earlier plan's outlines, with no `Relies on:` line, in `docs/build/outlines/` | Left alone: their `Spec:` names another plan |
 | An approved outline whose parts a pause has since dropped | Left alone: only `draft` outlines are checked |
+| An approved outline whose body quotes `Status: draft` | Left alone: only its first lines count |
+| An outline whose `Spec:` names a file that no longer exists | Left alone, with no `fail` |
 | A Medium spec with no folder | Reviewed as today |
 | A lead resuming after Finish's pruning, before landing | Every file its outline names is still there: Finish dropped only what earlier waves used |
 | `## Parallel streams` only in a part | Reviewed as a plan that isn't parallel, as the heading's rule says |
