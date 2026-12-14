@@ -130,7 +130,8 @@ any form works. Outlines point at parts and copy none of them.
      names the outline, the main file and each file on that line, and says to
      read only those files of the spec. With `Relies on: none`, that is the
      outline and the main file.
-   - In a spec review of a main file, or of an outline, the prompt names the main
+   - In a spec review of a main file or of an outline, and in a code review whose
+     spec is a main file, such as a stream's follow-up, the prompt names the main
      file and, when it has one, its folder of parts. It fails when a `.md` file
      in that folder isn't named, by its path, in the main file.
    - It tells the two kinds of outline apart by the main file on the `Spec:`
