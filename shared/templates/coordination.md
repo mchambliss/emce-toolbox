@@ -45,8 +45,9 @@ already have commits:
 **Your outline.** A seam stream builds from its approved outline once woken. Any
 other stream writes its outline first:
 
-1. Write it from your entry in the cut, by both contracts, in the outline's file,
-   starting with the lines the streams contract gives. If it can't keep to the
+1. Read every part of the spec. Then write the outline from your entry in the
+   cut, by both contracts, in the outline's file, starting with the lines the
+   streams contract gives. If it can't keep to the
    streams contract on size or shared units, ask the coordinator before its review.
 2. Just before its review, commit it and take what is new on `main`, as above, so
    that the review sees every outline approved so far. Run the outside reviews on

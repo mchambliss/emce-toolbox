@@ -6,8 +6,13 @@ Your entry in the wave's cut, `<the cut's path>`, says what you build and own. N
 Work to the spec contract, `<the spec contract's full path>`, and the streams contract, `<the streams contract's full path>`.
 Start: <now | when I message you>
 Read `git show main:docs/build/coordination.md`, both contracts and the spec's main file, then follow the rules for every stream.
-Before you write your outline, read every part of the spec.
 If you need a file or interface outside your entry, ask me before you touch it. My session id is in the stream table.
+```
+
+A seam stream's message adds this line after its entry's line:
+
+```text
+Your outline, `<its path>`, was approved with the cut. Build from it.
 ```
 
 The spare:
