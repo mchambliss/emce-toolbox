@@ -147,7 +147,10 @@ any form works. Outlines point at parts and copy none of them.
      and on a spec that isn't a parallel plan.
 5. **At the end of a wave,** before the next wave's outline is written, the spec
    drops what only finished waves used. A summary in the main file replaces the
-   finished wave's outline or cut. Outside facts that only finished waves used
+   finished wave's cut, or sums up its outline. One session's finished outline
+   stays, and the main file keeps naming it, until the next wave's build starts
+   and takes both out: the finished build's ledger names that file until the
+   build has landed. Outside facts that only finished waves used
    go, and so do shared units and values once every wave or stream that uses
    them has finished. The owner's decisions stay, and so does anything a later
    wave uses. Git and the code hold the rest. In a parallel build the
@@ -233,7 +236,7 @@ which runs the text's commands against `review-prep`.
 | 1.2 | The spec contract: one session's outline is `<folder>/wave-<n>.md` with its first lines, and holds only the build outline, its own calls and their facts. A table's cell holds a phrase or a sentence | `shared/contracts/spec.md` |
 | 1.3 | The streams contract and the coordinator: the plan is a main file and parts, its `## Parallel streams` section stays in the main file and names the cut's part, a stream's outline adds `Relies on:` and restates nothing, and a pause prunes by the spec contract | `shared/contracts/streams.md`, `shared/steps/parallel.md`, `tests/test-git-steps.sh` |
 | 1.4 | Who reads what: a builder, and a lead starting or resuming from an outline, read it and the files on its `Spec:` and `Relies on:` lines. A stream's lead reads the whole spec to write its outline, a seam stream reads as a builder does, and the spare reads the main file until it's given work | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/templates/stream-start.md` |
-| 1.5 | One session's waves: the build takes the wave's outline as its spec under today's name, Start commits the spec's files, and Finish prunes and writes the next wave's outline as its own file. `steps/review.md`'s table reviews it with `review-prep spec --doc "<outline>"` | `shared/skills/build/SKILL.md`, `shared/steps/review.md`, `tests/test-git-steps.sh` |
+| 1.5 | One session's waves: the build takes the wave's outline as its spec under today's name, Start commits the spec's files and takes out the finished wave's outline and its entry, and Finish prunes, keeping its own outline, and writes the next wave's outline as its own file. `steps/review.md`'s table reviews it with `review-prep spec --doc "<outline>"` | `shared/skills/build/SKILL.md`, `shared/steps/review.md`, `tests/test-git-steps.sh` |
 | 1.6 | Brainstorming writes a spec in waves as a main file and parts, with the first wave's outline or cut, and commits the spec's files | `shared/skills/brainstorm/SKILL.md` |
 
 **Group 2: `review-prep`.**
@@ -308,4 +311,5 @@ both validators pass.
 | A `Relies on:` line wrapped after a comma | Fails, naming the line |
 | A folder of parts with no files | Passes |
 | A Medium spec with no folder | Reviewed as today |
+| A lead resuming after Finish's pruning, before landing | Its outline is still there, and named in the main file |
 | `## Parallel streams` only in a part | Reviewed as a plan that isn't parallel, as the heading's rule says |
