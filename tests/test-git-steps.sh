@@ -422,9 +422,11 @@ $(printf '%s\n' "$trees" | sed "s#\$# $option#")" spec docs/specs/thing.md 'bran
 " "$GS_OUT" "output of the tree rows, with and without a spec"
 }
 
-# The outline's path and first lines come from the streams contract.
+# The outline's path and first lines come from the streams contract. The plan is a
+# main file, with its cut and a shared unit in parts.
 test_review_commands_for_a_parallel_plan_and_an_outline() {
   local contract="$GS_PLUGIN/contracts/streams.md" repo spec=docs/specs/plan.md outline header commands
+  local cut=docs/specs/plan/wave-1.md shared=docs/specs/plan/api.md
   export GIT_CONFIG_GLOBAL=/dev/null
   repo=$(new_repo "$TEST_TMP/a b") || return 1
   PATH="$GS_PLUGIN/bin:$PATH"
@@ -434,11 +436,16 @@ test_review_commands_for_a_parallel_plan_and_an_outline() {
   header=$(awk '/^```text$/ { on = 1; next } /^```$/ { on = 0 } on' "$contract")
   header=${header//<stream>/api}
   header=${header//<n>/1}
-  header=${header//<spec path>/$spec}
-  mkdir -p "$repo/docs/specs" "$repo/${outline%/*}"
-  printf '# Plan\n\nStatus: approved 2026-12-10\n\n## Parallel streams\n' > "$repo/$spec"
+  header=${header//<the main file\'s path>/$spec}
+  header=${header/<path>/$cut}
+  header=${header/<path>/$shared}
+  case $header in *'<'*) _fail "the outline's first lines hold a value the test doesn't fill: $header" ;; esac
+  mkdir -p "$repo/${cut%/*}" "$repo/${outline%/*}"
+  printf '# Plan\n\nStatus: approved 2026-12-10\n\n## Parallel streams\n\nWave 1: `%s`\n' "$cut" > "$repo/$spec"
+  printf '# Wave 1\n\n## api\n' > "$repo/$cut"
+  printf '# The api\n' > "$repo/$shared"
   printf '%s\n\n## Shape\n' "$header" > "$repo/$outline"
-  gs_commit "$repo" "A parallel plan and an outline" || return 1
+  gs_commit "$repo" "A parallel plan in parts and an outline" || return 1
   commands="$(sed -n 's#.*`\('"$GS_CD$(gs_named review-prep)"' spec [^`]*\)`.*#\1#p' "$GS_COORDINATION" | sort -u)
 $(gs_command "$GS_PARALLEL" "$(gs_named review-prep) spec")" || return 1
   gs_run "$repo" "$commands" outline "$outline" spec "$spec" n 2 worktree "$repo"

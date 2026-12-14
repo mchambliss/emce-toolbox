@@ -4,7 +4,7 @@ You are the coordinator. Other sessions, called streams, build the spec at the s
 time. You run them and keep the spec current. You build nothing and review nothing.
 
 First read `../contracts/spec.md` and `../contracts/streams.md`, from this file's
-folder.
+folder, then the spec: its main file and every part.
 
 `main` stands for the project's default branch, here and in the templates. Write its
 real name.
@@ -27,7 +27,7 @@ Check each of these, and report it at kickoff.
 
 | Check | If not |
 |---|---|
-| The spec's status is approved, and it holds a full cut of the wave under `## Parallel streams` | Say so and stop. Fitting a spec to streams is the owner's call |
+| The spec's status is approved, and under `## Parallel streams` its main file names the part that holds the wave's full cut | Say so and stop. Fitting a spec to streams is the owner's call |
 {{start-check}}
 | `git worktree list` shows this folder first, on `main` | Ask the owner to start the coordinator there |
 | `git status --short --untracked-files=normal` prints nothing | Ask the owner to commit or move it. A stream's merge stops at a file it would overwrite |
@@ -139,15 +139,13 @@ Do all of this in the same turn. {{before-start}}
 1. When every stream has merged, ask one with nothing left to do, such as the spare,
    to run the full check on `main`. A fix for what it finds is a follow-up. Once
    none is left, archive each stream that is still open, the spare too, as above.
-2. If another wave follows, replace the finished wave's cut in the spec with its
-   summary, by the streams contract. Git keeps the full cut. Only the cut shrinks:
-   the design, the decisions and all that streams share stay. First move out of
-   the cut anything a later wave still needs, such as a shared rule or a hazard a
-   stream found.
+2. If another wave follows, drop from the spec what only landed waves used, by
+   the streams contract. First move out of the cut anything a later wave still
+   needs, such as a shared rule or a hazard a stream found.
 3. If another wave follows, cut it from its sketch in the spec, by the streams
-   contract, with what earlier waves built. Write its seam outlines with it. Commit
-   them, and have them reviewed as `review.md`, from this file's folder, says, with
-   this prompt:
+   contract, with what earlier waves built, in a part of its own. Write its seam
+   outlines with it. Commit them, and have them reviewed as `review.md`, from this
+   file's folder, says, with this prompt:
 
    ```bash
    review-prep spec --doc "<spec>" --wave <n>

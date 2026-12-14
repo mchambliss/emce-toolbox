@@ -60,8 +60,10 @@ can't resolve it, and `<market>/plugin` a copy of the built plugin:
 Make `~/Development/emce-parallel-run` as a git repository on `main`, holding only
 what follows, committed:
 
-- `docs/specs/parallel-run.md`, a spec with the status approved and a full cut under
-  `## Parallel streams`, for one wave of two streams, `words` and `sums`:
+- `docs/specs/parallel-run.md`, the main file of a spec with the status approved.
+  Under `## Parallel streams`, it names its cut's part,
+  `docs/specs/parallel-run/wave-1.md`, which holds a full cut for one wave of two
+  streams, `words` and `sums`:
   - `words` builds `bin/words <file>`, which prints the file's word count, and its
     test, `tests/words.test.sh`.
   - `sums` builds `bin/sums <file>`, which prints the sum of the file's numbers, one
