@@ -76,6 +76,7 @@ the work you're given:
 | The skill | You |
 |---|---|
 | Makes a worktree | Already have one |
+| Reads the outline, the main file and the files the outline relies on | Read your entry in the wave's cut too, in the part that `## Parallel streams` names. Your builders don't read it |
 | Starts the ledger | Write `Base: main`, and add this line, so that you see it after a compaction: `Rules: run git show main:docs/build/coordination.md and follow it` |
 | Runs the full check, at Start and at Finish | Skip it: it runs on `main` once every stream has merged. Run the tests for your changes |
 | Stops, or asks the owner | Message the coordinator |

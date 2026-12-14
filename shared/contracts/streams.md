@@ -61,7 +61,8 @@ The outline:
 
 - is at most Medium;
 - changes only the files the stream owns, and adds to shared files as the cut
-  says;
+  says. Its tasks say what they add to each shared file, since its builders
+  don't read the cut;
 - uses the shared units, interfaces and values in the spec, and plans no shared
   unit the spec doesn't hold. A seam outline builds the shared units the cut
   gives it;
