@@ -195,44 +195,54 @@ layout of the tests.
 
 ## Build outline
 
-**Size:** Medium, 6 tasks.
+**Size:** Medium, 9 tasks.
 
 ### Shape
 
 - **`review-prep`,** `shared/bin/review-prep`: reads an outline's `Relies on:`
-  line beside `Spec:`, names the files each kind of review reads, and checks the
-  folder of parts. No new script.
+  line beside `Spec:`, tells a stream's outline from one session's, names the
+  files each kind of review reads, and checks the folder of parts. No new
+  script. Tasks 2.1, 2.2 and 2.3.
 - **An outline's first lines,** a data format that `review-prep`, builders,
   leads and reviewers rely on. `contracts/spec.md` owns them for one session's
-  outline, and `contracts/streams.md` for a stream's.
+  outline, and `contracts/streams.md` for a stream's. Tasks 1.2, 1.3, 1.5, 2.1
+  and 2.2.
 - **The main file and its parts:** `contracts/spec.md` owns the split, the
   naming of parts, and what leaves at the end of a wave. `contracts/streams.md`
-  adds that the cut is a part and that the coordinator prunes at a pause.
+  adds `## Parallel streams` in the main file, the cut as a part, and pruning at
+  a pause. Tasks 1.1, 1.3, 1.6 and 2.3.
 - **Who reads what:** `agents/builder.md` for a builder,
-  `skills/build/SKILL.md` for a lead, `review-prep` for reviewers, and
-  `templates/stream-start.md` for a stream's lead.
+  `skills/build/SKILL.md` for a lead, `templates/stream-start.md` for a stream's
+  lead and the spare, and `review-prep` for reviewers. Tasks 1.4 and 2.1.
+- **The `review-prep` commands in the text,** which `tests/test-git-steps.sh`
+  runs, as today. Tasks 1.3, 1.5, 2.1 and 2.2.
 - Tests make repositories in a temporary folder, as `tests/test-review-prep.sh`
   does today.
 
 ### Groups
 
-The two groups share no files, and can run at the same time.
+Group 1 changes the text, and Group 2 then changes `review-prep` to match it.
+Group 2 starts once Group 1 is done: both change `tests/test-git-steps.sh`,
+which runs the text's commands against `review-prep`.
 
-**Group 1: `review-prep`.**
-
-| Task | Change | Files |
-|---|---|---|
-| 1.1 | An outline needs a `Relies on:` line. A group, branch or tree review whose spec is an outline names the outline, the main file and each file on that line | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
-| 1.2 | A spec review of a main file or an outline names the main file and its folder of parts, and fails on a part the main file doesn't name | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
-| 1.3 | `--wave` fails on a spec that isn't a parallel plan | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
-
-**Group 2: the text.**
+**Group 1: the text.**
 
 | Task | Change | Files |
 |---|---|---|
-| 2.1 | The spec contract: a spec built in waves is a main file and parts, one session's outline is a file with `Relies on:`, an outline restates nothing, the end of a wave drops what only finished waves used, and a table's cell holds a phrase or a sentence | `shared/contracts/spec.md` |
-| 2.2 | The streams contract and the coordinator: the plan is a main file and parts, the cut is a part, a stream's outline adds `Relies on:` and restates nothing, and a pause prunes by the spec contract | `shared/contracts/streams.md`, `shared/steps/parallel.md`, `shared/templates/stream-start.md` |
-| 2.3 | Who reads what, and the waves of one session: a builder reads an outline's `Spec:` and `Relies on:` files, a lead resuming does the same, one session writes the next wave's outline as its own file and prunes at Finish, and brainstorming writes a spec in waves as a main file and parts | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/skills/brainstorm/SKILL.md` |
+| 1.1 | The spec contract: a spec built in waves is a main file and parts, the main file names each part by its path, and the end of a wave drops what only finished waves used | `shared/contracts/spec.md` |
+| 1.2 | The spec contract: one session's outline is `<folder>/wave-<n>.md` with its first lines, and holds only the build outline, its own calls and their facts. A table's cell holds a phrase or a sentence | `shared/contracts/spec.md` |
+| 1.3 | The streams contract and the coordinator: the plan is a main file and parts, its `## Parallel streams` section stays in the main file and names the cut's part, a stream's outline adds `Relies on:` and restates nothing, and a pause prunes by the spec contract | `shared/contracts/streams.md`, `shared/steps/parallel.md`, `tests/test-git-steps.sh` |
+| 1.4 | Who reads what: a builder, and a lead starting or resuming from an outline, read it and the files on its `Spec:` and `Relies on:` lines. A stream's lead reads the whole spec to write its outline, a seam stream reads as a builder does, and the spare reads the main file until it's given work | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/templates/stream-start.md` |
+| 1.5 | One session's waves: the build takes the wave's outline as its spec under today's name, Start commits the spec's files, and Finish prunes and writes the next wave's outline as its own file. `steps/review.md`'s table reviews it with `review-prep spec --doc "<outline>"` | `shared/skills/build/SKILL.md`, `shared/steps/review.md`, `tests/test-git-steps.sh` |
+| 1.6 | Brainstorming writes a spec in waves as a main file and parts, with the first wave's outline or cut, and commits the spec's files | `shared/skills/brainstorm/SKILL.md` |
+
+**Group 2: `review-prep`.**
+
+| Task | Change | Files |
+|---|---|---|
+| 2.1 | An outline needs a `Relies on:` line, on one line. A group, branch or tree review whose spec is an outline names the outline, the main file and each file on that line, and says to read only those | `shared/bin/review-prep`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
+| 2.2 | A stream's outline is reviewed as today, and one session's without the streams contract, in its own folder. `--wave` fails on an outline and on a spec that isn't a parallel plan | `shared/bin/review-prep`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
+| 2.3 | A spec review of a main file or an outline, and a code review whose spec is a main file, name the main file and its folder of parts, and fail on a part the main file doesn't name | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
 
 ### Marked risks
 
@@ -242,13 +252,15 @@ None.
 
 | Requirement | Check | Who runs it |
 |---|---|---|
-| A code review of an outline names the outline, the main file and the files on `Relies on:`, and no other part | `tests/test-review-prep.sh` | A test |
-| A spec review names the main file and its folder, and catches a part the main file doesn't name | `tests/test-review-prep.sh` | A test |
-| Any form inside a part passes | `tests/test-review-prep.sh`: parts with tables, headings or neither | A test |
-| `--wave` works only on a parallel plan | `tests/test-review-prep.sh` | A test |
-| A builder and a resuming lead read the outline, the main file and the listed files | Read `builder.md` and the build skill against the design | The branch review |
+| A code review of an outline names the outline, the main file and the files on `Relies on:`, says to read only those, and names no other part | `tests/test-review-prep.sh` | A test |
+| A missing, empty, wrapped or unreadable `Relies on:` fails | `tests/test-review-prep.sh` | A test |
+| One session's outline is reviewed without the streams contract, in its own folder, and a stream's as today | `tests/test-review-prep.sh` | A test |
+| `--wave` works only on a parallel plan's main file | `tests/test-review-prep.sh` | A test |
+| A spec review, and a code review of a main file, name the main file and its folder, and catch a part the main file doesn't name. Any form inside a part passes | `tests/test-review-prep.sh` | A test |
+| The `review-prep` commands in `steps/review.md` and `templates/coordination.md`, and the outline's first lines in the contracts, work | `tests/test-git-steps.sh` | A test |
+| The text says what the design says: parts, outlines, who reads what, one session's waves, pruning, brevity and brainstorming | Read each file that Group 1 changes | The branch review |
 | In a real build, a builder reads no part its outline doesn't name | Its transcript in the next build in waves | The owner, as a hand check |
-| The end of a wave drops what only finished waves used, and an outline restates nothing | The next pause, or the next wave's Finish | The owner, as a hand check |
+| The end of a wave drops what only finished waves used, an outline restates nothing, and table cells stay short | The next pause or wave's Finish, and the next spec | The owner, as a hand check |
 
 **Finished:** every task done, the offline tests pass on macOS and Linux, and
 both validators pass.
