@@ -38,7 +38,9 @@ plan, read `${CLAUDE_PLUGIN_ROOT}/contracts/streams.md` beside it.
 5. **Say how big it is,** in plain words, by the sizes in the contract. If it
    turns out to be a fast lane change, say so and make it that way, with no spec.
 6. **Write the spec** at `docs/specs/<date>-<topic>.md`, with the line
-   `Status: draft`. Commit only that file, and a parallel plan's seam outlines.
+   `Status: draft`. A spec built in waves is that main file and its parts, with
+   the first wave's outline in `docs/build/outlines/`. A parallel plan has its
+   cut and seam outlines instead. Commit only the spec's files and its outlines.
    If the project has no quick way to run one test, or no CI that runs the same
    commands, load the `emce-toolbox:foundations` skill while you write.
 7. **Have it reviewed:** a Small spec only if it marks a risk, and any other
