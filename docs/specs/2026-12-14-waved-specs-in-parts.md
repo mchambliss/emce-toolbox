@@ -158,13 +158,14 @@ any form works. Outlines point at parts and copy none of them.
    drops what only finished waves used. A summary in the main file replaces the
    finished wave's cut, or sums up its outline. One session's finished outline
    stays, and the main file keeps naming it, until the next wave's build starts:
-   the finished build's ledger names that file until the build has landed. That
-   Start takes both out in the commit it makes of the spec's files before it
-   makes a worktree, so the next wave's branch review never sees them. A part that an outline still in the folder names stays
-   until that outline goes, so each outline's `Relies on:` line still checks.
-   Outside facts that only finished waves used
-   go, and so do shared units and values once every wave or stream that uses
-   them has finished. The owner's decisions stay, and so does anything a later
+   the finished build's ledger names that file until the build has landed. A
+   part that an outline still in the folder names stays until that outline goes,
+   so each outline's `Relies on:` line still checks. That Start takes out the
+   outline, its entry and each part kept only for it, in the commit it makes of
+   the spec's files before it makes a worktree, so the next wave's branch review
+   never sees them. Outside facts that only finished waves used go, and so do
+   shared units and values once every wave or stream that uses them has
+   finished. The owner's decisions stay, and so does anything a later
    wave uses. Git and the code hold the rest. In a parallel build the
    coordinator does this at a pause. In one session, the lead does it at Finish.
 6. **Brevity:** in any spec or outline, a table's cell holds a phrase or a
@@ -248,7 +249,7 @@ which runs the text's commands against `review-prep`.
 | 1.2 | The spec contract: one session's outline is `<folder>/wave-<n>.md` with its first lines, and holds only the build outline, its own calls and their facts. A table's cell holds a phrase or a sentence | `shared/contracts/spec.md` |
 | 1.3 | The streams contract and the coordinator: the plan is a main file and parts, its `## Parallel streams` section stays in the main file and names the cut's part, a stream's outline adds `Relies on:` and restates nothing, and a pause prunes by the spec contract. The coordinator's check before starting looks for the cut's part under that heading | `shared/contracts/streams.md`, `shared/steps/parallel.md`, `tests/test-git-steps.sh` |
 | 1.4 | Who reads what: a builder, and a lead starting or resuming from an outline, read it and the files on its `Spec:` and `Relies on:` lines. A stream's lead reads the whole spec to write its outline. A seam stream's start message names its approved outline, so it reads as a builder does, and the spare reads the main file until it's given work. A builder given a main file, as for a follow-up, reads it and the parts its prompt names | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/templates/stream-start.md` |
-| 1.5 | One session's waves: the build takes the wave's outline as its spec. The skill's opening lines give its `<name>` as the main file's name, from the outline's `Spec:` line, plus `-wave-<n>`. Start, before it makes the worktree, takes out the finished wave's outline and its entry and commits the spec's files, and Finish prunes, keeping its own outline, and writes the next wave's outline as its own file | `shared/skills/build/SKILL.md` |
+| 1.5 | One session's waves: the build takes the wave's outline as its spec. The skill's opening lines give its `<name>` as the main file's name, from the outline's `Spec:` line, plus `-wave-<n>`. Start, before it makes the worktree, takes out the finished wave's outline, its entry and each part kept only for it, and commits the spec's files, and Finish prunes, keeping its own outline, and writes the next wave's outline as its own file | `shared/skills/build/SKILL.md` |
 | 1.6 | Brainstorming writes a spec in waves as a main file and parts, with the first wave's outline or cut, and commits the spec's files | `shared/skills/brainstorm/SKILL.md` |
 
 **Group 2: `review-prep`.**
