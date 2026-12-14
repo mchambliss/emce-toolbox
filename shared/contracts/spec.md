@@ -26,6 +26,32 @@ each file, is the writer's call.
 - A part holds what only some waves or streams need, such as a wave's cut, the
   outside facts, an area of the design or a shared unit.
 
+**A wave's outline** is a file of its own in `docs/build/outlines/`, never in the
+folder of parts. A stream's is in the streams contract. When one session builds
+the waves, it is `docs/build/outlines/<spec name>-wave-<n>.md`, where
+`<spec name>` is the main file's name without `.md`. It starts with these lines,
+where paths are from the top of the working tree:
+
+```text
+# Outline: wave <n>
+Spec: <the main file's path>
+Relies on:
+- <path>
+- <path>
+Status: draft
+Where this outline and the spec differ, the spec governs.
+```
+
+Every wave's outline:
+
+- lists under `Relies on:` each file its tasks rely on, such as a part or another
+  outline, one `- <path>` line each, with no line between them. With none, the
+  list is the one line `Relies on: none`. Its builders and code reviewers read
+  only the outline, the main file and those files;
+- holds the build outline, its own calls and the outside facts they rest on. It
+  restates nothing of the spec;
+- is never deleted. It is its build's record.
+
 **Once waves have landed,** and before the next wave's outline is written, the
 spec drops what only landed waves used. A wave has landed once its every build
 has. A file that an open build relies on never leaves.
@@ -70,6 +96,8 @@ outline.
 - Each choice about an interface, a dependency, a data format or a migration is
   a stated decision.
 - No placeholders, such as TBD, TODO, "handle appropriately" or "as needed".
+- A table's cell, here and in an outline, holds a phrase or a few sentences,
+  never paragraphs.
 - A plan that breaks the standard is a shortcut.
 - Independent subsystems get specs of their own.
 
