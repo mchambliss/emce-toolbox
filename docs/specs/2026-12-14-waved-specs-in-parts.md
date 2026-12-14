@@ -303,14 +303,14 @@ both validators pass.
   - `fail no Relies on line in <outline>`
   - `fail the Relies on line in <outline> ends in a comma: keep it on one line`
   - `fail the Relies on line in <outline> has an empty item`
-- The scope of a review of one session's outline: `this outline, against the
-  spec it builds on`.
+  - `fail <part> is not named in <main file>`
+  - `fail --wave is for a parallel plan: review the wave's outline with --doc`
 
   `<outline>` and `<main file>` are full paths, as in `review-prep`'s other
   `fail` lines. `<part>` is from the top of the working tree. A file on
   `Relies on:` that can't be read fails with today's `fail cannot read <path>`.
-  - `fail <part> is not named in <main file>`
-  - `fail --wave is for a parallel plan: review the wave's outline with --doc`
+- The scope of a review of one session's outline: `this outline, against the
+  spec it builds on`.
 
 ### Inputs most likely to break it
 
