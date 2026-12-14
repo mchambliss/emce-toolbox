@@ -131,15 +131,15 @@ yourself. Later builders that fix its findings add none.
        or when it ran as judgment work. Otherwise give the fixes to a new
        builder, as judgment work;
      - when another round runs, resume the reviewer with `{{message}}`, naming
-       the fixes' commits. If it is gone, start a fresh one with
-       `Read <prompt> and follow it.` alone, for a new prompt from the command
-       that made the first, run again as it was, except that
-       `{{in-worktree}}review-prep group` takes `--tip` with the tip of
-       the first prompt's range. Then add the message the resumed reviewer would get. It names only
-       this group's fixes' commits, which are under review too. With
-       it go each finding so far, what was done about it, and the request to
-       confirm the fixes and report only new `must-fix` problems. Every such
-       message ends with `Write your report to <folder>/own-<round>.md.`
+       the fixes' commits. If it is gone, make a new prompt with the command that
+       made the first, run again as it was, except that
+       `{{in-worktree}}review-prep group` takes `--tip` with the tip of the first
+       prompt's range. Start a fresh one with a single message:
+       `Read <prompt> and follow it.`, then the message the resumed reviewer would
+       get. That names only this group's fixes' commits, which are under review
+       too. With it go each finding so far, what was done about it, and the
+       request to confirm the fixes and report only new `must-fix` problems. Every
+       such message ends with `Write your report to <folder>/own-<round>.md.`
   5. Then add the `done` lines.
 
   A build with one group skips steps 2 to 4: the branch review covers the same

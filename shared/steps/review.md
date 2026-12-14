@@ -89,11 +89,11 @@ Read `findings.md`, in this file's folder, and follow it.
 
 3. Resume your own reviewer with `{{message}}` to the agent's id:
    `Read <folder>/review-<round>.md and follow it. Write your report to <folder>/own-<round>.md.`
-   If that agent is gone, start a fresh one with `Read <prompt> and follow it.`
-   alone, for a new prompt from the command that made the first, then the same
-   message, which alone names the report. For a `tree --base` review, that
-   command takes `--base` with the start commit the first prompt names on its
-   Scope line, so fixes committed since stay in scope.
+   If that agent is gone, make a new prompt with the command that made the first,
+   and start a fresh one with a single message: `Read <prompt> and follow it.`,
+   then the line above, which alone names the report. For a `tree --base`
+   review, that command takes `--base` with the start commit the first prompt
+   names on its Scope line, so fixes committed since stay in scope.
 
 4. Wait for whichever reviewers ran. Until then, change nothing in the working
    tree. Your own reviewer's review is in `own-<round>.md`, or in its reply. In a
