@@ -289,7 +289,7 @@ None.
 |---|---|---|
 | A code review of an outline names the outline, the main file and the files on `Relies on:`, says to read only those, and names no other part | `tests/test-review-prep.sh` | A test |
 | A missing or empty `Relies on:` list, a gap in it, or an item that can't be read fails | `tests/test-review-prep.sh` | A test |
-| One session's outline is reviewed without the streams contract, in its own folder, and a stream's as today | `tests/test-review-prep.sh` | A test |
+| One session's outline is reviewed without the streams contract, in its own folder, and a stream's against its own wave's approved outlines | `tests/test-review-prep.sh` | A test |
 | `--wave` works only on a parallel plan's main file | `tests/test-review-prep.sh` | A test |
 | A spec review, and a code review of a main file, name the main file and its folder. Any form inside a part passes | `tests/test-review-prep.sh` | A test |
 | The `review-prep` commands in `steps/review.md` and `templates/coordination.md`, and the outline's first lines in the contracts, work | `tests/test-git-steps.sh` | A test |
