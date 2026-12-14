@@ -115,9 +115,10 @@ any form works. Outlines point at parts and copy none of them.
 
    | Role | Reads |
    |---|---|
-   | A planner, a coordinator, and a lead writing the next wave's outline | The main file and every part |
+   | A planner, a coordinator, a stream's lead writing its outline, and a lead writing the next wave's outline | The main file and every part |
    | A spec, cut or outline reviewer | The main file and every part, and for a stream's outline the outlines approved beside it |
-   | A builder, a group or branch reviewer, and a lead resuming a build | The outline, the main file, and the files on the outline's `Relies on:` line |
+   | A builder, a group or branch reviewer, a seam stream, and a lead starting or resuming a build from an outline | The outline, the main file, and the files on the outline's `Relies on:` line |
+   | The spare, until it's given work | The main file |
 
 4. **`review-prep`:**
    - For an outline, it reads `Relies on:` as it reads `Spec:`: before the first
