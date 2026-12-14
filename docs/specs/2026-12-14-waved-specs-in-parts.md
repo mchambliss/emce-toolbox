@@ -167,8 +167,9 @@ any form works. Outlines point at parts and copy none of them.
      This wave's build hasn't landed yet, so its parts stay until the next
      Finish.
    - A summary in the main file replaces a landed wave's cut, or sums up its
-     outline. Outside facts, shared units and values go once every wave or
-     stream that used them has landed. The owner's decisions stay, and so does
+     outline. Shared units and values go once every wave or stream that used
+     them has landed. An outside fact goes with the last decision in the spec
+     that rests on it, so every decision that stays keeps its source. The owner's decisions stay, and so does
      anything a later wave uses. Git and the code hold the rest.
 6. **Brevity:** in any spec or outline, a table's cell holds a phrase or a
    sentence, never paragraphs.
@@ -258,7 +259,7 @@ which runs the text's commands against `review-prep`.
 
 | Task | Change | Files |
 |---|---|---|
-| 1.1 | The spec contract: a spec built in waves is a main file and parts, the main file names each part by its path, and the spec drops what only landed waves used: at a pause, and in one session at Finish for the waves before | `shared/contracts/spec.md` |
+| 1.1 | The spec contract: a spec built in waves is a main file and parts, the main file names each part by its path, and the spec drops what only landed waves used: at a pause, and in one session at Finish for the waves before. An outside fact stays while a decision in the spec rests on it | `shared/contracts/spec.md` |
 | 1.2 | The spec contract: one session's outline is `docs/build/outlines/<spec name>-wave-<n>.md` with its first lines, is never deleted, and holds only the build outline, its own calls and their facts. A table's cell holds a phrase or a sentence | `shared/contracts/spec.md` |
 | 1.3 | The streams contract and the coordinator: the plan is a main file and parts, its `## Parallel streams` section stays in the main file and names the cut's part, a stream's outline adds `Relies on:` and restates nothing, and a pause prunes by the spec contract. The coordinator's check before starting looks for the cut's part under that heading. The throwaway plan in the Codex parallel run's guide becomes a main file with its cut in a part | `shared/contracts/streams.md`, `shared/steps/parallel.md`, `tests/test-git-steps.sh`, `tests/codex-parallel-run.md` |
 | 1.4 | Who reads what, as Design 3's table gives it, for a builder, a lead, a stream's lead, a seam stream and the spare. A stream's start message points at its entry in the cut's part, not under `## Parallel streams` | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/templates/stream-start.md` |
