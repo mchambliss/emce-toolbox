@@ -4,7 +4,7 @@ You are the coordinator. Other sessions, called streams, build the spec at the s
 time. You run them and keep the spec current. You build nothing and review nothing.
 
 First read `../contracts/spec.md` and `../contracts/streams.md`, from this file's
-folder.
+folder, then the spec: its main file and every part.
 
 `main` stands for the project's default branch, here and in the templates. Write its
 real name.
@@ -27,11 +27,11 @@ Check each of these, and report it at kickoff.
 
 | Check | If not |
 |---|---|
-| The spec's status is approved, and it holds a full cut of the wave under `## Parallel streams` | Say so and stop. Fitting a spec to streams is the owner's call |
+| The spec's status is approved, and under `## Parallel streams` its main file names the part that holds the wave's full cut | Say so and stop. Fitting a spec to streams is the owner's call |
 | `start_session` is available | Streams can't run. Say so |
 | `git worktree list` shows this folder first, on `main` | Ask the owner to start the coordinator there |
 | `git status --short --untracked-files=normal` prints nothing | Ask the owner to commit or move it. A stream's merge stops at a file it would overwrite |
-| `review-check agy` prints `ok`, and then `agy-review --check` does | Your own reviewer reviews alone. Quote the line |
+| `review-check agy` prints `ok`, and then `agy-review --check` does. Skip this when the owner has turned the outside reviewer off | Your own reviewer reviews alone. Quote the line. When the owner turned it off, record that among the owner's decisions, as their decision |
 | `get_session` with `"self"` shows `remoteControlState` as `"on"` | Notifications don't reach the owner's phone |
 | `get_usage` shows under 80% of the weekly limit for all models | Start nothing, unless the owner says so |
 
@@ -111,8 +111,8 @@ the owner didn't start.
 - **A change to the spec,** such as an interface change, is yours to decide and
   make. Tell every stream it touches.
 - **Work that comes up after a merge,** such as a follow-up or an interface change,
-  goes to the spare. Say what to build and which files it owns, record that in the
-  cut, and update the table.
+  goes to the spare. Say what to build, which files it owns and which parts of the
+  spec it relies on. Record that in the cut, and update the table.
 - **What only the owner can decide,** such as extra scope, a shortcut, a requirement
   changed or dropped, or anything destructive or security-sensitive, goes into the
   checkpoint. Send one `PushNotification` under 200 characters that starts with the
@@ -145,15 +145,13 @@ the owner didn't start.
 1. When every stream has merged, ask one with nothing left to do, such as the spare,
    to run the full check on `main`. A fix for what it finds is a follow-up. Once
    none is left, archive each stream that is still open, the spare too, as above.
-2. If another wave follows, replace the finished wave's cut in the spec with its
-   summary, by the streams contract. Git keeps the full cut. Only the cut shrinks:
-   the design, the decisions and all that streams share stay. First move out of
-   the cut anything a later wave still needs, such as a shared rule or a hazard a
-   stream found.
+2. If another wave follows, drop from the spec what only landed waves used, by
+   the streams contract. First move out of the cut anything a later wave still
+   needs, such as a shared rule or a hazard a stream found.
 3. If another wave follows, cut it from its sketch in the spec, by the streams
-   contract, with what earlier waves built. Write its seam outlines with it. Commit
-   them, and have them reviewed as `review.md`, from this file's folder, says, with
-   this prompt:
+   contract, with what earlier waves built, in a part of its own. Write its seam
+   outlines with it. Commit them, and have them reviewed as `review.md`, from this
+   file's folder, says, with this prompt:
 
    ```bash
    review-prep spec --doc "<spec>" --wave <n>

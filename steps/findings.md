@@ -20,9 +20,10 @@ reason. Count one that two reviewers raised once.
   - On a spec, or outside a build: do it yourself.
   - On a branch in a build: give the list to one builder, as routine work only
     when every fix is routine, and as judgment work otherwise.
-- Then run the tests for the fixes that changed code, and commit each fix by
-  itself, by path. Outside a build, run the project's full check after a fix that
-  changed code. A fix to a spec or an outline runs no tests.
+- Make the fixes one at a time, even in the same file. Run the tests for each
+  that changed code, then commit it by itself, by path, before the next. Outside
+  a build, run the project's full check once the fixes are in, when one changed
+  code. A fix to a spec or an outline runs no tests.
 - Check each risk a group or branch review names. One that proves real is a
   finding. Drop one that the build's own checks settle. The rest go in the
   closing report.

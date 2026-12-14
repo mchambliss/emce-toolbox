@@ -47,8 +47,9 @@ nothing else left, end your turn.
 **Your outline.** A seam stream builds from its approved outline once woken. Any
 other stream writes its outline first:
 
-1. Write it from your entry in the cut, by both contracts, in the outline's file,
-   starting with the lines the streams contract gives. If it can't keep to the
+1. Read every part of the spec. Then write the outline from your entry in the
+   cut, by both contracts, in the outline's file, starting with the lines the
+   streams contract gives. If it can't keep to the
    streams contract on size or shared units, ask the coordinator before its review.
 2. Just before its review, commit it and take what is new on `main`, as above, so
    that the review sees every outline approved so far. Run the outside reviews on
@@ -77,10 +78,11 @@ the work you're given:
 | The skill | You |
 |---|---|
 | Makes a worktree | Already have one |
+| Reads the outline, the main file and the files the outline relies on | Read your entry in the wave's cut too, in the part that `## Parallel streams` names. Your builders don't read it |
 | Starts the ledger | Write `Base: main`, and add this line, so that you see it after a compaction: `Rules: run git show main:docs/build/coordination.md and follow it` |
 | Runs the full check, at Start and at Finish | Skip it: it runs on `main` once every stream has merged. Run the tests for your changes |
 | Stops, or asks the owner | Message the coordinator |
-| Writes the next wave's outline | Skip that |
+| Drops from the spec what earlier waves used, and writes the next wave's outline | Skip that |
 | Writes the closing report | Settle every `Open:` line first, as **Merge** says. Write it to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
 | Adds the `Finished:` line, then lands | Merge as below, without asking. Add the line after your last merge |
 
@@ -176,9 +178,14 @@ review-prep branch --ledger "<ledger>" --part "<groups>"
 ```
 
 **When the coordinator asks for a follow-up,** there is no branch review and no
-report. Give it to a builder, and have it reviewed by one
-`emce-toolbox:reviewer` agent, with the prompt from this command. Handle its
-findings as for a group.
+report. Give it to a builder. Its prompt, and the command's `<spec>` below, is
+your outline when you have one, as for a fix to an `Open:` line, and otherwise
+the spec's main file, with the parts the coordinator's message names. Have it
+reviewed by one
+`emce-toolbox:reviewer` agent, with
+`Read <prompt> and follow it. Write your report to <folder>/own-1.md.`, where
+`<prompt>` is the path this command prints, and `<folder>` its folder.
+Pass no model or effort. Handle its findings as for a group.
 
 ```bash
 review-prep branch --base <commit before the follow-up> --spec "<spec>" --part "<the follow-up>"

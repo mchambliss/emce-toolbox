@@ -1,5 +1,6 @@
 #!/bin/bash
-# review-prep: fills in the prompt for a review.
+# review-prep: fills in the prompt for a review. --wave is for a parallel plan's
+# cut, and a wave's outline is reviewed as --doc.
 #   review-prep spec --doc <spec> [--wave <n>]
 #   review-prep branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>]
 #   review-prep group --ledger <ledger> --group <n> [--tip <commit>]
@@ -9,7 +10,8 @@
 # takes the working tree as it stands: the change since the merge base of <ref>
 # and HEAD, or without --base the whole project. Prints prompt=<path>, and for a
 # branch or a group range=<base>..<tip>. With a ledger, uncommitted work is a
-# failure.
+# failure. It removes the own-*.md reports that an earlier review left beside the
+# prompt, since the own reviewer never writes over one.
 # On failure it prints one "fail <reason>" line, exits 1 and changes nothing.
 
 set -u
@@ -32,19 +34,124 @@ absolute() {
   printf '%s/%s\n' "$dir" "$(basename -- "$1")"
 }
 
-# name_spec <spec>: sets path, builds_on and FILL_SPEC. An outline names the spec
-# it builds on, from the top of the working tree, on a "Spec: " line before its
-# first "## " heading.
+# first_line <label> <file>: the rest of the first line that starts with
+# <label>, before the file's first "## " heading.
+first_line() {
+  awk -v label="$1" '/^## / { exit }
+    index($0, label) == 1 { print substr($0, length(label) + 1); exit }' "$2"
+}
+
+# from_top <path>: a path from the top of the working tree, or a full one, as a
+# full one.
+from_top() {
+  case "$1" in /*) printf '%s\n' "$1" ;; *) printf '%s/%s\n' "$top" "$1" ;; esac
+}
+
+# name_spec <spec> <kind of review>: sets path, builds_on, relied and FILL_SPEC.
+# An outline names the spec it builds on, from the top of the working tree, on a
+# "Spec: " line before its first "## " heading, and the files it relies on on its
+# "Relies on:" list. A spec review names the main file's folder of parts, and a
+# code review of an outline names only the files it relies on.
 name_spec() {
   local named
   path=$(absolute "$1") || fail "cannot read $1"
-  FILL_SPEC="\`$path\`"
-  named=$(awk '/^## / { exit } index($0, "Spec: ") == 1 { print substr($0, 7); exit }' "$path")
+  FILL_SPEC="\`$path\`$(parts_of "$path")"
+  named=$(first_line 'Spec: ' "$path")
   builds_on=""
   [ -n "$named" ] || return 0
-  case "$named" in /*) ;; *) named="$top/$named" ;; esac
+  named=$(from_top "$named")
   builds_on=$(absolute "$named") || fail "cannot read $named"
-  FILL_SPEC="$FILL_SPEC, an outline, and \`$builds_on\`, the spec it builds on"
+  relies_on "$path"
+  FILL_SPEC="\`$path\`, an outline, and \`$builds_on\`, the spec it builds on"
+  if [ "$2" = spec ]; then
+    FILL_SPEC="$FILL_SPEC$(parts_of "$builds_on")"
+    return
+  fi
+  if [ -n "$relied" ]; then
+    FILL_SPEC="\`$path\`, an outline, \`$builds_on\`, the spec it builds on, and the files it relies on: $(quoted "$relied")"
+  fi
+  FILL_SPEC="$FILL_SPEC. Read only these files of the spec."
+}
+
+# parts_of <main file>: names its folder of parts, its path without .md, when
+# it has one.
+parts_of() {
+  local folder=${1%.md}
+  [ "$folder" != "$1" ] && [ -d "$folder" ] || return 0
+  printf '%s' ", with its parts in the folder \`$folder\`"
+}
+
+# drafts_of <main file>: sets drafts to the full path of each draft outline in
+# docs/build/outlines/ whose "Spec: " line names it, one per line, once its
+# "Relies on:" list checks out. An outline whose spec is gone is another's.
+drafts_of() {
+  local outline named
+  drafts=""
+  for outline in "$top"/docs/build/outlines/*.md; do
+    [ -f "$outline" ] || continue
+    [ -r "$outline" ] || fail "cannot read $outline"
+    [ "$(first_line 'Status: ' "$outline")" = draft ] || continue
+    named=$(first_line 'Spec: ' "$outline")
+    [ -n "$named" ] && [ "$(absolute "$(from_top "$named")")" = "$1" ] || continue
+    relies_on "$outline"
+    drafts+="$outline"$'\n'
+  done
+}
+
+# relies_on <outline>: sets relied to the full path of each file on its
+# "Relies on:" list, before its first "## " heading, one per line. The list is
+# the run of "- <path>" lines right after "Relies on:", or "Relies on: none".
+relies_on() {
+  local items item full rc
+  items=$(awk '
+    /^## / { exit }
+    !state && index($0, "Relies on:") == 1 {
+      rest = substr($0, 11)
+      sub(/^[ \t]+/, "", rest)
+      sub(/[ \t]+$/, "", rest)
+      if (rest == "none") state = "none"
+      else if (rest == "") state = "list"
+      else { bad = 5; exit }
+      next
+    }
+    state == "list" && /^- / { print; items++; next }
+    state == "list" && /^[ \t]*[-*+]/ { bad = 7; exit }
+    state == "list" { state = "ended" }
+    state == "none" && /^[ \t]*[-*+]/ { bad = 6; exit }
+    state == "ended" && /^[ \t]*[-*+]/ { bad = 4; exit }
+    END {
+      if (bad) exit bad
+      if (!state) exit 2
+      if (state != "none" && !items) exit 3
+    }' "$1")
+  rc=$?
+  case $rc in
+    0) ;;
+    2) fail "no Relies on line in $1" ;;
+    3) fail "the Relies on list in $1 is empty: write Relies on: none" ;;
+    4) fail "the Relies on list in $1 has a gap: keep its items together" ;;
+    5) fail "the Relies on line in $1 holds a path: list it below as - <path>" ;;
+    6) fail "the Relies on line in $1 says none, then lists items" ;;
+    7) fail "the Relies on list in $1 has a line that isn't - <path>" ;;
+    *) fail "cannot read $1" ;;
+  esac
+  relied=""
+  [ -n "$items" ] || return 0
+  while IFS= read -r item; do
+    item=$(from_top "${item#- }")
+    full=$(absolute "$item") || fail "cannot read $item"
+    relied+="$full"$'\n'
+  done <<< "$items"
+}
+
+# quoted <lines>: each line in backticks, joined by ", ".
+quoted() {
+  local line out=""
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    out+="${out:+, }\`$line\`"
+  done <<< "$1"
+  printf '%s' "$out"
 }
 
 # parallel_plan <spec>: whether it has a "## Parallel streams" heading outside
@@ -131,7 +238,8 @@ fill_from_files() {
   done <<< "$FILE_FILLS"
 }
 
-# write_prompt <prompt> <template name>: writes the prompt and prints its path.
+# write_prompt <prompt> <template name>: writes the prompt, removes the own
+# reviewer's earlier reports beside it, and prints its path.
 write_prompt() {
   local prompt="$1" folder template text
   folder=$(dirname -- "$prompt")
@@ -145,6 +253,7 @@ write_prompt() {
         || fail "cannot write $top/.toolbox/.gitignore"
       ;;
   esac
+  rm -f -- "$folder"/own-*.md 2> /dev/null || fail "cannot remove the own-*.md reports in $folder"
   { printf '%s\n' "$text" > "$prompt"; } 2> /dev/null || fail "cannot write $prompt"
   printf 'prompt=%s\n' "$prompt"
 }
@@ -183,17 +292,31 @@ top=$(git rev-parse --show-toplevel 2> /dev/null) || fail "not in a git reposito
 export FILL_TREE=$top
 
 if [ "$kind" = spec ]; then
-  name_spec "$doc"
+  name_spec "$doc" spec
   name=$(basename -- "$path" .md)
-  if [ -n "$builds_on" ]; then
+  if [ -n "$wave" ] && { [ -n "$builds_on" ] || ! parallel_plan "$path"; }; then
+    fail "--wave is for a parallel plan: review the wave's outline with --doc"
+  fi
+  if [ -n "$builds_on" ] && parallel_plan "$builds_on"; then
     FILL_SCOPE='this outline, against the spec it builds on and the outlines approved beside it'
+    if [[ $name =~ ^wave-([0-9]+)- ]]; then
+      FILL_SCOPE="this outline, against the spec it builds on and the outlines of wave ${BASH_REMATCH[1]} approved beside it"
+    fi
+  elif [ -n "$builds_on" ]; then
+    empty_fills=STREAMS
+    FILL_SCOPE='this outline, against the spec it builds on'
   elif parallel_plan "$path"; then
+    drafts_of "$path"
     FILL_SCOPE='the whole spec, and the seam outlines its cut points at'
     [ -z "$wave" ] || FILL_SCOPE="wave $wave's cut and its seam outlines, against the rest of the spec"
   else
+    drafts_of "$path"
     empty_fills=STREAMS
     FILL_SCOPE='the whole spec'
-    [ -z "$wave" ] || FILL_SCOPE="the outline of wave $wave, against the rest of the spec"
+    if [ -n "$drafts" ]; then
+      FILL_SPEC="$FILL_SPEC, and each draft outline that builds on it: $(quoted "$drafts")"
+      FILL_SCOPE='the whole spec, and the outline of its next wave'
+    fi
   fi
   export FILL_SPEC FILL_SCOPE
   # Apart from the ledger's folder, where the branch review's rounds start again at 1.
@@ -216,7 +339,7 @@ else
 fi
 FILL_SPEC='none. Judge the change by its commit messages'
 [ "$kind" != tree ] || FILL_SPEC='none. Judge the work by the standard, and any commits by their messages'
-[ -z "$spec" ] || name_spec "$spec"
+[ -z "$spec" ] || name_spec "$spec" "$kind"
 
 range=""
 if [ "$kind" = tree ]; then
@@ -231,7 +354,7 @@ elif [ "$kind" = group ]; then
   [ "$start" != "$end" ] || fail "no commits from $base to $tip"
   git merge-base --is-ancestor "$start" "$end" 2> /dev/null || fail "$base is not an ancestor of $tip"
   part="group $group"
-  prompt="$folder/review-group-$group.md"
+  prompt="$folder/group-$group/review-group.md"
 else
   base=${base:-$(from_ledger 'Base: ')}
   [ -n "$base" ] || fail "no base branch: pass --base"
