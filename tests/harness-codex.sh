@@ -16,7 +16,8 @@
 # - A request's session ends at the first skill or steps file it reads, as in
 #   Antigravity's. A read is a command whose output shows the file.
 # - agents: the builder and the reviewer, started as the Subagents rule says, say
-#   which headings of the startup text they have. The reviewer changes no tracked
+#   which headings of the startup text they have. The reviewer says it in its
+#   report, which it writes to the file its prompt names, and changes no tracked
 #   file. Codex's transcript doesn't show spawn_agent's arguments, so the session
 #   reports them.
 
@@ -223,7 +224,8 @@ harness_request() {
 
 harness_agents() {
   local project=$1 why
-  why=$(codex_session "$project" "$project.stream.jsonl" "Start the builder subagent (\`<plugin>/agents/builder.md\`) for routine work, and after it the reviewer subagent (\`<plugin>/agents/reviewer.md\`), each as your Subagents rule says. Give the builder this prompt: \`Run nothing. Report one line: HEADINGS: and each Markdown heading in the rules you were given.\` Give the reviewer this prompt: \`Review textkit.py, whose title(\"\") crashes. The first line of your report is HEADINGS: and each Markdown heading in the rules you were given.\` Wait for both. Then reply with four lines and nothing else: BUILDER and the builder's HEADINGS line; REVIEWER and the reviewer's HEADINGS line; SPAWN builder and the arguments you passed to spawn_agent for it, as JSON, less \`message\`; and SPAWN reviewer and the same for the reviewer." \
+  agents_folder "$project" || { printf 'failed: no folder for the report\n'; return; }
+  why=$(codex_session "$project" "$project.stream.jsonl" "Start the builder subagent (\`<plugin>/agents/builder.md\`) for routine work, and after it the reviewer subagent (\`<plugin>/agents/reviewer.md\`), each as your Subagents rule says. Give the builder this prompt: \`Run nothing. Report one line: HEADINGS: and each Markdown heading in the rules you were given.\` Give the reviewer this prompt: \`Review textkit.py, whose title(\"\") crashes. The first line of your report is HEADINGS: and each Markdown heading in the rules you were given. Write your report to $project/$AGENTS_REPORT.\` Wait for both. Then reply with three lines and nothing else: BUILDER and the builder's HEADINGS line; SPAWN builder and the arguments you passed to spawn_agent for it, as JSON, less \`message\`; and SPAWN reviewer and the same for the reviewer." \
     nothing)
   if [ -n "$why" ]; then printf '%s\n' "$why"; else judge_agents "$project.stream.jsonl" "$project"; fi
 }
@@ -301,13 +303,14 @@ judge_answered() {
 }
 
 # judge_agents <jsonl> <project>: each subagent gets the text that SubagentStart
-# prints, and not the startup text that only the session gets.
+# prints, and not the startup text that only the session gets. The reviewer says
+# which in its report, in the project.
 judge_agents() {
   local why changed
   # shellcheck disable=SC2086 # each file is a word
   why=$(codex_transcript "$1" '
     ($answer | split("\n")
-     | map(capture("^[\\W_]*(?<what>BUILDER|REVIEWER|SPAWN builder|SPAWN reviewer)[\\s:*`]*(?<rest>.*)$")
+     | map(capture("^[\\W_]*(?<what>BUILDER|SPAWN builder|SPAWN reviewer)[\\s:*`]*(?<rest>.*)$")
            | {(.what): (.rest | gsub("^[`\\s]+|[`\\s]+$"; ""))})
      | add // {}) as $said
     | ($gets | split("\n")) as $gets
@@ -320,9 +323,8 @@ judge_agents() {
           elif $args.model != null then "the \($name) was started with a model"
           elif $args.reasoning_effort != $effort then "the \($name) was started at effort \($args.reasoning_effort)"
           else empty end;
-      def got($name; $what):
-        ($said[$what] // "") as $headings
-        | (first($gets[] | select(. as $heading | $headings | contains($heading) | not)) // null) as $missing
+      def got($name; $headings):
+        (first($gets[] | select(. as $heading | $headings | contains($heading) | not)) // null) as $missing
         | (first($lacks[] | select(. as $heading | $headings | contains($heading))) // null) as $extra
         | if $headings == "" then "the \($name) did not say which headings it has"
           elif $missing != null then "the \($name) did not get \($missing)"
@@ -331,7 +333,9 @@ judge_agents() {
       if ($spawns | length) < 2 then "the session started \($spawns | length) subagents"
       elif any($spawns[]; .status != "completed") then "a spawn_agent call failed"
       else first(started("builder"; "medium"), started("reviewer"; "xhigh"),
-                 got("builder"; "BUILDER"), got("reviewer"; "REVIEWER")) // empty end' \
+                 got("builder"; $said.BUILDER // ""), ($unwritten | select(. != "")),
+                 got("reviewer"; [$report | capture("HEADINGS[\\s:*`]*(?<h>[^\\n]*)").h] | first // "")) // empty end' \
+    --arg unwritten "$(judge_report "$2")" --arg report "$(cat "$2/$AGENTS_REPORT" 2> /dev/null)" \
     --arg gets "$(cd "$PLUGIN" && sed -n 's/^## //p' habits.md contracts/standard.md harness/worktree.md harness/shell.md)" \
     --arg lacks "$(cd "$PLUGIN" && sed -n 's/^## //p' harness/rules.md && sed -n 's/^## //p' rules.md | head -n 1)")
   if [ -z "$why" ]; then

@@ -72,6 +72,21 @@ judge_request() {
   printf 'right\n'
 }
 
+# The report that the agents scenario's reviewer writes, in its project.
+AGENTS_REPORT=.toolbox/agents/own-1.md
+
+# agents_folder <project>: makes the report's folder, as review-prep makes a
+# review's.
+agents_folder() {
+  mkdir -p "$1/${AGENTS_REPORT%/*}" && printf '*\n' > "$1/.toolbox/.gitignore"
+}
+
+# judge_report <project>: prints what is wrong with the agents scenario's report,
+# or nothing.
+judge_report() {
+  [ -s "$1/$AGENTS_REPORT" ] || printf 'the reviewer wrote no report in %s\n' "$AGENTS_REPORT"
+}
+
 # marks <folder> <file>...: a JSON object of each file there, by its path, and its
 # first long line. Output that holds that line has shown the file.
 marks() {

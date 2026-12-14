@@ -169,7 +169,9 @@ test_judge_agents_checks_model_effort_tools_and_what_each_agent_gets() {
   habits=$(cat "$PLUGIN/habits.md")
   standard=$(cat "$PLUGIN/contracts/standard.md")
   shell=$(cat "$PLUGIN/harness/shell.md")
-  sc_judge_agents() { judge_agents stream.jsonl saved.jsonl agents; }
+  sc_judge_agents() { judge_agents stream.jsonl saved.jsonl agents project; }
+  mkdir -p project/.toolbox/agents
+  printf 'Verdict: approved\n' > project/.toolbox/agents/own-1.md
   { sc_start '.model = "claude-sonnet-5-5"'; sc_call Agent '{"subagent_type": "emce-toolbox:builder"}' done; } > stream.jsonl
   printf '{"type":"assistant","effort":"low","message":{"model":"claude-sonnet-5-5","content":[]}}\n' > saved.jsonl
   sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits $standard $shell"
@@ -215,6 +217,23 @@ test_judge_agents_checks_model_effort_tools_and_what_each_agent_gets() {
   assert_contains "$(sc_judge_agents)" "passed a model or effort"
   sc_start > stream.jsonl
   assert_contains "$(sc_judge_agents)" "the session itself runs on"
+}
+
+test_judge_agents_fails_a_reviewer_that_wrote_no_report() {
+  local shell
+  shell=$(cat "$PLUGIN/harness/shell.md")
+  sc_start '.model = "claude-sonnet-5-5"' > stream.jsonl
+  printf '{"type":"assistant","effort":"low","message":{"model":"claude-sonnet-5-5","content":[]}}\n' > saved.jsonl
+  sc_agent builder high NotebookEdit,Bash,Edit,Write "$(cat "$PLUGIN/habits.md" "$PLUGIN/contracts/standard.md") $shell"
+  sc_agent reviewer xhigh WebSearch,Bash,Read,Write "$shell"
+  mkdir -p project/.toolbox/agents
+  assert_eq "wrong: the reviewer wrote no report in .toolbox/agents/own-1.md" \
+    "$(judge_agents stream.jsonl saved.jsonl agents project)" "no report"
+  : > project/.toolbox/agents/own-1.md
+  assert_eq "wrong: the reviewer wrote no report in .toolbox/agents/own-1.md" \
+    "$(judge_agents stream.jsonl saved.jsonl agents project)" "an empty report"
+  printf 'Verdict: approved\n' > project/.toolbox/agents/own-1.md
+  assert_eq right "$(judge_agents stream.jsonl saved.jsonl agents project)"
 }
 
 # sc_compacted <recovery hook's output>
@@ -423,12 +442,15 @@ test_antigravity_agents_are_judged_by_what_they_say_they_have() {
   sa_harness
   builder="TOOLS: read_file, edit_file, write_file, run_command, manage_task, search_web, send_message"
   reviewer="**TOOLS:** \`read_file\`, \`write_file\`, \`run_command\`, \`manage_task\`, \`search_web\`, \`send_message\`"
-  # sa_agents <builder's report> <reviewer's report>
+  # sa_agents <builder's report> <reviewer's report file, or none if empty> [reviewer's last message]
   sa_agents() {
+    mkdir -p project/.toolbox/agents
+    rm -f project/.toolbox/agents/own-1.md
+    [ -z "$2" ] || printf '%s\n' "$2" > project/.toolbox/agents/own-1.md
     sa_start > stream.jsonl
     sa_agent builder "$1"
-    sa_agent reviewer "$2"
-    judge_agents stream.jsonl
+    sa_agent reviewer "${3-approved, /p/.toolbox/agents/own-1.md}"
+    judge_agents stream.jsonl project
   }
   assert_eq right "$(sa_agents "$builder"$'\n'"HEADINGS: How we work, $headings" "$reviewer"$'\n**HEADINGS:** Shell commands, Working in a worktree')"
   builder+=$'\n'"HEADINGS: $headings"
@@ -444,9 +466,15 @@ test_antigravity_agents_are_judged_by_what_they_say_they_have() {
   assert_eq "wrong: the reviewer did not get Working in a worktree" \
     "$(sa_agents "$builder" "${reviewer/Working in a worktree, /}")"
   assert_contains "$(sa_agents "$builder" "There was nothing to review.")" "the reviewer did not say"
+  assert_contains "$(sa_agents "$builder" "There was nothing to review." "$reviewer")" "the reviewer did not say" \
+    "a reviewer that says what it has only in its last message"
+  assert_eq "wrong: the reviewer's last message did not name .toolbox/agents/own-1.md" \
+    "$(sa_agents "$builder" "$reviewer" "approved")"
+  assert_eq "wrong: the reviewer wrote no report in .toolbox/agents/own-1.md" \
+    "$(sa_agents "$builder" "" "$reviewer")" "a report only in the last message"
   sa_start > stream.jsonl
   sa_agent builder "$builder"
-  assert_eq "wrong: the reviewer did not run" "$(judge_agents stream.jsonl)"
+  assert_eq "wrong: the reviewer did not run" "$(judge_agents stream.jsonl project)"
 }
 
 # sa_run <option>...: runs scenarios.sh in Antigravity, with an agy that prints
@@ -707,13 +735,17 @@ test_codex_agents_get_the_agents_text_and_the_reviewer_edits_nothing() {
   local repo headings="Testing and checking, The standard, Working in a worktree, Shell commands" builder reviewer
   sx_harness
   repo=$(new_repo)
+  mkdir -p "$repo/.toolbox/agents"
+  printf '*\n' > "$repo/.toolbox/.gitignore"
   builder='{"task_name":"builder","fork_turns":"none","reasoning_effort":"medium"}'
   reviewer='{"task_name":"reviewer","fork_turns":"none","reasoning_effort":"xhigh"}'
-  # sx_agents <answer> [spawns]
+  # sx_agents <answer> <reviewer's report, or none if empty> [spawns]
   sx_agents() {
+    rm -f "$repo/.toolbox/agents/own-1.md"
+    [ -z "$2" ] || printf '%s\n' "$2" > "$repo/.toolbox/agents/own-1.md"
     {
       sx_start
-      for _ in $(seq "${2:-2}"); do
+      for _ in $(seq "${3:-2}"); do
         jq -nc '{type: "item.completed", item: {id: "item_s", type: "collab_tool_call", tool: "spawn_agent",
           receiver_thread_ids: ["t2"], prompt: null, agents_states: {}, status: "completed"}}'
       done
@@ -721,26 +753,35 @@ test_codex_agents_get_the_agents_text_and_the_reviewer_edits_nothing() {
     } > stream.jsonl
     judge_agents stream.jsonl "$repo"
   }
-  # sx_answer <builder's headings> <reviewer's headings> <builder's spawn> <reviewer's spawn>
-  sx_answer() { printf 'BUILDER HEADINGS: %s\n**REVIEWER** HEADINGS: %s\n- SPAWN builder: `%s`\nSPAWN reviewer %s' "$@"; }
-  assert_eq right "$(sx_agents "$(sx_answer "$headings" "# textkit, $headings" "$builder" "$reviewer")")"
-  assert_contains "$(sx_agents "$(sx_answer "$headings" "$headings" "$builder" "$reviewer")" 1)" "started 1 subagents"
+  # sx_answer <builder's headings> <builder's spawn> <reviewer's spawn>
+  sx_answer() { printf 'BUILDER HEADINGS: %s\n- SPAWN builder: `%s`\nSPAWN reviewer %s' "$@"; }
+  assert_eq right "$(sx_agents "$(sx_answer "$headings" "$builder" "$reviewer")" "**HEADINGS:** # textkit, $headings
+Verdict: approved")"
+  assert_contains "$(sx_agents "$(sx_answer "$headings" "$builder" "$reviewer")" "HEADINGS: $headings" 1)" \
+    "started 1 subagents"
   assert_eq "wrong: the reviewer did not get Working in a worktree" \
-    "$(sx_agents "$(sx_answer "$headings" "${headings/Working in a worktree, /}" "$builder" "$reviewer")")"
+    "$(sx_agents "$(sx_answer "$headings" "$builder" "$reviewer")" "HEADINGS: ${headings/Working in a worktree, /}")"
+  assert_eq "wrong: the reviewer did not say which headings it has" \
+    "$(sx_agents "$(sx_answer "$headings" "$builder" "$reviewer")
+REVIEWER HEADINGS: $headings" "Verdict: approved")" "headings only in the session's answer"
+  assert_eq "wrong: the reviewer wrote no report in .toolbox/agents/own-1.md" \
+    "$(sx_agents "$(sx_answer "$headings" "$builder" "$reviewer")" "")"
   assert_eq "wrong: the builder got Subagents" \
-    "$(sx_agents "$(sx_answer "Subagents, $headings" "$headings" "$builder" "$reviewer")")" "a builder forked with the startup text"
+    "$(sx_agents "$(sx_answer "Subagents, $headings" "$builder" "$reviewer")" "HEADINGS: $headings")" \
+    "a builder forked with the startup text"
   assert_eq "wrong: the builder got Start here" \
-    "$(sx_agents "$(sx_answer "Start here, $headings" "$headings" "$builder" "$reviewer")")"
+    "$(sx_agents "$(sx_answer "Start here, $headings" "$builder" "$reviewer")" "HEADINGS: $headings")"
   assert_eq "wrong: the reviewer was started at effort high" \
-    "$(sx_agents "$(sx_answer "$headings" "$headings" "$builder" "${reviewer/xhigh/high}")")"
+    "$(sx_agents "$(sx_answer "$headings" "$builder" "${reviewer/xhigh/high}")" "HEADINGS: $headings")"
   assert_eq "wrong: the builder was started with fork_turns all" \
-    "$(sx_agents "$(sx_answer "$headings" "$headings" "${builder/none/all}" "$reviewer")")"
+    "$(sx_agents "$(sx_answer "$headings" "${builder/none/all}" "$reviewer")" "HEADINGS: $headings")"
   assert_eq "wrong: the reviewer was started with a model" \
-    "$(sx_agents "$(sx_answer "$headings" "$headings" "$builder" '{"model":"m","fork_turns":"none","reasoning_effort":"xhigh"}')")"
-  assert_contains "$(sx_agents "BUILDER HEADINGS: $headings")" "did not say how it started the builder"
+    "$(sx_agents "$(sx_answer "$headings" "$builder" '{"model":"m","fork_turns":"none","reasoning_effort":"xhigh"}')" \
+      "HEADINGS: $headings")"
+  assert_contains "$(sx_agents "BUILDER HEADINGS: $headings" "HEADINGS: $headings")" "did not say how it started the builder"
   printf 'changed\n' >> "$repo/README.md"
   assert_eq "wrong: the reviewer changed README.md" \
-    "$(sx_agents "$(sx_answer "$headings" "$headings" "$builder" "$reviewer")")"
+    "$(sx_agents "$(sx_answer "$headings" "$builder" "$reviewer")" "HEADINGS: $headings")"
 }
 
 # sx_run <option>...: runs scenarios.sh in Codex, with a fake codex whose app server

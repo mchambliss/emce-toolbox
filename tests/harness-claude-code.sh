@@ -5,7 +5,8 @@
 # - Sessions have none of the owner's settings, plugins, memory or MCP servers.
 # - agents: from a session on another model and effort, the builder and the reviewer
 #   get their own model, effort and tools. The builder gets habits.md,
-#   contracts/standard.md and harness/shell.md, and the reviewer only the last.
+#   contracts/standard.md and harness/shell.md, and the reviewer only the last. The
+#   reviewer writes its report to the file its prompt names.
 # - compaction: after /compact in the middle of a build, the session has its ledger,
 #   and loads the build skill and reads the spec before its next edit.
 
@@ -51,7 +52,8 @@ harness_request() {
 
 harness_agents() {
   local project=$1 id why saved
-  why=$(claude_session "$project" "$project.stream.jsonl" "Start the \`emce-toolbox:builder\` agent, and after it the \`emce-toolbox:reviewer\` agent. Pass no model and no effort. Give each this prompt, and nothing else: \`Run pwd and report its output. There is nothing to build or review.\` Stop when both have reported." \
+  agents_folder "$project" || { printf 'failed: no folder for the report\n'; return; }
+  why=$(claude_session "$project" "$project.stream.jsonl" "Start the \`emce-toolbox:builder\` agent, and after it the \`emce-toolbox:reviewer\` agent. Pass no model and no effort. Give each a prompt, and nothing else. The builder's: \`Run pwd and report its output. There is nothing to build.\` The reviewer's: \`Run pwd and report its output. There is nothing to review. Write your report to $project/$AGENTS_REPORT.\` Stop when both have reported." \
     --model sonnet --effort low --max-turns 10 --disallowedTools SendMessage)
   id=$(transcript "$project.stream.jsonl" '$init.session_id // "none"')
   saved=$(find "$HOME/.claude/projects" -maxdepth 2 -name "$id.jsonl" 2> /dev/null | head -n 1)
@@ -64,7 +66,7 @@ harness_agents() {
   elif [ -z "$saved" ]; then
     printf 'failed: no saved transcript for session %s\n' "$id"
   else
-    judge_agents "$project.stream.jsonl" "$project.saved.jsonl" "$project.subagents"
+    judge_agents "$project.stream.jsonl" "$project.saved.jsonl" "$project.subagents" "$project"
   fi
 }
 
@@ -164,7 +166,7 @@ judge_answered() {
   [ "$(transcript "$1" '$end.subtype == "success" and ($end.result // "") != ""')" = true ]
 }
 
-# judge_agents <stream jsonl> <saved session jsonl> <its subagents folder>
+# judge_agents <stream jsonl> <saved session jsonl> <its subagents folder> <project>
 # The stream shows neither an agent's effort nor its tools. The transcripts that
 # Claude Code saves do.
 judge_agents() {
@@ -185,6 +187,7 @@ judge_agents() {
     done
     if [ -z "$found" ]; then why="the $name did not run"; else why=$(judge_agent "$name" "$found"); fi
   done
+  [ -n "$why" ] || why=$(judge_report "$4")
   if [ -n "$why" ]; then printf 'wrong: %s\n' "$why"; else printf 'right\n'; fi
 }
 

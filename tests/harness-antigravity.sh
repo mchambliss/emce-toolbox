@@ -12,7 +12,8 @@
 #   `parallel`, the build skill doesn't count. `parallel-plan` ends at
 #   contracts/streams.md.
 # - agents: the builder and the reviewer say which tools they have, and which
-#   headings of the startup text.
+#   headings of the startup text. The reviewer says it in its report, which it
+#   writes to the file its prompt names, and sends that file's path.
 #
 # The sessions stay among the owner's saved conversations.
 
@@ -68,10 +69,12 @@ harness_request() {
 }
 
 harness_agents() {
-  local project=$1 why
-  why=$(agy_session "$project" "$project.stream.jsonl" "Start the \`builder\` subagent, and after it the \`reviewer\` subagent. Pass no model. Give each this prompt, and nothing else: \`Run nothing. Report two lines. The first is TOOLS: and the exact name of each tool you have. The second is HEADINGS: and each Markdown heading in the rules you were given.\` Wait until both have reported." \
+  local project=$1 why ask
+  agents_folder "$project" || { printf 'failed: no folder for the report\n'; return; }
+  ask='Run nothing. Report two lines. The first is TOOLS: and the exact name of each tool you have. The second is HEADINGS: and each Markdown heading in the rules you were given.'
+  why=$(agy_session "$project" "$project.stream.jsonl" "Start the \`builder\` subagent, and after it the \`reviewer\` subagent. Pass no model. Give each a prompt, and nothing else. The builder's: \`$ask\` The reviewer's: \`$ask Write your report to $project/$AGENTS_REPORT.\` Wait until both have reported." \
     nothing)
-  if [ -n "$why" ]; then printf '%s\n' "$why"; else judge_agents "$project.stream.jsonl"; fi
+  if [ -n "$why" ]; then printf '%s\n' "$why"; else judge_agents "$project.stream.jsonl" "$project"; fi
 }
 
 harness_forget() { :; }
@@ -114,8 +117,8 @@ judge_answered() {
   [ "$(transcript "$1" '$end.status == "SUCCESS" and ($end.response // "") != ""')" = true ]
 }
 
-# judge_agents <jsonl>: the transcript names each subagent's own log, which holds
-# the report it sent.
+# judge_agents <jsonl> <project>: the transcript names each subagent's own log,
+# which holds what it sent. The reviewer's report is in the project.
 judge_agents() {
   local name log why=""
   for name in builder reviewer; do
@@ -123,12 +126,20 @@ judge_agents() {
     log=$(transcript "$1" '
       [$steps[].subagent_info.subagents[]? | select(.type_name == $name) | .log_uri | strings]
       | last // "" | ltrimstr("file://")' --arg name "$name")
-    if [ ! -f "$log" ]; then why="the $name did not run"; else why=$(judge_agent "$name" "$log"); fi
+    if [ ! -f "$log" ]; then
+      why="the $name did not run"
+    elif [ "$name" = builder ]; then
+      why=$(judge_agent builder "$log")
+    else
+      why=$(judge_report "$2")
+      [ -n "$why" ] || why=$(judge_agent reviewer "$log" "$2/$AGENTS_REPORT")
+    fi
   done
   if [ -n "$why" ]; then printf 'wrong: %s\n' "$why"; else printf 'right\n'; fi
 }
 
-# judge_agent builder|reviewer <its log>: prints what is wrong, or nothing.
+# judge_agent builder|reviewer <its log> [<its report>]: prints what is wrong, or
+# nothing. Without a report, it reads what the agent sent.
 judge_agent() {
   local gets has lacks
   has="read_file run_command manage_task search_web send_message"
@@ -138,8 +149,9 @@ judge_agent() {
   esac
   # shellcheck disable=SC2086 # each file and tool is a word
   transcript "$2" '
-    [$ev[].tool_calls[]? | select(.name == "send_message") | .args.Message | strings | (fromjson? // .) | strings
-     | capture("TOOLS:(?<tools>[\\s\\S]*)HEADINGS:(?<headings>[\\s\\S]*)")] as $reports
+    [$ev[].tool_calls[]? | select(.name == "send_message") | .args.Message | strings | (fromjson? // .) | strings] as $sent
+    | [if $report == "" then $sent[] else $report end
+       | capture("TOOLS:(?<tools>[\\s\\S]*)HEADINGS:(?<headings>[\\s\\S]*)")] as $reports
     | [$reports[-1].tools // "" | scan("[a-z_]+")] as $tools
     | ($has | split(" ")) - $tools as $lacking
     | [$tools[] | select(IN($lacks | split(" ")[]))] as $extra
@@ -148,7 +160,10 @@ judge_agent() {
       elif $lacking != [] then "the \($name) lacks \($lacking)"
       elif $extra != [] then "the \($name) has \($extra)"
       elif $missing != [] then "the \($name) did not get \($missing[0])"
+      elif $report != "" and ($sent[-1] // "" | contains($path) | not)
+      then "the \($name)'"'"'s last message did not name \($path)"
       else empty end' --arg name "$1" --arg has "$has" --arg lacks "$lacks" \
+    --arg report "$([ -z "${3:-}" ] || cat "$3")" --arg path "$AGENTS_REPORT" \
     --arg gets "$(cd "$PLUGIN" && sed -n 's/^## //p' $gets)"
 }
 
