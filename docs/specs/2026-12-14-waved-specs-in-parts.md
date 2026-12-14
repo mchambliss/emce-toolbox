@@ -170,8 +170,9 @@ any form works. Outlines point at parts and copy none of them.
    - A summary in the main file replaces a landed wave's cut, or sums up its
      outline. Shared units and values go once every wave or stream that used
      them has landed. An outside fact goes with the last decision in the spec
-     that rests on it, so every decision that stays keeps its source. The owner's decisions stay, and so does
-     anything a later wave uses. Git and the code hold the rest.
+     that rests on it, so every decision that stays keeps its source. The
+     owner's decisions stay, and so does anything a later wave uses. Git and the
+     code hold the rest.
 6. **Brevity:** in any spec or outline, a table's cell holds a phrase or a few
    sentences, never paragraphs.
 
