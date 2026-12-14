@@ -139,6 +139,10 @@ any form works. Outlines point at parts and copy none of them.
      spec is a main file, such as a stream's follow-up, the prompt names the main
      file and, when it has one, its folder of parts. Whether the main file names
      each part is for the reviewers to grade, by the spec contract.
+   - A spec review of a main file that isn't a parallel plan also names each
+     `draft` outline that builds on it, such as the first wave's, and its scope
+     says so. Approving the spec approves that outline, so it is reviewed with
+     the spec, as a plan's seam outlines are with its cut.
    - An outline's `Relies on:` list is checked before anything builds from it.
      A review of an outline checks its own. A spec review of a main file checks
      the list of each outline in `docs/build/outlines/` whose `Spec:` line names
@@ -264,7 +268,7 @@ which runs the text's commands against `review-prep`.
 |---|---|---|
 | 2.1 | An outline needs a `Relies on:` list, with its items together. A group, branch or tree review whose spec is an outline names the outline, the main file and each file on that list, and says to read only those | `shared/bin/review-prep`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
 | 2.2 | A stream's outline is reviewed as today, and one session's without the streams contract, in its own folder. `--wave` fails on an outline and on a spec that isn't a parallel plan. `steps/review.md`'s table reviews a wave's outline with `review-prep spec --doc "<outline>"` | `shared/bin/review-prep`, `shared/steps/review.md`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
-| 2.3 | A spec review of a main file or an outline, and a code review whose spec is a main file, name the main file and its folder of parts. A spec review of a main file checks the `Relies on:` list of each `draft` outline in `docs/build/outlines/` whose `Spec:` line names it | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
+| 2.3 | A spec review of a main file or an outline, and a code review whose spec is a main file, name the main file and its folder of parts. A spec review of a main file checks the `Relies on:` list of each `draft` outline in `docs/build/outlines/` whose `Spec:` line names it. When the main file isn't a parallel plan, the prompt names those outlines and its scope says so | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
 
 ### Marked risks
 
@@ -318,6 +322,9 @@ both validators pass.
   `Relies on:` that can't be read fails with today's `fail cannot read <path>`.
 - The scope of a review of one session's outline: `this outline, against the
   spec it builds on`.
+- The scope of a spec review of a main file that isn't a parallel plan, with a
+  `draft` outline that builds on it: `the whole spec, and the outline of its
+  next wave`.
 
 ### Inputs most likely to break it
 
@@ -334,6 +341,7 @@ both validators pass.
 | A review of one session's outline | Its scope line names no outlines beside it, and it has no streams contract |
 | A folder of parts with no files | Passes |
 | A gap in the `Relies on:` list of the first wave's outline | The spec review of the main file fails, before any build |
+| A one-session spec with its first wave's outline, in brainstorming | The spec review's prompt names that outline, and its scope includes it |
 | A seam outline whose `Relies on:` names a missing file | The review of the cut fails |
 | An earlier plan's outlines, with no `Relies on:` line, in `docs/build/outlines/` | Left alone: their `Spec:` names another plan |
 | An approved outline whose parts a pause has since dropped | Left alone: only `draft` outlines are checked |
