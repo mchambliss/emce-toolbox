@@ -76,13 +76,14 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
   form its prompt gives, to the file its message names, and writes nothing else.
   That file is the one exception to its prompt's "change nothing", which stays,
   since the outside reviewer gets the same prompt. Its last message is its
-  verdict and that path.
+  verdict and that path. Tasks 1.2 and 1.3.
 - **The report file,** `<folder>/own-<round>.md`: the reviewer writes it, and the
-  lead reads it, as it reads `outside-<round>.md`.
+  lead reads it, as it reads `outside-<round>.md`. Tasks 1.2, 1.3 and 1.4.
 - **The rule** that each message starting or resuming the own reviewer names the
   report's path lives where each such message is written: `steps/review.md`,
-  `skills/build/SKILL.md` and `templates/coordination.md`.
-- **The folder of a group's review,** made by `review-prep group`.
+  `skills/build/SKILL.md` and `templates/coordination.md`. Task 1.4.
+- **The folder of a group's review,** made by `review-prep group`. Tasks 1.1 and
+  1.4.
 - Tests make repositories in a temporary folder, as `tests/test-review-prep.sh`
   and `tests/test-git-steps.sh` do today. The agents scenario runs each harness
   on the owner's account.
