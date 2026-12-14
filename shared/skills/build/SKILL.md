@@ -5,9 +5,11 @@ description: Use to build an approved spec, or to resume a build that has a prog
 
 # Build an approved spec
 
-`<name>` is the spec's file name without `.md`. A wave's build takes the wave's
-outline as its spec, so it is named for the outline's file. The outline's `Spec:`
-line names the spec's main file.
+`<name>` is the spec's file name without `.md`. A spec in waves is built one wave
+at a time: the build takes its current wave's outline,
+`docs/build/outlines/<spec name>-wave-<n>.md`, as its spec, and is named for that
+file. A stream's build takes its own outline. The outline's `Spec:` line names the
+spec's main file.
 
 ## Start
 
@@ -24,10 +26,10 @@ lines.
    - uncommitted changes are unfinished work. Look at them and carry on from them;
    - go on at the first task with no `done` or `set aside` line. With none left, go
      on at Finish.
-2. Read the spec. Its status must be `approved` or `dive in`. Otherwise stop, and
-   ask the owner whether it is approved. For an outline, read too the main file on
-   its `Spec:` line and each file on its `Relies on:` list, and no other part of
-   the spec.
+2. Read the spec, which for a spec in waves is its current wave's outline. Its
+   status must be `approved` or `dive in`. Otherwise stop, and ask the owner
+   whether it is approved. For an outline, read too the main file on its `Spec:`
+   line and each file on its `Relies on:` list, and no other part of the spec.
 3. If the session is already in a worktree, find the branch the worktree started
    from. This lists the local branches at its commit:
 
