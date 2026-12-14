@@ -92,6 +92,10 @@ any form works. Outlines point at parts and copy none of them.
    - A part holds what only some waves or streams need, such as a wave's cut,
      the outside facts, an area of the design or a shared unit. The planner
      decides the split and each part's form.
+   - A parallel plan's main file keeps its `## Parallel streams` section, where
+     `review-prep` and the coordinator look for it. The section holds each
+     finished wave's summary, the path of the current wave's cut, and each later
+     wave's sketch.
 2. **Each wave's outline is a file of its own.** One session's is
    `<folder>/wave-<n>.md`, a part like any other. A stream's stays in
    `docs/build/outlines/`. Its first lines add `Relies on:` after `Spec:`:
@@ -234,6 +238,7 @@ both validators pass.
 ### Exact values
 
 - Folder of parts: the main file's path without `.md`.
+- A parallel plan's main file holds the heading `## Parallel streams`.
 - One session's outline: `<folder>/wave-<n>.md`.
 - The folder of a review of one session's outline:
   `.toolbox/<spec name>-wave-<n>/spec/`.
@@ -255,3 +260,4 @@ both validators pass.
 | `Relies on:` after the first `## ` heading | Fails as missing |
 | A folder of parts with no files | Passes |
 | A Medium spec with no folder | Reviewed as today |
+| `## Parallel streams` only in a part | Reviewed as a plan that isn't parallel, as the heading's rule says |
