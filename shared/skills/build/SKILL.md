@@ -5,9 +5,9 @@ description: Use to build an approved spec, or to resume a build that has a prog
 
 # Build an approved spec
 
-`<name>` is the spec's file name without `.md`, plus `-wave-<n>` when you build a
-wave. A stream builds its outline as the spec, and adds no wave. The outline's
-`Spec:` line names the spec it builds on.
+`<name>` is the spec's file name without `.md`. A wave's build takes the wave's
+outline as its spec, so it is named for the outline's file. The outline's `Spec:`
+line names the spec's main file.
 
 ## Start
 
@@ -24,10 +24,10 @@ lines.
    - uncommitted changes are unfinished work. Look at them and carry on from them;
    - go on at the first task with no `done` or `set aside` line. With none left, go
      on at Finish.
-2. Read the spec. Its status must be `approved` or `dive in`. For a wave, that is
-   the status of the wave's outline. Otherwise stop, and ask the owner whether it
-   is approved. For an outline, read too the main file on its `Spec:` line and
-   each file on its `Relies on:` list, and no other part of the spec.
+2. Read the spec. Its status must be `approved` or `dive in`. Otherwise stop, and
+   ask the owner whether it is approved. For an outline, read too the main file on
+   its `Spec:` line and each file on its `Relies on:` list, and no other part of
+   the spec.
 3. If the session is already in a worktree, find the branch the worktree started
    from. This lists the local branches at its commit:
 
@@ -47,7 +47,8 @@ lines.
    ```
 
 4. Make a worktree, unless the session is already in one. It gets only what is
-   committed, so if the spec has uncommitted changes, commit that file and no other.
+   committed, so commit the spec's uncommitted files and no others: for an outline,
+   the outline, the main file and its folder of parts.
    Then, from the repository's top folder:
 
    ```bash
@@ -212,9 +213,11 @@ Stop only for:
    ```
 
    This prompt replaces the branch review's, whose review is over by then.
-3. If another wave follows, read `${CLAUDE_PLUGIN_ROOT}/contracts/spec.md`, and
-   write the wave's outline into the spec on this branch in the form it gives.
-   Commit it and have it reviewed.
+3. If another wave follows, read `${CLAUDE_PLUGIN_ROOT}/contracts/spec.md`, then
+   the spec's main file and every part. On this branch, drop from the spec what
+   only the waves before this one used, and write the next wave's outline in
+   `docs/build/outlines/`, as the contract says. Commit them, and have the outline
+   reviewed.
 4. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.
 5. Add the `Finished:` line.
 6. Read `${CLAUDE_PLUGIN_ROOT}/steps/landing.md`. Send the report and its question

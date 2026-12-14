@@ -78,7 +78,7 @@ the work you're given:
 | Starts the ledger | Write `Base: main`, and add this line, so that you see it after a compaction: `Rules: run git show main:docs/build/coordination.md and follow it` |
 | Runs the full check, at Start and at Finish | Skip it: it runs on `main` once every stream has merged. Run the tests for your changes |
 | Stops, or asks the owner | Message the coordinator |
-| Writes the next wave's outline | Skip that |
+| Drops from the spec what earlier waves used, and writes the next wave's outline | Skip that |
 | Writes the closing report | Settle every `Open:` line first, as **Merge** says. Write it to `docs/build/reports/<date>-<stream>.md`, and end it with what other streams must know |
 | Adds the `Finished:` line, then lands | Merge as below, without asking. Add the line after your last merge |
 
