@@ -28,6 +28,8 @@ about 48,000 tokens, by its fourth wave:
 3. At the end of a wave, what only finished waves used leaves the spec.
 4. An outline holds only what its build needs, and restates nothing of the spec.
 5. These hold for every spec built in waves, by one session or in parallel.
+6. Every spec and outline stays brief where it has grown most: a table's cell
+   holds a phrase or a sentence, never paragraphs.
 
 ## Non-goals
 
