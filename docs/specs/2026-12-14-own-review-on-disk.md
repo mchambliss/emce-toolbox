@@ -26,9 +26,9 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
    file: Claude Code's Write, by dropping it from `disallowedTools`, where Edit,
    NotebookEdit and Agent stay; Antigravity's `write_file`, by adding it to the
    reviewer's tools. Codex gives the plugin's agents no tool list, and changes
-   nothing. No harness lets a plugin agent write to one path only, so "write only
-   your report" is a rule, like "change no tracked file" today. The reviewer can
-   already write with its shell in every harness.
+   nothing. "Write only your report" is a rule, like "change no tracked file"
+   today. The reviewer can already write with its shell in every harness, so a
+   lock on its tool for writing a file would add little.
 2. **The lead names the path** in each message that starts or resumes the own
    reviewer: `Read <file> and follow it. Write your report to <folder>/own-<round>.md.`
    `<folder>` is the folder of the review's prompt, and `<round>` is the review's
@@ -50,7 +50,6 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
 | Fact | Source | Checked |
 |---|---|---|
 | In Claude Code, `disallowedTools` in an agent's frontmatter removes each tool it names from the agent. An entry with a specifier, such as `Bash(git push *)`, removes the whole tool, so a tool can't be limited to some paths there | [Create custom subagents](https://code.claude.com/docs/en/sub-agents) | 2026-12-14 |
-| Claude Code ignores `permissionMode` and `hooks` in a plugin's agents | [Add components to a plugin](https://code.claude.com/docs/en/plugins/components) | 2026-12-14 |
 | An Antigravity agent's `tools` may list `write_file`: the plugin's builder does, and `agy plugin validate --strict .build/antigravity` passes | `gaps.toml`, `[builder-settings]`; the validator | 2026-12-14 |
 | Antigravity's scenario judge fails a reviewer that has `write_file`, and the offline test of the judge pins that | `tests/harness-antigravity.sh`, `judge_agent`; `tests/test-scenarios.sh` | 2026-12-14 |
 | A Codex subagent can write files in the working tree: the plugin's builder does, with no tool list | `gaps.toml`, `[builder-settings]` and `[reviewer-settings]`, both empty for Codex | unverified for the reviewer. Task 1.3's Codex run settles it |
