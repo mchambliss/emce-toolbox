@@ -584,9 +584,11 @@ test_review_prep_clears_earlier_own_reports_beside_its_prompt() {
   ledger=$(cat "$RP_LEDGER")
   rp_files "$folder" own-1.md own-2.md outside-1.md outside-2.md review-2.md own-1.txt my-own-1.md \
     group-1/own-1.md group-2/own-1.md spec/own-1.md || return 1
-  rp_run group --ledger "$RP_LEDGER" --group 9
-  rp_expect_fail "no Group 9 line"
+  printf 'four\n' > "$RP_REPO/four.txt"
+  rp_run group --ledger "$RP_LEDGER" --group 2
+  rp_expect_fail "uncommitted"
   assert_file "$folder/group-2/own-1.md"
+  rm "$RP_REPO/four.txt"
 
   rp_run branch --ledger "$RP_LEDGER"
   rp_expect "$folder/review-branch.md" "$RP_MAIN..$RP_SECOND" || return
