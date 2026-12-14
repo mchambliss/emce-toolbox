@@ -127,8 +127,9 @@ any form works. Outlines point at parts and copy none of them.
    - For an outline, it reads `Relies on:` as it reads `Spec:`: before the first
      `## ` heading. It fails when the line is missing, or names a file it can't
      read.
-   - The line is never wrapped. It fails when the line ends in `,`, since the
-     rest would be on a line it doesn't read.
+   - The line is never wrapped. It fails when the line, less trailing spaces,
+     ends in `,`, since the rest would be on a line it doesn't read. It fails on
+     an empty item too, as in `a.md, , b.md`.
    - In a group, branch or tree review whose spec is an outline, the prompt
      names the outline, the main file and each file on that line, and says to
      read only those files of the spec. With `Relies on: none`, that is the
@@ -138,7 +139,8 @@ any form works. Outlines point at parts and copy none of them.
      file and, when it has one, its folder of parts. It fails when a `.md` file
      in that folder isn't named in the main file, by its path from the top of
      the working tree or from the main file's folder, as a relative link gives
-     it.
+     it. A path matches as fixed text, and never right after a letter, a digit,
+     `-`, `_` or `.`, so `other-topic/api.md` doesn't name `topic/api.md`.
    - An outline's `Relies on:` line is checked before anything builds from it.
      A spec review of a main file checks the line of each outline in its folder,
      such as the first wave's. A review of a parallel plan checks the line of each
@@ -298,6 +300,9 @@ both validators pass.
 - New `fail` lines:
   - `fail no Relies on line in <outline>`
   - `fail the Relies on line in <outline> ends in a comma: keep it on one line`
+  - `fail the Relies on line in <outline> has an empty item`
+- The scope of a review of one session's outline: `this outline, against the
+  spec it builds on`.
 
   `<outline>` and `<main file>` are full paths, as in `review-prep`'s other
   `fail` lines. `<part>` is from the top of the working tree. A file on
@@ -318,6 +323,10 @@ both validators pass.
 | A file on `Relies on:` that can't be read | Fails, naming the file |
 | `Relies on:` after the first `## ` heading | Fails as missing |
 | A `Relies on:` line wrapped after a comma | Fails, naming the line |
+| `Relies on: a.md, ` with a trailing space | Fails as wrapped |
+| `Relies on: a.md, , b.md` | Fails on the empty item |
+| The main file names `other-topic/api.md`, and the folder holds `topic/api.md` | Fails: the part isn't named |
+| A review of one session's outline | Its scope line names no outlines beside it, and it has no streams contract |
 | A folder of parts with no files | Passes |
 | A wrapped `Relies on:` line in the first wave's outline | The spec review of the main file fails, before any build |
 | A seam outline whose `Relies on:` names a missing file | The review of the cut fails |
