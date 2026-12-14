@@ -87,7 +87,7 @@ outline.
 - the author's own calls, kept apart from the owner's decisions;
 - the outside facts;
 - what is left to the builder;
-- the build outline.
+- the build outline, which a spec in waves holds in each wave's outline instead.
 
 **In both forms:**
 
