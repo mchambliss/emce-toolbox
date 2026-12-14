@@ -778,6 +778,12 @@ REVIEWER HEADINGS: $headings" "Verdict: approved")" "headings only in the sessio
   assert_eq "wrong: the reviewer was started with a model" \
     "$(sx_agents "$(sx_answer "$headings" "$builder" '{"model":"m","fork_turns":"none","reasoning_effort":"xhigh"}')" \
       "HEADINGS: $headings")"
+  assert_eq "wrong: the reviewer was started as agent type explorer" \
+    "$(sx_agents "$(sx_answer "$headings" "$builder" '{"agent_type":"explorer","fork_turns":"none","reasoning_effort":"xhigh"}')" \
+      "HEADINGS: $headings")"
+  assert_eq "wrong: the builder was started as agent type worker" \
+    "$(sx_agents "$(sx_answer "$headings" '{"agent_type":"worker","fork_turns":"none","reasoning_effort":"medium"}' "$reviewer")" \
+      "HEADINGS: $headings")"
   assert_contains "$(sx_agents "BUILDER HEADINGS: $headings" "HEADINGS: $headings")" "did not say how it started the builder"
   printf 'changed\n' >> "$repo/README.md"
   assert_eq "wrong: the reviewer changed README.md" \

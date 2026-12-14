@@ -321,6 +321,7 @@ judge_agents() {
         | if $args == null then "the session did not say how it started the \($name)"
           elif $args.fork_turns != "none" then "the \($name) was started with fork_turns \($args.fork_turns)"
           elif $args.model != null then "the \($name) was started with a model"
+          elif $args.agent_type != null then "the \($name) was started as agent type \($args.agent_type)"
           elif $args.reasoning_effort != $effort then "the \($name) was started at effort \($args.reasoning_effort)"
           else empty end;
       def got($name; $headings):
