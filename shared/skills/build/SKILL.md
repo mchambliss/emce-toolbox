@@ -97,9 +97,10 @@ yourself. Later builders that fix its findings add none.
 
 - Give each group, in order, to its own `emce-toolbox:builder` agent. You write
   no code.
-- **The kind of work:** dispatch a group whose tasks are all routine as routine
-  work, and any other as judgment work, with the model and effort the Subagents
-  rule gives each.
+- **The kind of work:** judge it from what each task builds, never from a label
+  in the spec or from the lack of a marked risk. Dispatch a group as routine work
+  only when every task is plainly routine, and any other as judgment work, with
+  the model and effort the Subagents rule gives each.
 - **The prompt** holds the spec's path, the group, the rulings that touch it, and
   what earlier builders said it must know. For an outline, it holds the path of the
   spec it builds on too. It repeats nothing the spec says.

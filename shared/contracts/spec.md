@@ -72,8 +72,9 @@ the section says so.
   alone. A refactor and a behavior change are separate tasks. Every requirement
   reaches a task, and every task traces to a requirement. A group is tasks that
   share code, not tasks of the same kind. Each group fits one builder and one
-  review, and builds and passes its checks without needing a later group. A task
-  with a marked risk stays out of a group of routine tasks;
+  review, and builds and passes its checks without needing a later group. The
+  outline calls no group or task routine: whoever builds it judges that from the
+  tasks themselves;
 - the marked risks, by task. A task is marked for a risk of data loss, a
   security hole or a concurrency bug, and for no other;
 - how each requirement is checked, by the cheapest check that proves it, and who
