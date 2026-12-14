@@ -126,8 +126,9 @@ yourself. Later builders that fix its findings add none.
        or when it ran as judgment work. Otherwise give the fixes to a new
        builder, as judgment work;
      - when another round runs, resume the reviewer with `{{message}}`, naming
-       the fixes' commits. If it is gone, start a fresh one with a new prompt
-       from the command that made the first, run again as it was, except that
+       the fixes' commits. If it is gone, start a fresh one with
+       `Read <prompt> and follow it.` alone, for a new prompt from the command
+       that made the first, run again as it was, except that
        `{{in-worktree}}review-prep group` takes `--tip` with the tip of
        the first prompt's range. Then add the message the resumed reviewer would get. It names only
        this group's fixes' commits, which are under review too. With

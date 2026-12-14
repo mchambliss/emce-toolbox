@@ -549,15 +549,20 @@ gs_says() {
 }
 
 # Each message that starts or resumes the own reviewer names the file for its
-# report: own-1.md in a first round, and own-<round>.md in a later one.
+# report: own-1.md in a first round, and own-<round>.md in a later one. A fresh
+# reviewer in a later round starts with its prompt alone, so that only the
+# round's message names a report.
 test_own_reviewer_messages_name_the_report() {
   local first='`Read <prompt> and follow it. Write your report to <folder>/own-1.md.`'
   local later='Write your report to <folder>/own-<round>.md.`'
+  local fresh='`Read <prompt> and follow it.`'
   gs_says "$GS_REVIEW" '3. Start both' '4. Wait for both' "$first" "a review's first round"
   gs_says "$GS_REVIEW" '3. Resume your own' '4. Wait for' "\`Read <folder>/review-<round>.md and follow it. $later" \
     "a review's later round"
   gs_says "$GS_BUILD" '**After each report:**' '4. Read' "$first" "a group's first round"
   gs_says "$GS_BUILD" 'when another round runs' '5. Then add' "$later" "a group's later round"
+  gs_says "$GS_REVIEW" '3. Resume your own' '4. Wait for' "$fresh" "a fresh reviewer in a review's later round"
+  gs_says "$GS_BUILD" 'when another round runs' '5. Then add' "$fresh" "a fresh reviewer in a group's later round"
   gs_says "$GS_BUILD" '## Finish' 'review-prep branch' "$first" "the fix review at Finish"
   gs_says "$GS_COORDINATION" 'asks for a follow-up' 'Merge as above' "$first" "a stream's follow-up"
 }
