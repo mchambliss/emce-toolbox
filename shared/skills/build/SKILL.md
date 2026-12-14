@@ -7,8 +7,8 @@ description: Use to build an approved spec, or to resume a build that has a prog
 
 `<name>` is the spec's file name without `.md`. A spec in waves is built one wave
 at a time: the build takes its current wave's outline,
-`docs/build/outlines/<spec name>-wave-<n>.md`, as its spec, and is named for that
-file. A stream's build takes its own outline. The outline's `Spec:` line names the
+`docs/build/outlines/<spec name>-wave-<n>.md` with the highest `<n>`, as its
+spec, and is named for that file. A stream's build takes its own outline. The outline's `Spec:` line names the
 spec's main file.
 
 ## Start
