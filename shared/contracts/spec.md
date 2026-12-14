@@ -15,6 +15,32 @@ builds. A wave that one session builds is at most Medium. Only the next wave has
 a full outline, or, in a parallel plan the owner asked for, a full cut into
 streams.
 
+**A spec in waves** is a main file, `docs/specs/<date>-<topic>.md`, and its
+parts, in the folder of that path without `.md`. How to split it, and the form of
+each file, is the writer's call.
+
+- The main file holds what every wave needs, such as the intent, the goals, the
+  owner's decisions, the rules every wave follows and the shared values. It
+  names each part by its path from the top of the working tree, with what the
+  part holds.
+- A part holds what only some waves or streams need, such as a wave's cut, the
+  outside facts, an area of the design or a shared unit.
+
+**Once waves have landed,** and before the next wave's outline is written, the
+spec drops what only landed waves used. A wave has landed once its every build
+has. A file that an open build relies on never leaves.
+
+- A summary in the main file replaces a landed wave's cut, or sums up its
+  outline.
+- A shared unit or value goes once every wave or stream that used it has landed.
+- An outside fact stays while a decision in the spec rests on it.
+- The owner's decisions stay, and so does anything a later wave uses. Git and
+  the code hold the rest.
+
+In a parallel build, the coordinator does this at a pause. In one session, the
+lead does it at Finish, for the waves before this one. This wave's build hasn't
+landed yet, so what it relies on stays until the next Finish.
+
 **Status lines.** A spec starts at `Status: draft`. It reads
 `Status: approved <date>` once the owner approves it, or `Status: dive in <date>`
 when the owner waived approval. A wave's outline has a status line of its own.
