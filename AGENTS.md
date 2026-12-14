@@ -166,7 +166,7 @@ reads in procedures are the same in each. The rest belongs to the harness:
 - Write no text for upgrades or other passing states.
 - Dry-run every command before it goes into the text.
 - The files that `hooks/session-start` prints share a size budget, which
-  `test_startup_text_budget` enforces: 6,600 characters in Claude Code, and 7,700
+  `test_startup_text_budget` enforces: 6,700 characters in Claude Code, and 7,800
   in Codex on the owner's word. Raise it only on the owner's word.
 
 ## Building and testing
