@@ -31,7 +31,7 @@ Check each of these, and report it at kickoff.
 {{start-check}}
 | `git worktree list` shows this folder first, on `main` | Ask the owner to start the coordinator there |
 | `git status --short --untracked-files=normal` prints nothing | Ask the owner to commit or move it. A stream's merge stops at a file it would overwrite |
-| `review-check {{outside}}` prints `ok`, and then `{{outside-review}} --check` does | Your own reviewer reviews alone. Quote the line |
+| `review-check {{outside}}` prints `ok`, and then `{{outside-review}} --check` does. Skip this when the owner has turned the outside reviewer off | Your own reviewer reviews alone. Quote the line. When the owner turned it off, record that among the owner's decisions, as their decision |
 | {{notify-check}} | Notifications don't reach the owner's phone |
 | {{quota-check}} | Start nothing, unless the owner says so |
 
