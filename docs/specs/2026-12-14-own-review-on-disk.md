@@ -51,7 +51,7 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
 |---|---|---|
 | In Claude Code, `disallowedTools` in an agent's frontmatter removes each tool it names from the agent. An entry with a specifier, such as `Bash(git push *)`, removes the whole tool, so a tool can't be limited to some paths there | [Create custom subagents](https://code.claude.com/docs/en/sub-agents) | 2026-12-14 |
 | An Antigravity agent's `tools` may list `write_file`: the plugin's builder does, and `agy plugin validate --strict .build/antigravity` passes | `gaps.toml`, `[builder-settings]`; the validator | 2026-12-14 |
-| Antigravity's scenario judge fails a reviewer that has `write_file`, and the offline test of the judge pins that | `tests/harness-antigravity.sh`, `judge_agent`; `tests/test-scenarios.sh` | 2026-12-14 |
+| The agents scenario's judges fail a reviewer that can write a file: Claude Code's lists Write among what the reviewer lacks, and Antigravity's lists `write_file`. The offline tests of both judges pin that | `judge_agent` in `tests/harness-claude-code.sh` and `tests/harness-antigravity.sh`; `tests/test-scenarios.sh` | 2026-12-14 |
 | A Codex subagent can write files in the working tree: the plugin's builder does, with no tool list | `gaps.toml`, `[builder-settings]` and `[reviewer-settings]`, both empty for Codex | unverified for the reviewer. Task 1.3's Codex run settles it |
 
 ## Build outline
@@ -81,7 +81,7 @@ before it.
 | Task | Change | Files |
 |---|---|---|
 | 1.1 | `review-prep group` writes its prompt to `.toolbox/<name>/group-<n>/review-group.md`, and prints that path | `shared/bin/review-prep`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
-| 1.2 | The reviewer writes its report to the file its message names and replies with its verdict and the path, or with the report when it can't write the file. Claude Code's reviewer may use Write, and Antigravity's has `write_file` | `shared/agents/reviewer.md`, `gaps.toml`, `tests/test-hooks.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
+| 1.2 | The reviewer writes its report to the file its message names and replies with its verdict and the path, or with the report when it can't write the file. Claude Code's reviewer may use Write, and Antigravity's has `write_file`. Both harnesses' scenario judges move that tool from what the reviewer lacks to what it has | `shared/agents/reviewer.md`, `gaps.toml`, `tests/test-hooks.sh`, `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
 | 1.3 | Each harness's agents scenario tells the reviewer to write its report to a path in the project, and its judge fails when that file is missing or empty | `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/harness-codex.sh`, `tests/test-scenarios.sh` |
 | 1.4 | Every message that starts or resumes the own reviewer names `<folder>/own-<round>.md`, and the lead reads the report there: a review's first and later rounds, a group's first and later rounds, the fix review at Finish, and a stream's follow-up | `shared/steps/review.md`, `shared/skills/build/SKILL.md`, `shared/templates/coordination.md` |
 
@@ -95,7 +95,7 @@ before it.
 | Requirement | Check | Who runs it |
 |---|---|---|
 | A group's prompt is in its own folder | `tests/test-review-prep.sh`: groups 1 and 2 of one ledger print prompts in `group-1/` and `group-2/` | A test |
-| The reviewer may write in Claude Code and Antigravity, and nothing else in its settings changes | `tests/test-hooks.sh` pins Claude Code's reviewer settings. `tests/test-scenarios.sh` pins that the judge passes a reviewer with `write_file` and fails one with `edit_file` | A test |
+| The reviewer may write in Claude Code and Antigravity, and nothing else in its settings changes | `tests/test-hooks.sh` pins Claude Code's reviewer settings. `tests/test-scenarios.sh` pins that each harness's judge passes a reviewer with Write or `write_file`, and fails one with Edit or `edit_file` | A test |
 | The reviewer writes the named file in each harness | The agents scenario of each harness | An agent run, by the owner: `tests/scenarios.sh --scenario agents`, then with `--harness antigravity` and `--harness codex` |
 | The lead names the path and reads the report there | Read the four places in task 1.4 against D2 | The branch review |
 
