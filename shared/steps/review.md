@@ -27,8 +27,10 @@ changes:
 
 ## The first round
 
-1. Check that the outside reviewer may run. On a `fail` line, your own reviewer
-   reviews alone:
+1. When the owner has turned the outside reviewer off, your own reviewer reviews
+   alone: skip this check and the outside reviewer. In a build, record that in a
+   `Ruling:` line that says it is the owner's decision. Otherwise check that the
+   outside reviewer may run. On a `fail` line, your own reviewer reviews alone:
 
    ```bash
    {{in-worktree}}review-check {{outside}}
