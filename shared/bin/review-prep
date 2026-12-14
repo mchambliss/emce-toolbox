@@ -33,19 +33,87 @@ absolute() {
   printf '%s/%s\n' "$dir" "$(basename -- "$1")"
 }
 
+# first_line <label> <file>: the rest of the first line that starts with
+# <label>, before the file's first "## " heading.
+first_line() {
+  awk -v label="$1" '/^## / { exit }
+    index($0, label) == 1 { print substr($0, length(label) + 1); exit }' "$2"
+}
+
+# from_top <path>: a path from the top of the working tree, or a full one, as a
+# full one.
+from_top() {
+  case "$1" in /*) printf '%s\n' "$1" ;; *) printf '%s/%s\n' "$top" "$1" ;; esac
+}
+
 # name_spec <spec>: sets path, builds_on and FILL_SPEC. An outline names the spec
 # it builds on, from the top of the working tree, on a "Spec: " line before its
-# first "## " heading.
+# first "## " heading, and the files it relies on on its "Relies on:" list.
 name_spec() {
   local named
   path=$(absolute "$1") || fail "cannot read $1"
   FILL_SPEC="\`$path\`"
-  named=$(awk '/^## / { exit } index($0, "Spec: ") == 1 { print substr($0, 7); exit }' "$path")
+  named=$(first_line 'Spec: ' "$path")
   builds_on=""
   [ -n "$named" ] || return 0
-  case "$named" in /*) ;; *) named="$top/$named" ;; esac
+  named=$(from_top "$named")
   builds_on=$(absolute "$named") || fail "cannot read $named"
+  relies_on "$path"
   FILL_SPEC="$FILL_SPEC, an outline, and \`$builds_on\`, the spec it builds on"
+}
+
+# relies_on <outline>: sets relied to the full path of each file on its
+# "Relies on:" list, before its first "## " heading, one per line. The list is
+# the run of "- <path>" lines right after "Relies on:", or "Relies on: none".
+relies_on() {
+  local items item full rc
+  items=$(awk '
+    /^## / { exit }
+    !state && index($0, "Relies on:") == 1 {
+      rest = substr($0, 11)
+      sub(/^[ \t]+/, "", rest)
+      sub(/[ \t]+$/, "", rest)
+      if (rest == "none") state = "none"
+      else if (rest == "") state = "list"
+      else { bad = 5; exit }
+      next
+    }
+    state == "list" && /^- / { print; items++; next }
+    state == "list" { state = "ended" }
+    state == "none" && /^- / { bad = 6; exit }
+    state == "ended" && /^- / { bad = 4; exit }
+    END {
+      if (bad) exit bad
+      if (!state) exit 2
+      if (state != "none" && !items) exit 3
+    }' "$1")
+  rc=$?
+  case $rc in
+    0) ;;
+    2) fail "no Relies on line in $1" ;;
+    3) fail "the Relies on list in $1 is empty: write Relies on: none" ;;
+    4) fail "the Relies on list in $1 has a gap: keep its items together" ;;
+    5) fail "the Relies on line in $1 holds a path: list it below as - <path>" ;;
+    6) fail "the Relies on line in $1 says none, then lists items" ;;
+    *) fail "cannot read $1" ;;
+  esac
+  relied=""
+  [ -n "$items" ] || return 0
+  while IFS= read -r item; do
+    item=$(from_top "${item#- }")
+    full=$(absolute "$item") || fail "cannot read $item"
+    relied+="$full"$'\n'
+  done <<< "$items"
+}
+
+# quoted <lines>: each line in backticks, joined by ", ".
+quoted() {
+  local line out=""
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    out+="${out:+, }\`$line\`"
+  done <<< "$1"
+  printf '%s' "$out"
 }
 
 # parallel_plan <spec>: whether it has a "## Parallel streams" heading outside
@@ -220,6 +288,12 @@ fi
 FILL_SPEC='none. Judge the change by its commit messages'
 [ "$kind" != tree ] || FILL_SPEC='none. Judge the work by the standard, and any commits by their messages'
 [ -z "$spec" ] || name_spec "$spec"
+if [ -n "$spec" ] && [ -n "$builds_on" ]; then
+  if [ -n "$relied" ]; then
+    FILL_SPEC="\`$path\`, an outline, \`$builds_on\`, the spec it builds on, and the files it relies on: $(quoted "$relied")"
+  fi
+  FILL_SPEC="$FILL_SPEC. Read only these files of the spec."
+fi
 
 range=""
 if [ "$kind" = tree ]; then

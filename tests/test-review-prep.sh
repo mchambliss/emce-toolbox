@@ -141,11 +141,15 @@ rp_parallel_plan() {
   rp_commit "cut the spec into streams"
 }
 
-# rp_outline <spec path>: a committed outline of that spec at RP_OUTLINE.
+# rp_outline <spec path> [line...]: a committed outline of that spec at
+# RP_OUTLINE, with those lines after its Spec line, or else Relies on: none.
 rp_outline() {
+  local spec=$1
+  shift
+  [ "$#" -gt 0 ] || set -- 'Relies on: none'
   RP_OUTLINE=docs/build/outlines/wave-1-api.md
   mkdir -p "$RP_REPO/docs/build/outlines" || return 1
-  printf '%s\n' '# Outline: api, wave 1' "Spec: $1" 'Status: draft' \
+  printf '%s\n' '# Outline: api, wave 1' "Spec: $spec" "$@" 'Status: draft' \
     'Where this outline and the spec differ on anything streams share, the spec governs.' '' '## Shape' \
     > "$RP_REPO/$RP_OUTLINE"
   rp_commit "add the outline"
@@ -204,11 +208,18 @@ test_review_prep_outline() {
   rp_holds "$PLUGIN" outline "$RP_STREAMS" contracts/spec.md
 }
 
+# A code review of an outline names the files on its Relies on list, and no
+# other part of the spec, whose paths may hold a space or a comma.
 test_review_prep_branch_and_group_of_an_outline() {
-  local line
+  local line parts
   rp_groups || return 1
-  rp_outline "$RP_SPEC" || return 1
-  line="- Spec: \`$RP_REPO/$RP_OUTLINE\`, an outline, and \`$RP_REPO/$RP_SPEC\`, the spec it builds on"
+  parts="docs/specs/thing"
+  rp_files "$RP_REPO" "$parts/a part.md" "$parts/x, y.md" "$parts/other.md" docs/build/outlines/seam.md || return 1
+  rp_outline "$RP_SPEC" 'Relies on:' "- $parts/a part.md" "- $RP_REPO/$parts/x, y.md" \
+    '- docs/build/outlines/seam.md' || return 1
+  line="- Spec: \`$RP_REPO/$RP_OUTLINE\`, an outline, \`$RP_REPO/$RP_SPEC\`, the spec it builds on, and the files"
+  line="$line it relies on: \`$RP_REPO/$parts/a part.md\`, \`$RP_REPO/$parts/x, y.md\`,"
+  line="$line \`$RP_REPO/docs/build/outlines/seam.md\`. Read only these files of the spec."
   RP_SPEC=$RP_OUTLINE rp_ledger 'Base: main' "Group 1: from $RP_BASE"
   RP_CWD="$RP_REPO/sub" rp_run branch --ledger "$RP_LEDGER"
   rp_expect "$RP_REPO/.toolbox/wave-1-api/review-branch.md" "$RP_MAIN..$(rp_head)" || return
@@ -219,6 +230,58 @@ test_review_prep_branch_and_group_of_an_outline() {
   rp_run branch --spec "$RP_OUTLINE" --base main
   rp_expect "$RP_REPO/.toolbox/feat-x/review-branch.md" "$RP_MAIN..$(rp_head)" || return
   assert_eq "$line" "$(rp_spec_line)" "the branch's Spec line from --spec"
+  rp_run tree --spec "$RP_OUTLINE"
+  rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
+  assert_eq "$line" "$(rp_spec_line)" "the tree's Spec line"
+  assert_not_contains "$RP_PROMPT" other.md "a tree prompt"
+
+  rp_outline "$RP_SPEC" 'Relies on: none' || return 1
+  rp_run group --ledger "$RP_LEDGER" --group 1
+  rp_expect "$RP_REPO/.toolbox/wave-1-api/group-1/review-group.md" "$RP_BASE..$(rp_head)" || return
+  assert_eq "- Spec: \`$RP_REPO/$RP_OUTLINE\`, an outline, and \`$RP_REPO/$RP_SPEC\`, the spec it builds on. Read only these files of the spec." \
+    "$(rp_spec_line)" "the Spec line of an outline that relies on none"
+}
+
+# rp_outline_fails <message> <line...>: rp_reviews_fail for an outline with
+# those lines after its Spec line.
+rp_outline_fails() {
+  local message=$1
+  shift
+  rp_outline "$RP_SPEC" "$@" && rp_reviews_fail "$message" "$*"
+}
+
+# rp_reviews_fail <message> <case>: asserts that each review of RP_OUTLINE fails
+# with "fail <message>", where @OUTLINE@ is the outline's full path.
+rp_reviews_fail() {
+  local message=${1//@OUTLINE@/$RP_REPO/$RP_OUTLINE} args
+  for args in "spec --doc ../$RP_OUTLINE" "branch --spec ../$RP_OUTLINE --base main" "tree --spec ../$RP_OUTLINE" \
+    "branch --ledger $RP_LEDGER" "group --ledger $RP_LEDGER --group 1"; do
+    # shellcheck disable=SC2086 # each case is split into its arguments
+    RP_CWD="$RP_REPO/sub" rp_run $args
+    assert_eq "fail $message" "$RP_OUT" "the fail line for $args, with [$2]"
+    assert_exit 1 "$RP_RC"
+  done
+}
+
+test_review_prep_outline_with_a_list_it_cannot_use() {
+  local part=docs/specs/thing/api.md
+  rp_groups || return 1
+  rp_files "$RP_REPO" "$part" || return 1
+  RP_OUTLINE=docs/build/outlines/wave-1-api.md
+  RP_SPEC=$RP_OUTLINE rp_ledger 'Base: main' "Group 1: from $RP_BASE"
+  rp_outline_fails 'no Relies on line in @OUTLINE@' ''
+  rp_outline_fails 'the Relies on list in @OUTLINE@ is empty: write Relies on: none' 'Relies on:'
+  rp_outline_fails 'the Relies on list in @OUTLINE@ has a gap: keep its items together' \
+    'Relies on:' "- $part" '' "- $part"
+  rp_outline_fails 'the Relies on line in @OUTLINE@ holds a path: list it below as - <path>' "Relies on: $part"
+  rp_outline_fails 'the Relies on line in @OUTLINE@ says none, then lists items' 'Relies on: none' "- $part"
+  rp_outline_fails "cannot read $RP_REPO/docs/specs/thing/gone.md" 'Relies on:' "- $part" '- docs/specs/thing/gone.md'
+  rp_outline "$RP_SPEC" '' || return 1
+  printf 'Relies on: none\n' >> "$RP_REPO/$RP_OUTLINE"
+  rp_commit "list nothing before the first heading"
+  rp_reviews_fail 'no Relies on line in @OUTLINE@' 'Relies on: after the first heading'
+  assert_no_file "$RP_REPO/.toolbox/feat-x"
+  assert_eq progress.md "$(ls -A "$RP_REPO/.toolbox/wave-1-api")" "files beside the ledger"
 }
 
 test_review_prep_outline_of_a_spec_it_cannot_read() {
