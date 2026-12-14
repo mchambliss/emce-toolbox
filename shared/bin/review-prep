@@ -115,9 +115,10 @@ relies_on() {
       next
     }
     state == "list" && /^- / { print; items++; next }
+    state == "list" && /^[ \t]*[-*+]/ { bad = 7; exit }
     state == "list" { state = "ended" }
-    state == "none" && /^- / { bad = 6; exit }
-    state == "ended" && /^- / { bad = 4; exit }
+    state == "none" && /^[ \t]*[-*+]/ { bad = 6; exit }
+    state == "ended" && /^[ \t]*[-*+]/ { bad = 4; exit }
     END {
       if (bad) exit bad
       if (!state) exit 2
@@ -131,6 +132,7 @@ relies_on() {
     4) fail "the Relies on list in $1 has a gap: keep its items together" ;;
     5) fail "the Relies on line in $1 holds a path: list it below as - <path>" ;;
     6) fail "the Relies on line in $1 says none, then lists items" ;;
+    7) fail "the Relies on list in $1 has a line that isn't - <path>" ;;
     *) fail "cannot read $1" ;;
   esac
   relied=""

@@ -426,6 +426,12 @@ test_review_prep_outline_with_a_list_it_cannot_use() {
     'Relies on:' "- $part" '' "- $part"
   rp_outline_fails 'the Relies on line in @OUTLINE@ holds a path: list it below as - <path>' "Relies on: $part"
   rp_outline_fails 'the Relies on line in @OUTLINE@ says none, then lists items' 'Relies on: none' "- $part"
+  rp_outline_fails 'the Relies on list in @OUTLINE@ has a line that isn'"'"'t - <path>' \
+    'Relies on:' "- $part" "  - $part"
+  rp_outline_fails 'the Relies on list in @OUTLINE@ has a line that isn'"'"'t - <path>' \
+    'Relies on:' "- $part" "* $part"
+  rp_outline_fails 'the Relies on list in @OUTLINE@ has a line that isn'"'"'t - <path>' \
+    'Relies on:' "- $part" "-$part"
   rp_outline_fails "cannot read $RP_REPO/docs/specs/thing/gone.md" 'Relies on:' "- $part" '- docs/specs/thing/gone.md'
   rp_outline "$RP_SPEC" '' || return 1
   printf 'Relies on: none\n' >> "$RP_REPO/$RP_OUTLINE"
