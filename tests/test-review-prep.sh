@@ -214,7 +214,7 @@ test_review_prep_branch_and_group_of_an_outline() {
   rp_expect "$RP_REPO/.toolbox/wave-1-api/review-branch.md" "$RP_MAIN..$(rp_head)" || return
   assert_eq "$line" "$(rp_spec_line)" "the branch's Spec line from the ledger"
   RP_CWD="$RP_REPO/sub" rp_run group --ledger "$RP_LEDGER" --group 1
-  rp_expect "$RP_REPO/.toolbox/wave-1-api/review-group-1.md" "$RP_BASE..$(rp_head)" || return
+  rp_expect "$RP_REPO/.toolbox/wave-1-api/group-1/review-group.md" "$RP_BASE..$(rp_head)" || return
   assert_eq "$line" "$(rp_spec_line)" "the group's Spec line"
   rp_run branch --spec "$RP_OUTLINE" --base main
   rp_expect "$RP_REPO/.toolbox/feat-x/review-branch.md" "$RP_MAIN..$(rp_head)" || return
@@ -421,7 +421,7 @@ test_review_prep_fills_in_each_file() {
   rp_holds "$PLUGIN" branch $RP_BRANCH_FILLS
   assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/contracts/spec.md")" "the branch prompt"
   rp_run group --ledger "$RP_LEDGER" --group 2
-  rp_expect "$RP_REPO/.toolbox/thing/review-group-2.md" "$RP_FIRST..$RP_SECOND" || return
+  rp_expect "$RP_REPO/.toolbox/thing/group-2/review-group.md" "$RP_FIRST..$RP_SECOND" || return
   # shellcheck disable=SC2086 # one file per word
   rp_holds "$PLUGIN" group $RP_BRANCH_FILLS
 }
@@ -521,7 +521,7 @@ test_review_prep_branch_without_the_form_of_a_spec() {
   rp_run branch --ledger "$RP_LEDGER"
   rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$RP_SECOND"
   rp_run group --ledger "$RP_LEDGER" --group 1
-  rp_expect "$RP_REPO/.toolbox/thing/review-group-1.md" "$RP_BASE..$RP_SECOND"
+  rp_expect "$RP_REPO/.toolbox/thing/group-1/review-group.md" "$RP_BASE..$RP_SECOND"
 }
 
 # rp_groups: two groups committed one after the other, on a ledger with a part
@@ -543,7 +543,7 @@ rp_groups() {
 test_review_prep_group() {
   rp_groups || return 1
   RP_CWD="$RP_REPO/sub" rp_run group --ledger ../.toolbox/thing/progress.md --group 1 --tip HEAD~1
-  rp_expect "$RP_REPO/.toolbox/thing/review-group-1.md" "$RP_BASE..$RP_FIRST" || return
+  rp_expect "$RP_REPO/.toolbox/thing/group-1/review-group.md" "$RP_BASE..$RP_FIRST" || return
   assert_contains "$RP_PROMPT" "\`$RP_BASE..$RP_FIRST\`" "the commits"
   assert_contains "$RP_PROMPT" "\`git log $RP_BASE..$RP_FIRST\`" "the log command"
   assert_contains "$RP_PROMPT" "\`git diff $RP_BASE..$RP_FIRST\`" "the diff command"
@@ -555,9 +555,59 @@ test_review_prep_group() {
   assert_contains "$RP_PROMPT" "$(cat "$PLUGIN/contracts/standard.md")" "the standard in the group prompt"
 
   rp_run group --ledger "$RP_LEDGER" --group 2
-  rp_expect "$RP_REPO/.toolbox/thing/review-group-2.md" "$RP_FIRST..$RP_SECOND" || return
+  rp_expect "$RP_REPO/.toolbox/thing/group-2/review-group.md" "$RP_FIRST..$RP_SECOND" || return
   assert_contains "$RP_PROMPT" ": group 2
 " "the part"
+}
+
+# rp_files <folder> <file...>: writes each file, which holds its own name.
+rp_files() {
+  local folder=$1 file
+  shift
+  for file in "$@"; do
+    mkdir -p "$(dirname -- "$folder/$file")" && printf '%s\n' "$file" > "$folder/$file" || return 1
+  done
+}
+
+# rp_listing <folder>: the files in it and below it, one per line.
+rp_listing() {
+  (cd "$1" && find . -type f | sed 's#^\./##' | LC_ALL=C sort)
+}
+
+# The own reviewer writes own-<round>.md beside its prompt and never writes over
+# a report. So a prompt clears the reports an earlier review left in its folder,
+# and only those: a group reviewed at the same time keeps its own.
+test_review_prep_clears_earlier_own_reports_beside_its_prompt() {
+  local folder ledger
+  rp_groups || return 1
+  folder=${RP_LEDGER%/*}
+  ledger=$(cat "$RP_LEDGER")
+  rp_files "$folder" own-1.md own-2.md outside-1.md outside-2.md review-2.md own-1.txt my-own-1.md \
+    group-1/own-1.md group-2/own-1.md spec/own-1.md || return 1
+  rp_run group --ledger "$RP_LEDGER" --group 9
+  rp_expect_fail "no Group 9 line"
+  assert_file "$folder/group-2/own-1.md"
+
+  rp_run branch --ledger "$RP_LEDGER"
+  rp_expect "$folder/review-branch.md" "$RP_MAIN..$RP_SECOND" || return
+  assert_eq "$(printf '%s\n' group-1/own-1.md group-2/own-1.md my-own-1.md outside-1.md outside-2.md own-1.txt \
+    progress.md review-2.md review-branch.md spec/own-1.md)" "$(rp_listing "$folder")" "files after a branch review"
+  assert_eq "$ledger" "$(cat "$RP_LEDGER")" "the ledger"
+  assert_eq outside-1.md "$(cat "$folder/outside-1.md")" "the outside reviewer's report"
+
+  rp_run group --ledger "$RP_LEDGER" --group 2
+  rp_expect "$folder/group-2/review-group.md" "$RP_FIRST..$RP_SECOND" || return
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$folder/spec/review-spec.md" || return
+  assert_eq "$(printf '%s\n' group-1/own-1.md group-2/review-group.md my-own-1.md outside-1.md outside-2.md \
+    own-1.txt progress.md review-2.md review-branch.md spec/review-spec.md)" "$(rp_listing "$folder")" \
+    "files after a group and a spec review"
+
+  rp_files "$RP_REPO/.toolbox/feat-x" own-1.md tree/own-1.md tree/own-3.md || return 1
+  rp_run tree
+  rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
+  assert_eq "$(printf '%s\n' own-1.md tree/review-tree.md)" "$(rp_listing "$RP_REPO/.toolbox/feat-x")" \
+    "files after a tree review"
 }
 
 test_review_prep_group_failures_change_nothing() {

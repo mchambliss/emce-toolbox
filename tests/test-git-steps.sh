@@ -473,11 +473,11 @@ test_group_review_commands_in_the_text() {
   gs_start_group 2
   printf 'two\n' > "$GS_TREE/two" && gs_commit "$GS_TREE" "Task 2.1"
   gs_work "$group $tip" ledger "$GS_LEDGER" n 1 commit "$first"
-  assert_eq "prompt=$folder/review-group-1.md
+  assert_eq "prompt=$folder/group-1/review-group.md
 range=$(git -C "$GS_TREE" rev-parse main)..$first
 " "$GS_OUT" "group 1, with group 2 committed after it"
   gs_work "$group" ledger "$GS_LEDGER" n 2
-  assert_eq "prompt=$folder/review-group-2.md
+  assert_eq "prompt=$folder/group-2/review-group.md
 range=$first..$(git -C "$GS_TREE" rev-parse HEAD)
 " "$GS_OUT" "group 2"
 }

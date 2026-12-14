@@ -9,7 +9,8 @@
 # takes the working tree as it stands: the change since the merge base of <ref>
 # and HEAD, or without --base the whole project. Prints prompt=<path>, and for a
 # branch or a group range=<base>..<tip>. With a ledger, uncommitted work is a
-# failure.
+# failure. It removes the own-*.md reports that an earlier review left beside the
+# prompt, since the own reviewer never writes over one.
 # On failure it prints one "fail <reason>" line, exits 1 and changes nothing.
 
 set -u
@@ -131,7 +132,8 @@ fill_from_files() {
   done <<< "$FILE_FILLS"
 }
 
-# write_prompt <prompt> <template name>: writes the prompt and prints its path.
+# write_prompt <prompt> <template name>: writes the prompt, removes the own
+# reviewer's earlier reports beside it, and prints its path.
 write_prompt() {
   local prompt="$1" folder template text
   folder=$(dirname -- "$prompt")
@@ -145,6 +147,7 @@ write_prompt() {
         || fail "cannot write $top/.toolbox/.gitignore"
       ;;
   esac
+  rm -f -- "$folder"/own-*.md 2> /dev/null || fail "cannot remove the own-*.md reports in $folder"
   { printf '%s\n' "$text" > "$prompt"; } 2> /dev/null || fail "cannot write $prompt"
   printf 'prompt=%s\n' "$prompt"
 }
@@ -231,7 +234,7 @@ elif [ "$kind" = group ]; then
   [ "$start" != "$end" ] || fail "no commits from $base to $tip"
   git merge-base --is-ancestor "$start" "$end" 2> /dev/null || fail "$base is not an ancestor of $tip"
   part="group $group"
-  prompt="$folder/review-group-$group.md"
+  prompt="$folder/group-$group/review-group.md"
 else
   base=${base:-$(from_ledger 'Base: ')}
   [ -n "$base" ] || fail "no base branch: pass --base"
