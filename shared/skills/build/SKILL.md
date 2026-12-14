@@ -112,9 +112,10 @@ yourself. Later builders that fix its findings add none.
   {{prompt-worktree}}
 - **Groups run at the same time** only when their files don't overlap. Tell those
   builders not to commit. Commit each group's files by itself, by path, one group
-  after another, and review each group once all of them are committed. Commit
-  their fixes yourself too, by path. Add their `done` lines only after every one
-  of their reviews is over.
+  after another, and review each group once all of them are committed. Give
+  their builders the fixes one at a time, and commit each yourself, by path,
+  before the next. Add their `done` lines only after every one of their reviews
+  is over.
 - **After each report:**
   1. Look at the diff and the commits to confirm the report.
   2. Run `{{in-worktree}}review-prep group --ledger "<ledger>" --group <n>`. When later commits
