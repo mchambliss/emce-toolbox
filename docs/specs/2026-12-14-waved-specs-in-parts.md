@@ -96,13 +96,21 @@ any form works. Outlines point at parts and copy none of them.
      `review-prep` and the coordinator look for it. The section holds each
      finished wave's summary, the path of the current wave's cut, and each later
      wave's sketch.
-2. **Each wave's outline is a file of its own.** One session's is
-   `<folder>/wave-<n>.md`, a part like any other. A stream's stays in
-   `docs/build/outlines/`. Its first lines add `Relies on:` after `Spec:`:
-   the path of each file its tasks rely on, joined by `, `, or `none`.
-   - It may name any file in the working tree, such as a seam outline.
+2. **Each wave's outline is a file of its own,** and the wave's build takes it as
+   its spec: the ledger's `# Ledger:` line and the builders' prompts name the
+   outline.
+   - One session's is `<folder>/wave-<n>.md`, a part like any other, and starts
+     with the lines under "Exact values". Its build keeps today's name,
+     `<spec name>-wave-<n>`.
+   - A stream's stays in `docs/build/outlines/`, and its first lines add
+     `Relies on:` after `Spec:`.
+   - `Relies on:` gives the path of each file the outline's tasks rely on,
+     joined by `, `, or `none`. It may name any file in the working tree, such as
+     a seam outline.
    - The outline holds the build outline that the spec contract gives, its own
      calls and the outside facts they rest on. It restates nothing of the spec.
+   - A build's Start commits the spec's uncommitted files, where today it commits
+     one file.
 3. **Who reads what:**
 
    | Role | Reads |
@@ -239,7 +247,16 @@ both validators pass.
 
 - Folder of parts: the main file's path without `.md`.
 - A parallel plan's main file holds the heading `## Parallel streams`.
-- One session's outline: `<folder>/wave-<n>.md`.
+- One session's outline: `<folder>/wave-<n>.md`, starting with these lines:
+
+  ```text
+  # Outline: wave <n>
+  Spec: <the main file's path>
+  Relies on: <path>, <path>
+  Status: draft
+  Where this outline and the spec differ, the spec governs.
+  ```
+
 - The folder of a review of one session's outline:
   `.toolbox/<spec name>-wave-<n>/spec/`.
 - The line: `Relies on: <path>, <path>`, or `Relies on: none`. Paths are from the
