@@ -29,10 +29,12 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
    nothing. "Write only your report" is a rule, like "change no tracked file"
    today. The reviewer can already write with its shell in every harness, so a
    lock on its tool for writing a file would add little.
-2. **The lead names the path** in each message that starts or resumes the own
-   reviewer: `Read <file> and follow it. Write your report to <folder>/own-<round>.md.`
-   `<folder>` is the folder of the review's prompt, and `<round>` is the review's
-   round. The reviewer's last message is its verdict and that path. When it can't
+2. **The lead names the path** once, at the end of each message that starts or
+   resumes the own reviewer: `Write your report to <folder>/own-<round>.md.` It
+   follows `Read <file> and follow it.` where the message names a file, and the
+   fixes and findings of a group's later round, which has none. `<folder>` is the
+   folder of the review's prompt. `<round>` is the round under review, also for a
+   fresh reviewer started in a later round. The reviewer's last message is its verdict and that path. When it can't
    write the file, its last message is the report, as today. Antigravity's agents
    send their last message to their parent, so its `[report]` fill says that, for
    the builder too.
