@@ -336,7 +336,9 @@ both validators pass.
   `Relies on:` that can't be read fails with today's `fail cannot read <path>`.
 - The scope of a review of a stream's outline: `this outline, against the spec
   it builds on and the outlines of wave <n> approved beside it`, with `<n>` from
-  its file's name, `wave-<n>-<stream>.md`.
+  its file's name, `wave-<n>-<stream>.md`. A name that doesn't start with
+  `wave-`, digits and `-` gets today's scope, `this outline, against the spec it
+  builds on and the outlines approved beside it`.
 - The scope of a review of one session's outline: `this outline, against the
   spec it builds on`.
 - The scope of a spec review of a main file that isn't a parallel plan, with a
@@ -364,6 +366,7 @@ both validators pass.
 | A seam outline whose `Relies on:` names a missing file | The review of the cut fails |
 | An earlier plan's outlines, with no `Relies on:` line, in `docs/build/outlines/` | Left alone: their `Spec:` names another plan |
 | A wave 3 stream's outline review, with waves 1 and 2's outlines still there | Its scope names wave 3 only |
+| A stream's outline named `api-outline.md`, with no `wave-<n>-` | Its scope is today's, naming no wave |
 | An approved outline whose parts a pause has since dropped | Left alone: only `draft` outlines are checked |
 | An approved outline whose body quotes `Status: draft` | Left alone: only its first lines count |
 | An outline whose `Spec:` names a file that no longer exists | Left alone, with no `fail` |
