@@ -153,10 +153,13 @@ any form works. Outlines point at parts and copy none of them.
 
 ## Outside facts
 
-No decision rests on an outside fact: only this repository's scripts and text
-change. The numbers under "Intent and why" are from the owner's report of waves 3
+| Fact | Source | Checked |
+|---|---|---|
+| Claude Code's Read tool refuses a file over 25,000 tokens, and asks for it in parts. The desktop app's limit is 10,000 | [claude-code#15687](https://github.com/anthropics/claude-code/issues/15687), [the desktop app's limit](https://claudeissues.com/issue/40357-feature-make-read-tool-file-size-limit-configurable-desktop-app-caps-at-10k-toke) | 2026-12-14 |
+
+The other numbers under "Intent and why" are from the owner's report of waves 3
 and 4, and from `wc -c` and a count by section of the plan and its outlines on
-2026-12-14.
+2026-12-14. Only this repository's scripts and text change.
 
 ## What is left to the builder
 
