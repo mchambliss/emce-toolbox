@@ -6,7 +6,8 @@ Status: draft
 
 The plugin's own reviewer writes its report to a file that the lead names, beside
 the review's prompt, and replies with only its verdict and that file's path. Each
-group's review gets a folder of its own, so no two reviews share a report's path.
+group's review gets a folder of its own, so no two reviews that run at the same
+time share a report's path.
 
 ## Why
 
@@ -45,7 +46,9 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
    review keeps the ledger's folder, and spec and tree reviews keep theirs.
 4. **The fix review at Finish** writes `own-1.md` in the ledger's folder, over
    the branch review's. Its prompt already replaces the branch review's, whose
-   review is over by then, and the ledger holds what came of it.
+   review is over by then, and the ledger holds what came of it. So does a
+   stream's follow-up review where the stream's branch has its outline's name, as
+   in Antigravity and Codex: each starts once the reviews before it are over.
 5. **The ledger's `Review` lines don't change.** They name the reviewer's agent
    id, which a later round resumes.
 6. **If Codex's reviewer can't write its file** in the owner's run, its reply
