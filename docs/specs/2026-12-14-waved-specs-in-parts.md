@@ -52,8 +52,8 @@ about 48,000 tokens, by its fourth wave:
 
 The spec becomes a folder of files: a main file and its parts. Each wave's
 outline names the parts it relies on, on one header line. Whoever works on that
-wave reads the outline, the main file and those parts. Scripts read only paths,
-and a path either names a file or the check fails.
+wave reads the outline, the main file and those parts. Scripts read only paths.
+A path on an outline's first lines either names a file or the check fails.
 
 A coarse split only means reading more than needed, never less. Inside a file,
 any form works. Outlines point at parts and copy none of them.
