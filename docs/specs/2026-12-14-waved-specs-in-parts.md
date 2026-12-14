@@ -127,7 +127,9 @@ any form works. Outlines point at parts and copy none of them.
    - The line is never wrapped. It fails when the line ends in `,`, since the
      rest would be on a line it doesn't read.
    - In a group, branch or tree review whose spec is an outline, the prompt
-     names the outline, the main file and each file on that line.
+     names the outline, the main file and each file on that line, and says to
+     read only those files of the spec. With `Relies on: none`, that is the
+     outline and the main file.
    - In a spec review of a main file, or of an outline, the prompt names the main
      file and, when it has one, its folder of parts. It fails when a `.md` file
      in that folder isn't named, by its path, in the main file.
