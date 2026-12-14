@@ -48,6 +48,10 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
    review is over by then, and the ledger holds what came of it.
 5. **The ledger's `Review` lines don't change.** They name the reviewer's agent
    id, which a later round resumes.
+6. **If Codex's reviewer can't write its file** in the owner's run, its reply
+   holds the report, as D2's fallback says, so reviews keep working. The build
+   then stops for the owner's call on naming an agent type in Codex's Subagents
+   rule.
 
 ## Outside facts
 
@@ -56,7 +60,8 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
 | In Claude Code, `disallowedTools` in an agent's frontmatter removes each tool it names from the agent. An entry with a specifier, such as `Bash(git push *)`, removes the whole tool, so a tool can't be limited to some paths there | [Create custom subagents](https://code.claude.com/docs/en/sub-agents) | 2026-12-14 |
 | An Antigravity agent's `tools` may list `write_file`: the plugin's builder does, and `agy plugin validate --strict .build/antigravity` passes | `gaps.toml`, `[builder-settings]`; the validator | 2026-12-14 |
 | The agents scenario's judges fail a reviewer that can write a file: Claude Code's lists Write among what the reviewer lacks, and Antigravity's lists `write_file`. The offline tests of both judges pin that | `judge_agent` in `tests/harness-claude-code.sh` and `tests/harness-antigravity.sh`; `tests/test-scenarios.sh` | 2026-12-14 |
-| A Codex subagent can write files in the working tree: the plugin's builder does, with no tool list | `gaps.toml`, `[builder-settings]` and `[reviewer-settings]`, both empty for Codex | unverified for the reviewer. Task 1.3's Codex run settles it |
+| A Codex subagent inherits the parent session's sandbox, so it can write in the working tree when the session can. The plugin gives Codex's agents no tool list | [Codex subagents](https://developers.openai.com/codex/subagents); `gaps.toml`, `[reviewer-settings]` | 2026-12-14 |
+| Codex has the agent types `default`, `worker` and `explorer`, and the plugin's Subagents rule names none. The docs don't say whether a type limits writing | [Codex subagents](https://developers.openai.com/codex/subagents) | unverified: a question for the owner, which the owner's Codex agents run settles |
 
 ## Build outline
 
