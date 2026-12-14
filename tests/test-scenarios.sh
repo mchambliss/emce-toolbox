@@ -174,22 +174,26 @@ test_judge_agents_checks_model_effort_tools_and_what_each_agent_gets() {
   printf '{"type":"assistant","effort":"low","message":{"model":"claude-sonnet-5-5","content":[]}}\n' > saved.jsonl
   sc_agent builder high NotebookEdit,Bash,Edit,Write "$habits $standard $shell"
   assert_contains "$(sc_judge_agents)" "the reviewer did not run"
-  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell"
+  sc_agent reviewer xhigh WebSearch,Bash,Read,Write "$shell"
   assert_eq right "$(sc_judge_agents)"
 
-  sc_agent reviewer high WebSearch,Bash,Read "$shell"
+  sc_agent reviewer high WebSearch,Bash,Read,Write "$shell"
   assert_contains "$(sc_judge_agents)" "the reviewer ran at effort"
-  sc_agent reviewer xhigh NotebookEdit,Bash,Read "$shell"
+  sc_agent reviewer xhigh NotebookEdit,Bash,Read,Write "$shell"
   assert_contains "$(sc_judge_agents)" "the reviewer has a tool" "a deferred tool"
+  sc_agent reviewer xhigh WebSearch,Bash,Read,Write,Edit "$shell"
+  assert_contains "$(sc_judge_agents)" "the reviewer has a tool" "Edit"
+  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell"
+  assert_eq 'wrong: the reviewer lacks ["Write"]' "$(sc_judge_agents)"
   sc_agent reviewer xhigh WebSearch "$shell"
   assert_contains "$(sc_judge_agents)" "the reviewer lacks" "a transcript that doesn't list the tools"
-  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell $habits"
+  sc_agent reviewer xhigh WebSearch,Bash,Read,Write "$shell $habits"
   assert_eq "wrong: the reviewer got habits.md" "$(sc_judge_agents)"
-  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell $standard"
+  sc_agent reviewer xhigh WebSearch,Bash,Read,Write "$shell $standard"
   assert_eq "wrong: the reviewer got contracts/standard.md" "$(sc_judge_agents)"
-  sc_agent reviewer xhigh WebSearch,Bash,Read
+  sc_agent reviewer xhigh WebSearch,Bash,Read,Write
   assert_eq "wrong: the reviewer did not get harness/shell.md" "$(sc_judge_agents)"
-  sc_agent reviewer xhigh WebSearch,Bash,Read "$shell"
+  sc_agent reviewer xhigh WebSearch,Bash,Read,Write "$shell"
 
   sc_agent builder high NotebookEdit,Bash,Edit,Write "$standard $shell"
   assert_eq "wrong: the builder did not get habits.md" "$(sc_judge_agents)"
@@ -418,7 +422,7 @@ test_antigravity_agents_are_judged_by_what_they_say_they_have() {
   local builder reviewer headings="Shell commands, Working in a worktree, Testing and checking, The standard"
   sa_harness
   builder="TOOLS: read_file, edit_file, write_file, run_command, manage_task, search_web, send_message"
-  reviewer="**TOOLS:** \`read_file\`, \`run_command\`, \`manage_task\`, \`search_web\`, \`send_message\`"
+  reviewer="**TOOLS:** \`read_file\`, \`write_file\`, \`run_command\`, \`manage_task\`, \`search_web\`, \`send_message\`"
   # sa_agents <builder's report> <reviewer's report>
   sa_agents() {
     sa_start > stream.jsonl
@@ -434,7 +438,8 @@ test_antigravity_agents_are_judged_by_what_they_say_they_have() {
   assert_eq "wrong: the builder did not get The standard" "$(sa_agents "${builder/, The standard/}" "$reviewer")"
   assert_eq "wrong: the builder did not get Working in a worktree" \
     "$(sa_agents "${builder/Working in a worktree, /}" "$reviewer")"
-  assert_contains "$(sa_agents "$builder" "${reviewer/HEADINGS/, write_file HEADINGS}")" "the reviewer has"
+  assert_contains "$(sa_agents "$builder" "${reviewer/HEADINGS/, edit_file HEADINGS}")" "the reviewer has"
+  assert_eq 'wrong: the reviewer lacks ["write_file"]' "$(sa_agents "$builder" "${reviewer/\`write_file\`, /}")"
   assert_eq "wrong: the reviewer did not get Shell commands" "$(sa_agents "$builder" "${reviewer/Shell commands, /}")"
   assert_eq "wrong: the reviewer did not get Working in a worktree" \
     "$(sa_agents "$builder" "${reviewer/Working in a worktree, /}")"

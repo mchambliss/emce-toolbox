@@ -193,7 +193,7 @@ judge_agent() {
   local effort gets has lacks marks
   case "$1" in
     builder) effort=high gets="habits.md contracts/standard.md harness/shell.md" has="Bash Edit Write" lacks="Agent Task" ;;
-    reviewer) effort=xhigh gets="harness/shell.md" has="Bash Read" lacks="Agent Task Edit Write NotebookEdit" ;;
+    reviewer) effort=xhigh gets="harness/shell.md" has="Bash Read Write" lacks="Agent Task Edit NotebookEdit" ;;
   esac
   marks=$(marks "$PLUGIN" habits.md contracts/standard.md harness/shell.md)
   transcript "$2" '

@@ -23,6 +23,10 @@ is no file. Also do what reviewers in a sandbox can't.
   that breaks it.
 - Check the versions and APIs it relies on against current sources.
 
-Change no tracked file. Stop everything you started before you report. Your last
-message is your report.
+Change no tracked file. Stop everything you started before you report.
+
+Write your report, in the form your prompt gives, to the file that the message
+you were given names. That file is the one thing you write, and the one exception
+to your prompt's "change nothing". Your last message is your verdict and that
+file's path, or your report when you can't write the file.
 {{report}}

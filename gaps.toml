@@ -201,7 +201,7 @@ codex = '`get_usage_limits` shows under 80% used of the window of 10,080 minutes
 
 [report]
 claude-code = ''
-antigravity = 'Send your report to your parent with `send_message`.'
+antigravity = 'Send your last message to your parent with `send_message`.'
 codex = ''
 
 [resume-worktree]
@@ -238,13 +238,14 @@ codex = 'Pass the effort that the Subagents rule gives the reviewer.'
 claude-code = '''
 model: opus
 effort: xhigh
-disallowedTools: Agent, Edit, Write, NotebookEdit
+disallowedTools: Agent, Edit, NotebookEdit
 '''
 antigravity = '''
 mainAgent: false
 subagent: true
 tools:
   - read_file
+  - write_file
   - run_command
   - manage_task
   - search_web

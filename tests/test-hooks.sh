@@ -239,6 +239,6 @@ agent_settings() {
 
 test_agents_keep_their_settings() {
   assert_eq "disallowedTools: Agent;effort: high;model: opus;name: builder" "$(agent_settings builder)" builder
-  assert_eq "disallowedTools: Agent, Edit, Write, NotebookEdit;effort: xhigh;model: opus;name: reviewer" \
+  assert_eq "disallowedTools: Agent, Edit, NotebookEdit;effort: xhigh;model: opus;name: reviewer" \
     "$(agent_settings reviewer)" reviewer
 }

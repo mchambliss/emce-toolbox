@@ -134,7 +134,7 @@ judge_agent() {
   has="read_file run_command manage_task search_web send_message"
   case "$1" in
     builder) gets="habits.md contracts/standard.md harness/shell.md harness/worktree.md" has="$has edit_file write_file" lacks="invoke_subagent" ;;
-    reviewer) gets="harness/shell.md harness/worktree.md" lacks="invoke_subagent edit_file write_file" ;;
+    reviewer) gets="harness/shell.md harness/worktree.md" has="$has write_file" lacks="invoke_subagent edit_file" ;;
   esac
   # shellcheck disable=SC2086 # each file and tool is a word
   transcript "$2" '

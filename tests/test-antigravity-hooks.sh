@@ -149,3 +149,9 @@ test_antigravity_hook_that_cannot_read_what_it_needs() {
   ah_run
   assert_contains "$(ah_told)" "compacted" "once it can"
 }
+
+test_antigravity_reviewer_keeps_its_tools() {
+  assert_eq "read_file write_file run_command manage_task search_web send_message" \
+    "$(awk '/^---$/ { n++; next } n == 1 && /^tools:/ { list = 1; next } n == 1 && list && /^  - / { print $2; next }
+      { list = 0 }' "$ANTIGRAVITY/agents/reviewer.md" | paste -s -d ' ' -)" "the reviewer's tools"
+}
