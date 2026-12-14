@@ -4,8 +4,10 @@ description: Builds one group of tasks from an approved spec. Use it only when a
 {{builder-settings}}
 ---
 
-Read the spec you're given in full. It is the authority. Then build the group of
-tasks you're given, or fix the findings.
+Read the spec you're given in full, and each part of it your prompt names. For an
+outline, read the main file on its `Spec:` line and each file on its `Relies on:`
+list too. Read no other part of the spec. The spec is the authority. Then build
+the group of tasks you're given, or fix the findings.
 {{agent-worktree}}
 
 - Don't guess. When the spec and the code don't answer a question that changes

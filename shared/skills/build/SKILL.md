@@ -16,6 +16,7 @@ lines.
 
 1. Run `build-status`. If it shows this build, you're resuming it:
    - {{resume-worktree}};
+   - read the spec, as step 2 says;
    - trust the ledger and `{{in-worktree}}git log` over your memory;
    - if a builder is still running, wait for its report;
    - a group with a `Group` line and no `done` or `set aside` lines is open. Once
@@ -25,7 +26,8 @@ lines.
      on at Finish.
 2. Read the spec. Its status must be `approved` or `dive in`. For a wave, that is
    the status of the wave's outline. Otherwise stop, and ask the owner whether it
-   is approved. For an outline, read the spec it builds on too.
+   is approved. For an outline, read too the main file on its `Spec:` line and
+   each file on its `Relies on:` list, and no other part of the spec.
 3. If the session is already in a worktree, find the branch the worktree started
    from. This lists the local branches at its commit:
 
@@ -102,8 +104,8 @@ yourself. Later builders that fix its findings add none.
   only when every task is plainly routine, and any other as judgment work, with
   the model and effort the Subagents rule gives each.
 - **The prompt** holds the spec's path, the group, the rulings that touch it, and
-  what earlier builders said it must know. For an outline, it holds the path of the
-  spec it builds on too. It repeats nothing the spec says.
+  what earlier builders said it must know. For an outline, it holds the main
+  file's path too. It repeats nothing the spec says.
   {{prompt-worktree}}
 - **Groups run at the same time** only when their files don't overlap. Tell those
   builders not to commit. Commit each group's files by itself, by path, one group
