@@ -1,0 +1,247 @@
+# Waved specs in parts, read by scope
+
+Status: draft
+
+## Intent and why
+
+In a build in waves, every builder and code reviewer reads the whole spec, though
+each works on one wave or one stream. The owner's parallel plan reached 164 KB,
+about 48,000 tokens, by its fourth wave:
+
+- About 135 sessions in waves 3 and 4 each read it in four parts, and a stream's
+  lead read it again after each of 22 compactions.
+- Nine of ten outside reviewers hit Claude Code's limit on one read of a file, and
+  three of them hit it twice.
+- A stream's builder needed about a fifth of it.
+- Stream outlines grew to 25–60 KB, partly by restating the plan's intent, goals
+  and design.
+- At a pause, `steps/parallel.md` keeps all but the finished wave's cut, so the
+  plan only grows. Over half of its 29 KB of outside facts served finished waves,
+  and so did about 20 KB of its 28 KB of shared units.
+
+## Goals
+
+1. A builder, a group or branch reviewer, and a lead resuming a build read the
+   wave's outline, the spec's main file and only the parts the outline names.
+2. The planner decides how to split the spec and what each file looks like.
+   Scripts read only paths.
+3. At the end of a wave, what only finished waves used leaves the spec.
+4. An outline holds only what its build needs, and restates nothing of the spec.
+5. These hold for every spec built in waves, by one session or in parallel.
+
+## Non-goals
+
+- Small and Medium specs, which stay one file.
+- A size limit on a spec.
+- Narrowing what a builder reads inside its outline, such as only its own group.
+- Moving stream outlines out of `docs/build/outlines/`.
+
+## Anti-goals
+
+- A builder silently misses a rule because its outline's list left out a part.
+- A planner reshapes a spec's content to suit a parser.
+- A copy of the spec's text that can drift from it.
+- A spec or outline reviewer that sees less than the whole spec.
+
+## Constraints
+
+- Scripts and tests run on macOS bash 3.2 and on Linux.
+- Shared text stays harness-neutral, and the startup text doesn't change.
+
+## Approach picked, and why
+
+The spec becomes a folder of files: a main file and its parts. Each wave's
+outline names the parts it relies on, on one header line. Whoever works on that
+wave reads the outline, the main file and those parts. Scripts read only paths,
+and a path either names a file or the check fails.
+
+A coarse split only means reading more than needed, never less. Inside a file,
+any form works. Outlines point at parts and copy none of them.
+
+| Other approach | Why not |
+|---|---|
+| Cut sections out by heading or id | A spec that doesn't fit the shape can't be addressed, and a renamed heading breaks every outline that names it |
+| Tag each passage with the streams that need it | A wrong tag silently drops a passage, and every edit must keep the tags |
+| Write the spec as structured data | Rigid, and long prose breaks easily in YAML or TOML |
+| A briefing agent writes each stream's brief | It can drop or paraphrase silently, and runs again after every change |
+| Agents search the spec for what they need | Each pays for the search and can miss context |
+| The outline quotes what it relies on, and a script checks that each quote still matches | The runner-up: no demand on the spec, but outlines grow with copies, and any edit to a quoted passage forces a refresh |
+
+## Design
+
+### Today
+
+- A spec is one file, `docs/specs/<date>-<topic>.md`.
+- One session building waves writes the next wave's outline into the spec at
+  Finish, and has it reviewed with `review-prep spec --doc <spec> --wave <n>`.
+- A parallel plan holds the waves under `## Parallel streams`. A stream's outline
+  is `docs/build/outlines/wave-<n>-<stream>.md`, whose `Spec:` line names the
+  plan.
+- A builder reads the spec it's given in full, and the plan too for an outline.
+  `review-prep` names the outline and the plan in a code review's prompt. A lead
+  resuming a build, as after a compaction, reads both again.
+
+### The change
+
+1. **A spec built in waves** is a main file, `docs/specs/<date>-<topic>.md`, and
+   its parts, in the folder `docs/specs/<date>-<topic>/`.
+   - The main file holds what every wave needs, such as the intent, the goals,
+     the owner's decisions, the rules every wave follows and the shared values.
+     It names each part by its path from the top of the working tree, with what
+     the part holds.
+   - A part holds what only some waves or streams need, such as a wave's cut,
+     the outside facts, an area of the design or a shared unit. The planner
+     decides the split and each part's form.
+2. **Each wave's outline is a file of its own.** One session's is
+   `<folder>/wave-<n>.md`, a part like any other. A stream's stays in
+   `docs/build/outlines/`. Its first lines add `Relies on:` after `Spec:`:
+   the path of each file its tasks rely on, joined by `, `, or `none`.
+   - It may name any file in the working tree, such as a seam outline.
+   - The outline holds the build outline that the spec contract gives, its own
+     calls and the outside facts they rest on. It restates nothing of the spec.
+3. **Who reads what:**
+
+   | Role | Reads |
+   |---|---|
+   | A planner, a coordinator, and a lead writing the next wave's outline | The main file and every part |
+   | A spec, cut or outline reviewer | The main file and every part, and for an outline the outlines approved beside it |
+   | A builder, a group or branch reviewer, and a lead resuming a build | The outline, the main file, and the files on the outline's `Relies on:` line |
+
+4. **`review-prep`:**
+   - For an outline, it reads `Relies on:` as it reads `Spec:`: before the first
+     `## ` heading. It fails when the line is missing, or names a file it can't
+     read.
+   - In a group, branch or tree review whose spec is an outline, the prompt
+     names the outline, the main file and each file on that line.
+   - In a spec review of a main file, or of an outline, the prompt names the main
+     file and, when it has one, its folder of parts. It fails when a `.md` file
+     in that folder isn't named, by its path, in the main file.
+   - `--wave <n>` reviews a wave's cut in a parallel plan, and fails on any other
+     spec.
+5. **At the end of a wave,** before the next wave's outline is written, the spec
+   drops what only finished waves used. A summary in the main file replaces the
+   finished wave's outline or cut. Outside facts that only finished waves used
+   go, and so do shared units and values once every wave or stream that uses
+   them has finished. The owner's decisions stay, and so does anything a later
+   wave uses. Git and the code hold the rest. In a parallel build the
+   coordinator does this at a pause. In one session, the lead does it at Finish.
+6. **Brevity:** in any spec or outline, a table's cell holds a phrase or a
+   sentence, never paragraphs.
+
+## The author's calls
+
+- One session's outline lives in the folder as `wave-<n>.md`, and its build
+  keeps today's name, `<spec name>-wave-<n>`.
+- The main file names its parts in any form. The check is only that each part's
+  path appears in it. A path there that names no file isn't caught, but an
+  outline's `Relies on:` path is.
+- `Relies on:` may name any file, not only parts.
+- A missing `Relies on:` line fails the review, so a list left out never reads
+  as "everything".
+- The current wave's cut is a part of its own, since only the coordinator, the
+  streams' leads and its reviewers read it.
+- A builder whose files don't answer a question that changes what it builds is
+  blocked, as today. Nothing tells it to read further.
+
+## The owner's decisions
+
+- 2026-12-14: the spec in parts, with each outline naming what it relies on, for
+  every spec built in waves.
+- 2026-12-14: a few fixed forms that scripts check, content that reviewers
+  grade, and any form inside a file.
+- 2026-12-11: no size limit on a spec.
+
+## Outside facts
+
+No decision rests on an outside fact: only this repository's scripts and text
+change. The numbers under "Intent and why" are from the owner's report of waves 3
+and 4, and from `wc -c` and a count by section of the plan and its outlines on
+2026-12-14.
+
+## What is left to the builder
+
+The wording of the text changes, `review-prep`'s internal functions, and the
+layout of the tests.
+
+## Build outline
+
+**Size:** Medium, 6 tasks.
+
+### Shape
+
+- **`review-prep`,** `shared/bin/review-prep`: reads an outline's `Relies on:`
+  line beside `Spec:`, names the files each kind of review reads, and checks the
+  folder of parts. No new script.
+- **An outline's first lines,** a data format that `review-prep`, builders,
+  leads and reviewers rely on. `contracts/spec.md` owns them for one session's
+  outline, and `contracts/streams.md` for a stream's.
+- **The main file and its parts:** `contracts/spec.md` owns the split, the
+  naming of parts, and what leaves at the end of a wave. `contracts/streams.md`
+  adds that the cut is a part and that the coordinator prunes at a pause.
+- **Who reads what:** `agents/builder.md` for a builder,
+  `skills/build/SKILL.md` for a lead, `review-prep` for reviewers, and
+  `templates/stream-start.md` for a stream's lead.
+- Tests make repositories in a temporary folder, as `tests/test-review-prep.sh`
+  does today.
+
+### Groups
+
+The two groups share no files, and can run at the same time.
+
+**Group 1: `review-prep`.**
+
+| Task | Change | Files |
+|---|---|---|
+| 1.1 | An outline needs a `Relies on:` line. A group, branch or tree review whose spec is an outline names the outline, the main file and each file on that line | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
+| 1.2 | A spec review of a main file or an outline names the main file and its folder of parts, and fails on a part the main file doesn't name | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
+| 1.3 | `--wave` fails on a spec that isn't a parallel plan | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
+
+**Group 2: the text.**
+
+| Task | Change | Files |
+|---|---|---|
+| 2.1 | The spec contract: a spec built in waves is a main file and parts, one session's outline is a file with `Relies on:`, an outline restates nothing, the end of a wave drops what only finished waves used, and a table's cell holds a phrase or a sentence | `shared/contracts/spec.md` |
+| 2.2 | The streams contract and the coordinator: the plan is a main file and parts, the cut is a part, a stream's outline adds `Relies on:` and restates nothing, and a pause prunes by the spec contract | `shared/contracts/streams.md`, `shared/steps/parallel.md`, `shared/templates/stream-start.md` |
+| 2.3 | Who reads what, and the waves of one session: a builder reads an outline's `Spec:` and `Relies on:` files, a lead resuming does the same, one session writes the next wave's outline as its own file and prunes at Finish, and brainstorming writes a spec in waves as a main file and parts | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/skills/brainstorm/SKILL.md` |
+
+### Marked risks
+
+None.
+
+### Checks
+
+| Requirement | Check | Who runs it |
+|---|---|---|
+| A code review of an outline names the outline, the main file and the files on `Relies on:`, and no other part | `tests/test-review-prep.sh` | A test |
+| A spec review names the main file and its folder, and catches a part the main file doesn't name | `tests/test-review-prep.sh` | A test |
+| Any form inside a part passes | `tests/test-review-prep.sh`: parts with tables, headings or neither | A test |
+| `--wave` works only on a parallel plan | `tests/test-review-prep.sh` | A test |
+| A builder and a resuming lead read the outline, the main file and the listed files | Read `builder.md` and the build skill against the design | The branch review |
+| In a real build, a builder reads no part its outline doesn't name | Its transcript in the next build in waves | The owner, as a hand check |
+| The end of a wave drops what only finished waves used, and an outline restates nothing | The next pause, or the next wave's Finish | The owner, as a hand check |
+
+**Finished:** every task done, the offline tests pass on macOS and Linux, and
+both validators pass.
+
+### Exact values
+
+- Folder of parts: the main file's path without `.md`.
+- One session's outline: `<folder>/wave-<n>.md`.
+- The line: `Relies on: <path>, <path>`, or `Relies on: none`. Paths are from the
+  top of the working tree, like `Spec:`.
+- New `fail` lines:
+  - `fail no Relies on line in <outline>`
+  - `fail <part> is not named in <main file>`
+  - `fail --wave is for a parallel plan: review the wave's outline with --doc`
+
+### Inputs most likely to break it
+
+| Input | Test |
+|---|---|
+| `Relies on: none` | The prompt names the outline and the main file only |
+| A path with a space, as the main file's name may have | The prompt names it whole |
+| A part in a folder inside the folder of parts | It must be named too |
+| A part named in a table, or in a link | Passes |
+| `Relies on:` after the first `## ` heading | Fails as missing |
+| A folder of parts with no files | Passes |
+| A Medium spec with no folder | Reviewed as today |
