@@ -121,7 +121,7 @@ any form works. Outlines point at parts and copy none of them.
    | Role | Reads |
    |---|---|
    | A planner, a coordinator, a stream's lead writing its outline, and a lead writing the next wave's outline | The main file and every part |
-   | A spec, cut or outline reviewer | The main file and every part, and for a stream's outline the outlines approved beside it |
+   | A spec, cut or outline reviewer | The main file and every part, and for a stream's outline the approved outlines of its wave |
    | A builder, a group or branch reviewer, a seam stream, and a lead starting or resuming a build from an outline | The outline, the main file, and the files on the outline's `Relies on:` list |
    | The spare, until it's given work | The main file |
    | The spare with a follow-up, and the follow-up's builder | The main file, and the parts the coordinator's message names, which the spare's prompt passes on |
@@ -153,7 +153,8 @@ any form works. Outlines point at parts and copy none of them.
      `Spec:` line names is gone.
    - It tells the two kinds of outline apart by the main file on the `Spec:`
      line. A stream's outline builds on a parallel plan, and its review gets the
-     streams contract and the outlines approved beside it, as today. A review of
+     streams contract and the approved outlines of its own wave, which its file's
+     name gives. Earlier waves' outlines stay out of its scope. A review of
      one session's outline gets neither. Each review's folder is named for its
      outline, as today.
    - `--wave <n>` reviews a wave's cut in a parallel plan. It fails on an outline,
@@ -272,7 +273,7 @@ which runs the text's commands against `review-prep`.
 | Task | Change | Files |
 |---|---|---|
 | 2.1 | An outline needs a `Relies on:` list, with its items together. A group, branch or tree review whose spec is an outline names the outline, the main file and each file on that list, and says to read only those | `shared/bin/review-prep`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
-| 2.2 | A stream's outline is reviewed as today, and one session's without the streams contract, in its own folder. `--wave` fails on an outline and on a spec that isn't a parallel plan. `steps/review.md`'s table reviews a wave's outline with `review-prep spec --doc "<outline>"` | `shared/bin/review-prep`, `shared/steps/review.md`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
+| 2.2 | A stream's outline is reviewed against the approved outlines of its own wave only, and one session's without the streams contract, in its own folder. `--wave` fails on an outline and on a spec that isn't a parallel plan. `steps/review.md`'s table reviews a wave's outline with `review-prep spec --doc "<outline>"` | `shared/bin/review-prep`, `shared/steps/review.md`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
 | 2.3 | A spec review of a main file or an outline, and a code review whose spec is a main file, name the main file and its folder of parts. A spec review of a main file checks the `Relies on:` list of each `draft` outline in `docs/build/outlines/` whose `Spec:` line names it. When the main file isn't a parallel plan, the prompt names those outlines and its scope says so | `shared/bin/review-prep`, `tests/test-review-prep.sh` |
 
 ### Marked risks
@@ -326,6 +327,9 @@ both validators pass.
 
   `<outline>` is a full path, as in `review-prep`'s other `fail` lines. A file on
   `Relies on:` that can't be read fails with today's `fail cannot read <path>`.
+- The scope of a review of a stream's outline: `this outline, against the spec
+  it builds on and the outlines of wave <n> approved beside it`, with `<n>` from
+  its file's name, `wave-<n>-<stream>.md`.
 - The scope of a review of one session's outline: `this outline, against the
   spec it builds on`.
 - The scope of a spec review of a main file that isn't a parallel plan, with a
@@ -350,6 +354,7 @@ both validators pass.
 | A one-session spec with its first wave's outline, in brainstorming | The spec review's prompt names that outline, and its scope includes it |
 | A seam outline whose `Relies on:` names a missing file | The review of the cut fails |
 | An earlier plan's outlines, with no `Relies on:` line, in `docs/build/outlines/` | Left alone: their `Spec:` names another plan |
+| A wave 3 stream's outline review, with waves 1 and 2's outlines still there | Its scope names wave 3 only |
 | An approved outline whose parts a pause has since dropped | Left alone: only `draft` outlines are checked |
 | An approved outline whose body quotes `Status: draft` | Left alone: only its first lines count |
 | An outline whose `Spec:` names a file that no longer exists | Left alone, with no `fail` |
