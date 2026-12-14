@@ -29,7 +29,7 @@ about 48,000 tokens, by its fourth wave:
 4. An outline holds only what its build needs, and restates nothing of the spec.
 5. These hold for every spec built in waves, by one session or in parallel.
 6. Every spec and outline stays brief where it has grown most: a table's cell
-   holds a phrase or a sentence, never paragraphs.
+   holds a phrase or a few sentences, never paragraphs.
 
 ## Non-goals
 
@@ -171,8 +171,8 @@ any form works. Outlines point at parts and copy none of them.
      them has landed. An outside fact goes with the last decision in the spec
      that rests on it, so every decision that stays keeps its source. The owner's decisions stay, and so does
      anything a later wave uses. Git and the code hold the rest.
-6. **Brevity:** in any spec or outline, a table's cell holds a phrase or a
-   sentence, never paragraphs.
+6. **Brevity:** in any spec or outline, a table's cell holds a phrase or a few
+   sentences, never paragraphs.
 
 ## The author's calls
 
@@ -260,7 +260,7 @@ which runs the text's commands against `review-prep`.
 | Task | Change | Files |
 |---|---|---|
 | 1.1 | The spec contract: a spec built in waves is a main file and parts, the main file names each part by its path, and the spec drops what only landed waves used: at a pause, and in one session at Finish for the waves before. An outside fact stays while a decision in the spec rests on it | `shared/contracts/spec.md` |
-| 1.2 | The spec contract: one session's outline is `docs/build/outlines/<spec name>-wave-<n>.md` with its first lines, is never deleted, and holds only the build outline, its own calls and their facts. A table's cell holds a phrase or a sentence | `shared/contracts/spec.md` |
+| 1.2 | The spec contract: one session's outline is `docs/build/outlines/<spec name>-wave-<n>.md` with its first lines, is never deleted, and holds only the build outline, its own calls and their facts. A table's cell holds a phrase or a few sentences, never paragraphs | `shared/contracts/spec.md` |
 | 1.3 | The streams contract and the coordinator: the plan is a main file and parts, its `## Parallel streams` section stays in the main file and names the cut's part, a stream's outline adds `Relies on:` and restates nothing, and a pause prunes by the spec contract. The coordinator's check before starting looks for the cut's part under that heading. The throwaway plan in the Codex parallel run's guide becomes a main file with its cut in a part | `shared/contracts/streams.md`, `shared/steps/parallel.md`, `tests/test-git-steps.sh`, `tests/codex-parallel-run.md` |
 | 1.4 | Who reads what, as Design 3's table gives it, for a builder, a lead, a stream's lead, a seam stream and the spare. A stream's start message points at its entry in the cut's part, not under `## Parallel streams` | `shared/agents/builder.md`, `shared/skills/build/SKILL.md`, `shared/templates/stream-start.md` |
 | 1.5 | One session's waves: the build takes the wave's outline as its spec, and every build is named for its outline's file, as a stream's is today. Start commits the spec's uncommitted files. Finish reads the main file and every part, then drops what only the waves before this one used, and writes the next wave's outline in `docs/build/outlines/` | `shared/skills/build/SKILL.md` |
