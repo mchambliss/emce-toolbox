@@ -1,0 +1,120 @@
+# The own reviewer's report goes on disk
+
+Status: draft
+
+## What
+
+The plugin's own reviewer writes its report to a file that the lead names, beside
+the review's prompt, and replies with only its verdict and that file's path. Each
+group's review gets a folder of its own, so no two reviews share a report's path.
+
+## Why
+
+- In two streams of a parallel build in Antigravity, the session compacted just
+  as both reviews of an outline arrived. The outside reviewer's report was in
+  `outside-1.md` and survived. The own reviewer's was only in the conversation
+  and was lost. Both streams wrote scripts to scrape the harness's private
+  transcripts, and both scripts failed once before they recovered it.
+- A rule for the lead to save the report itself would run only after the report
+  arrives, which is when that compaction struck.
+
+## Decisions
+
+The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
+
+1. **The reviewer writes its own report,** with the harness's tool for writing a
+   file: Claude Code's Write, by dropping it from `disallowedTools`, where Edit,
+   NotebookEdit and Agent stay; Antigravity's `write_file`, by adding it to the
+   reviewer's tools. Codex gives the plugin's agents no tool list, and changes
+   nothing. No harness lets a plugin agent write to one path only, so "write only
+   your report" is a rule, like "change no tracked file" today. The reviewer can
+   already write with its shell in every harness.
+2. **The lead names the path** in each message that starts or resumes the own
+   reviewer: `Read <file> and follow it. Write your report to <folder>/own-<round>.md.`
+   `<folder>` is the folder of the review's prompt, and `<round>` is the review's
+   round. The reviewer's last message is its verdict and that path. When it can't
+   write the file, its last message is the report, as today.
+3. **A group's prompt moves into a folder of its own:**
+   `.toolbox/<name>/group-<n>/review-group.md`, in place of
+   `.toolbox/<name>/review-group-<n>.md`. Groups that run at the same time are
+   reviewed at the same time, and would otherwise share `own-1.md`. A branch
+   review keeps the ledger's folder, and spec and tree reviews keep theirs.
+4. **The fix review at Finish** writes `own-1.md` in the ledger's folder, over
+   the branch review's. Its prompt already replaces the branch review's, whose
+   review is over by then, and the ledger holds what came of it.
+5. **The ledger's `Review` lines don't change.** They name the reviewer's agent
+   id, which a later round resumes.
+
+## Outside facts
+
+| Fact | Source | Checked |
+|---|---|---|
+| In Claude Code, `disallowedTools` in an agent's frontmatter removes each tool it names from the agent. An entry with a specifier, such as `Bash(git push *)`, removes the whole tool, so a tool can't be limited to some paths there | [Create custom subagents](https://code.claude.com/docs/en/sub-agents) | 2026-12-14 |
+| Claude Code ignores `permissionMode` and `hooks` in a plugin's agents | [Add components to a plugin](https://code.claude.com/docs/en/plugins/components) | 2026-12-14 |
+| An Antigravity agent's `tools` may list `write_file`: the plugin's builder does, and `agy plugin validate --strict .build/antigravity` passes | `gaps.toml`, `[builder-settings]`; the validator | 2026-12-14 |
+| Antigravity's scenario judge fails a reviewer that has `write_file`, and the offline test of the judge pins that | `tests/harness-antigravity.sh`, `judge_agent`; `tests/test-scenarios.sh` | 2026-12-14 |
+| A Codex subagent can write files in the working tree: the plugin's builder does, with no tool list | `gaps.toml`, `[builder-settings]` and `[reviewer-settings]`, both empty for Codex | unverified for the reviewer. Task 1.3's Codex run settles it |
+
+## Build outline
+
+**Size:** Small, 4 tasks.
+
+### Shape
+
+- **The reviewer agent,** `shared/agents/reviewer.md`: writes its report, in the
+  form its prompt gives, to the file its message names, and writes nothing else.
+  Its last message is its verdict and that path.
+- **The report file,** `<folder>/own-<round>.md`: the reviewer writes it, and the
+  lead reads it, as it reads `outside-<round>.md`.
+- **The rule** that each message starting or resuming the own reviewer names the
+  report's path lives where each such message is written: `steps/review.md`,
+  `skills/build/SKILL.md` and `templates/coordination.md`.
+- **The folder of a group's review,** made by `review-prep group`.
+- Tests make repositories in a temporary folder, as `tests/test-review-prep.sh`
+  and `tests/test-git-steps.sh` do today. The agents scenario runs each harness
+  on the owner's account.
+
+### Groups
+
+**Group 1: the reviewer's report on disk.** One builder: each task needs the one
+before it.
+
+| Task | Change | Files |
+|---|---|---|
+| 1.1 | `review-prep group` writes its prompt to `.toolbox/<name>/group-<n>/review-group.md`, and prints that path | `shared/bin/review-prep`, `tests/test-review-prep.sh`, `tests/test-git-steps.sh` |
+| 1.2 | The reviewer writes its report to the file its message names and replies with its verdict and the path, or with the report when it can't write the file. Claude Code's reviewer may use Write, and Antigravity's has `write_file` | `shared/agents/reviewer.md`, `gaps.toml`, `tests/test-hooks.sh`, `tests/harness-antigravity.sh`, `tests/test-scenarios.sh` |
+| 1.3 | Each harness's agents scenario tells the reviewer to write its report to a path in the project, and its judge fails when that file is missing or empty | `tests/harness-claude-code.sh`, `tests/harness-antigravity.sh`, `tests/harness-codex.sh`, `tests/test-scenarios.sh` |
+| 1.4 | Every message that starts or resumes the own reviewer names `<folder>/own-<round>.md`, and the lead reads the report there: a review's first and later rounds, a group's first and later rounds, the fix review at Finish, and a stream's follow-up | `shared/steps/review.md`, `shared/skills/build/SKILL.md`, `shared/templates/coordination.md` |
+
+### Marked risks
+
+- 1.1, concurrency: two groups reviewed at the same time must never write the
+  same report.
+
+### Checks
+
+| Requirement | Check | Who runs it |
+|---|---|---|
+| A group's prompt is in its own folder | `tests/test-review-prep.sh`: groups 1 and 2 of one ledger print prompts in `group-1/` and `group-2/` | A test |
+| The reviewer may write in Claude Code and Antigravity, and nothing else in its settings changes | `tests/test-hooks.sh` pins Claude Code's reviewer settings. `tests/test-scenarios.sh` pins that the judge passes a reviewer with `write_file` and fails one with `edit_file` | A test |
+| The reviewer writes the named file in each harness | The agents scenario of each harness | An agent run, by the owner: `tests/scenarios.sh --scenario agents`, then with `--harness antigravity` and `--harness codex` |
+| The lead names the path and reads the report there | Read the four places in task 1.4 against D2 | The branch review |
+
+**Finished:** every task done, the offline tests pass on macOS and Linux, both
+validators pass, and the owner's agents runs pass in all three harnesses.
+
+### Exact values
+
+- Report: `own-<round>.md`, in the folder of the review's prompt. Rounds count
+  from 1.
+- A group's prompt: `.toolbox/<name>/group-<n>/review-group.md`.
+- Claude Code's reviewer: `disallowedTools: Agent, Edit, NotebookEdit`.
+- Antigravity's reviewer tools: those it has now, plus `write_file`.
+
+### Inputs most likely to break it
+
+| Input | Test |
+|---|---|
+| Groups 1 and 2 reviewed at the same time | `tests/test-review-prep.sh`: their prompts are in different folders |
+| A group's second round, with a fresh reviewer because the first is gone | The message names `own-2.md` in the group's folder. Read in the branch review |
+| A reviewer that can't write the file | Its reply is the report. Read in the branch review |
