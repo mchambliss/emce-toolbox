@@ -35,10 +35,10 @@ The owner agreed to D1 on 2026-12-14. The rest are the author's calls.
    follows `Read <file> and follow it.` where the message names a file, and the
    fixes and findings of a group's later round, which has none. `<folder>` is the
    folder of the review's prompt. `<round>` is the round under review, also for a
-   fresh reviewer started in a later round. The reviewer's last message is its verdict and that path. When it can't
-   write the file, its last message is the report, as today. Antigravity's agents
-   send their last message to their parent, so its `[report]` fill says that, for
-   the builder too.
+   fresh reviewer started in a later round. The reviewer's last message is its
+   verdict and that path. When it can't write the file, its last message is the
+   report, as today. Antigravity's agents send their last message to their
+   parent, so its `[report]` fill says that, for the builder too.
 3. **A group's prompt moves into a folder of its own:**
    `.toolbox/<name>/group-<n>/review-group.md`, in place of
    `.toolbox/<name>/review-group-<n>.md`. Groups that run at the same time are
