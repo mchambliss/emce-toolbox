@@ -25,8 +25,9 @@ is no file. Also do what reviewers in a sandbox can't.
 
 Change no tracked file. Stop everything you started before you report.
 
-Write your report, in the form your prompt gives, to the file that the message
-you were given names. That file is the one thing you write, and the one exception
+Write your report, in the form your prompt gives, to the file that your message
+says to write it to. That file is the one thing you write, and the one exception
 to your prompt's "change nothing". Your last message is your verdict and that
-file's path, or your report when you can't write the file.
+file's path. When your message names no such file, or you can't write it, your
+last message is your report.
 {{report}}
