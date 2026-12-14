@@ -124,6 +124,8 @@ any form works. Outlines point at parts and copy none of them.
    - For an outline, it reads `Relies on:` as it reads `Spec:`: before the first
      `## ` heading. It fails when the line is missing, or names a file it can't
      read.
+   - The line is never wrapped. It fails when the line ends in `,`, since the
+     rest would be on a line it doesn't read.
    - In a group, branch or tree review whose spec is an outline, the prompt
      names the outline, the main file and each file on that line.
    - In a spec review of a main file, or of an outline, the prompt names the main
@@ -264,6 +266,7 @@ both validators pass.
   top of the working tree, like `Spec:`.
 - New `fail` lines:
   - `fail no Relies on line in <outline>`
+  - `fail the Relies on line in <outline> ends in a comma: keep it on one line`
   - `fail <part> is not named in <main file>`
   - `fail --wave is for a parallel plan: review the wave's outline with --doc`
 
@@ -276,6 +279,7 @@ both validators pass.
 | A part in a folder inside the folder of parts | It must be named too |
 | A part named in a table, or in a link | Passes |
 | `Relies on:` after the first `## ` heading | Fails as missing |
+| A `Relies on:` line wrapped after a comma | Fails, naming the line |
 | A folder of parts with no files | Passes |
 | A Medium spec with no folder | Reviewed as today |
 | `## Parallel streams` only in a part | Reviewed as a plan that isn't parallel, as the heading's rule says |
