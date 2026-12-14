@@ -246,6 +246,118 @@ test_review_prep_outline_of_one_session() {
   rp_holds "$PLUGIN" outline contracts/spec.md
 }
 
+# A spec review, and a code review of a main file, name its folder of parts,
+# whatever the parts hold, and an empty folder too.
+test_review_prep_main_file_with_its_parts() {
+  local folder outline=docs/build/outlines/wave-1-api.md line
+  rp_setup 'my & spec' || return 1
+  folder="$RP_REPO/docs/specs/my & spec"
+  line="- Spec: \`$RP_REPO/$RP_SPEC\`, with its parts in the folder \`$folder\`"
+  mkdir "$folder" || return 1
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/my & spec/spec/review-spec.md" || return
+  assert_eq "$line" "$(rp_spec_line)" "the Spec line with an empty folder"
+  printf '\001 no heading\n' > "$folder/odd"
+  rp_files "$folder" api.md || return 1
+  rp_commit "add the parts" || return 1
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/my & spec/spec/review-spec.md" || return
+  assert_eq "$line" "$(rp_spec_line)" "the Spec line of a spec review"
+  rp_run branch --spec "$RP_SPEC" --base main
+  rp_expect "$RP_REPO/.toolbox/feat-x/review-branch.md" "$RP_MAIN..$(rp_head)" || return
+  assert_eq "$line" "$(rp_spec_line)" "the Spec line of a branch review"
+  rp_run tree --spec "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/feat-x/tree/review-tree.md" || return
+  assert_eq "$line" "$(rp_spec_line)" "the Spec line of a tree review"
+
+  rp_parallel_plan || return 1
+  rp_outline_at "$outline" "$RP_SPEC" || return 1
+  rp_run spec --doc "$outline"
+  rp_expect "$RP_REPO/.toolbox/wave-1-api/spec/review-spec.md" || return
+  assert_eq "- Spec: \`$RP_REPO/$outline\`, an outline, and \`$RP_REPO/$RP_SPEC\`, the spec it builds on, with its parts in the folder \`$folder\`" \
+    "$(rp_spec_line)" "the Spec line of an outline's review"
+}
+
+# A spec review of one session's main file names the draft outline of its next
+# wave, and checks its Relies on list before anything builds from it. Code
+# reviews of the main file leave outlines alone.
+test_review_prep_spec_with_the_outline_of_its_next_wave() {
+  local outline=docs/build/outlines/thing-wave-1.md part=docs/specs/thing/api.md
+  rp_setup || return 1
+  rp_files "$RP_REPO" "$part" || return 1
+  rp_outline_at "$outline" "$RP_SPEC" 'Relies on:' "- $part" || return 1
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/thing/spec/review-spec.md" || return
+  assert_eq "- Spec: \`$RP_REPO/$RP_SPEC\`, with its parts in the folder \`$RP_REPO/docs/specs/thing\`, and each draft outline that builds on it: \`$RP_REPO/$outline\`" \
+    "$(rp_spec_line)" "the Spec line"
+  assert_eq "- Scope: the whole spec, and the outline of its next wave" "$(rp_scope)" "the scope"
+  assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/$RP_STREAMS")" "the prompt"
+
+  rp_outline_at "$outline" "$RP_SPEC" 'Relies on:' "- $part" '' "- $part" || return 1
+  rp_run spec --doc "$RP_SPEC"
+  assert_eq "fail the Relies on list in $RP_REPO/$outline has a gap: keep its items together" "$RP_OUT" \
+    "the fail line for a gap in the first wave's outline"
+  assert_exit 1 "$RP_RC"
+  rp_run branch --spec "$RP_SPEC" --base main
+  rp_expect "$RP_REPO/.toolbox/feat-x/review-branch.md" "$RP_MAIN..$(rp_head)" || return
+  assert_eq "- Spec: \`$RP_REPO/$RP_SPEC\`, with its parts in the folder \`$RP_REPO/docs/specs/thing\`" \
+    "$(rp_spec_line)" "the Spec line of a branch review"
+}
+
+# rp_left_alone <outline> <line...>: a committed outline in docs/build/outlines/
+# that a spec review of RP_SPEC neither checks nor names.
+rp_left_alone() {
+  local outline=docs/build/outlines/$1
+  shift
+  mkdir -p "$RP_REPO/docs/build/outlines" && printf '%s\n' "$@" > "$RP_REPO/$outline" || return 1
+  rp_commit "add $outline"
+}
+
+# Only draft outlines that build on the spec under review are checked: not
+# another plan's, an approved one's, or one whose spec is gone.
+test_review_prep_spec_leaves_other_outlines_alone() {
+  rp_setup || return 1
+  rp_left_alone wave-1-old.md '# Outline: old, wave 1' 'Spec: docs/specs/old.md' 'Status: draft' || return 1
+  rp_left_alone thing-wave-1.md '# Outline: wave 1' "Spec: $RP_SPEC" 'Relies on:' '- docs/specs/thing/dropped.md' \
+    'Status: approved 2026-12-14' '' '## Shape' '' 'Status: draft' || return 1
+  rp_left_alone gone-wave-1.md '# Outline: wave 1' 'Spec: docs/specs/gone.md' 'Status: draft' || return 1
+  rp_left_alone notes.md '# Notes' 'Status: draft' || return 1
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/thing/spec/review-spec.md" || return
+  assert_eq "- Spec: \`$RP_REPO/$RP_SPEC\`" "$(rp_spec_line)" "the Spec line"
+  assert_eq "- Scope: the whole spec" "$(rp_scope)" "the scope"
+}
+
+# A parallel plan's draft seam outlines are checked at the review of its cut, and
+# named by the cut, not the prompt.
+test_review_prep_parallel_plan_checks_its_seam_outlines() {
+  local seam=docs/build/outlines/wave-2-seam.md
+  rp_setup || return 1
+  rp_parallel_plan || return 1
+  rp_outline_at "$seam" "$RP_REPO/$RP_SPEC" || return 1
+  rp_run spec --doc "$RP_SPEC" --wave 2
+  rp_expect "$RP_REPO/.toolbox/thing-wave-2/spec/review-spec.md" || return
+  assert_eq "- Spec: \`$RP_REPO/$RP_SPEC\`" "$(rp_spec_line)" "the Spec line"
+  rp_outline_at "$seam" "$RP_SPEC" 'Relies on:' '- docs/specs/thing/gone.md' || return 1
+  rp_run spec --doc "$RP_SPEC" --wave 2
+  assert_eq "fail cannot read $RP_REPO/docs/specs/thing/gone.md" "$RP_OUT" "the fail line for the cut"
+  assert_exit 1 "$RP_RC"
+  rp_run spec --doc "$RP_SPEC"
+  assert_eq "fail cannot read $RP_REPO/docs/specs/thing/gone.md" "$RP_OUT" "the fail line for the plan"
+}
+
+# The heading that makes a parallel plan counts only in the main file.
+test_review_prep_parallel_streams_only_in_a_part() {
+  rp_setup || return 1
+  rp_files "$RP_REPO" docs/specs/thing/wave-1.md || return 1
+  printf '## Parallel streams\n' > "$RP_REPO/docs/specs/thing/wave-1.md"
+  rp_commit "the heading in a part"
+  rp_run spec --doc "$RP_SPEC"
+  rp_expect "$RP_REPO/.toolbox/thing/spec/review-spec.md" || return
+  assert_eq "- Scope: the whole spec" "$(rp_scope)" "the scope"
+  assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/$RP_STREAMS")" "the prompt"
+}
+
 # A code review of an outline names the files on its Relies on list, and no
 # other part of the spec, whose paths may hold a space or a comma.
 test_review_prep_branch_and_group_of_an_outline() {
