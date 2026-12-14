@@ -5,9 +5,11 @@ description: Use to build an approved spec, or to resume a build that has a prog
 
 # Build an approved spec
 
-`<name>` is the spec's file name without `.md`, plus `-wave-<n>` when you build a
-wave. A stream builds its outline as the spec, and adds no wave. The outline's
-`Spec:` line names the spec it builds on.
+`<name>` is the spec's file name without `.md`. A spec in waves is built one wave
+at a time: the build takes its current wave's outline,
+`docs/build/outlines/<spec name>-wave-<n>.md` with the highest `<n>`, as its
+spec, and is named for that file. A stream's build takes its own outline. The outline's `Spec:` line names the
+spec's main file.
 
 ## Start
 
@@ -17,6 +19,7 @@ lines.
 1. Run `build-status`. If it shows this build, you're resuming it:
    - work in `<worktree>`, the folder it names, but stay in your session's own: name
      files in the worktree by their full paths;
+   - read the spec, as step 2 says;
    - trust the ledger and `cd "<worktree>" && git log` over your memory;
    - if a builder is still running, wait for its report;
    - a group with a `Group` line and no `done` or `set aside` lines is open. Once
@@ -24,9 +27,10 @@ lines.
    - uncommitted changes are unfinished work. Look at them and carry on from them;
    - go on at the first task with no `done` or `set aside` line. With none left, go
      on at Finish.
-2. Read the spec. Its status must be `approved` or `dive in`. For a wave, that is
-   the status of the wave's outline. Otherwise stop, and ask the owner whether it
-   is approved. For an outline, read the spec it builds on too.
+2. Read the spec, which for a spec in waves is its current wave's outline. Its
+   status must be `approved` or `dive in`. Otherwise stop, and ask the owner
+   whether it is approved. For an outline, read too the main file on its `Spec:`
+   line and each file on its `Relies on:` list, and no other part of the spec.
 3. If the session is already in a worktree, find the branch the worktree started
    from. This lists the local branches at its commit:
 
@@ -46,7 +50,8 @@ lines.
    ```
 
 4. Make a worktree, unless the session is already in one. It gets only what is
-   committed, so if the spec has uncommitted changes, commit that file and no other.
+   committed, so commit the spec's uncommitted files and no others: for an outline,
+   the outline, the main file and its folder of parts.
    Then, from the repository's top folder:
 
    ```bash
@@ -99,24 +104,29 @@ yourself. Later builders that fix its findings add none.
 
 - Give each group, in order, to its own `builder` agent. You write
   no code.
-- **The kind of work:** dispatch a group whose tasks are all routine as routine
-  work, and any other as judgment work, with the model and effort the Subagents
-  rule gives each.
+- **The kind of work:** judge it from what each task builds, never from a label
+  in the spec or from the lack of a marked risk. Dispatch a group as routine work
+  only when every task is plainly routine, and any other as judgment work, with
+  the model and effort the Subagents rule gives each.
 - **The prompt** holds the spec's path, the group, the rulings that touch it, and
-  what earlier builders said it must know. For an outline, it holds the path of the
-  spec it builds on too. It repeats nothing the spec says.
+  what earlier builders said it must know. For an outline, it holds the main
+  file's path too. It repeats nothing the spec says.
   It names the worktree's full path as the working tree.
 - **Groups run at the same time** only when their files don't overlap. Tell those
   builders not to commit. Commit each group's files by itself, by path, one group
-  after another, and review each group once all of them are committed. Commit
-  their fixes yourself too, by path. Add their `done` lines only after every one
-  of their reviews is over.
+  after another, and review each group once all of them are committed. Give
+  their builders the fixes one at a time, and commit each yourself, by path,
+  before the next. Add their `done` lines only after every one of their reviews
+  is over.
 - **After each report:**
   1. Look at the diff and the commits to confirm the report.
   2. Run `cd "<worktree>" && review-prep group --ledger "<ledger>" --group <n>`. When later commits
      are already on the branch, add `--tip <commit>` with the group's last commit.
-  3. Start one `reviewer` agent with `Read <prompt> and follow it.`
-     Pass no model or effort.
+     It prints `prompt=<prompt>`, and `<folder>` is that file's folder.
+  3. Start one `reviewer` agent with
+     `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`
+     Pass no model or effort. Its review is in that file, or in its reply when it
+     couldn't write the file.
   4. Read `../../steps/findings.md`. Grade and fix the findings
      by its "Group or branch" column, and check the risks as it says. For the
      fixes and any later round:
@@ -124,13 +134,15 @@ yourself. Later builders that fix its findings add none.
        or when it ran as judgment work. Otherwise give the fixes to a new
        builder, as judgment work;
      - when another round runs, resume the reviewer with `send_message`, naming
-       the fixes' commits. If it is gone, start a fresh one with a new prompt
-       from the command that made the first, run again as it was, except that
-       `cd "<worktree>" && review-prep group` takes `--tip` with the tip of
-       the first prompt's range. Then add the message the resumed reviewer would get. It names only
-       this group's fixes' commits, which are under review too. With
-       it go each finding so far, what was done about it, and the request to
-       confirm the fixes and report only new `must-fix` problems.
+       the fixes' commits. If it is gone, make a new prompt with the command that
+       made the first, run again as it was, except that
+       `cd "<worktree>" && review-prep group` takes `--tip` with the tip of the first
+       prompt's range. Start a fresh one with a single message:
+       `Read <prompt> and follow it.`, then the message the resumed reviewer would
+       get. Pass no model or effort. That message names only this group's fixes' commits, which are under review
+       too. With it go each finding so far, what was done about it, and the
+       request to confirm the fixes and report only new `must-fix` problems. Every
+       such message ends with `Write your report to <folder>/own-<round>.md.`
   5. Then add the `done` lines.
 
   A build with one group skips steps 2 to 4: the branch review covers the same
@@ -195,8 +207,10 @@ Stop only for:
    that a `Ruling:` line recorded at Start as already failing. A check that
    didn't exist at Start has no such line, so its failure gets fixed. Give the fix
    to a builder, as the kind of work it is. Have the fix reviewed by one
-   `reviewer` agent, with the prompt from this command. Handle its
-   findings as in step 4 of "After each report".
+   `reviewer` agent, with
+   `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`, where
+   `<prompt>` is the path this command prints, and `<folder>` its folder.
+   Pass no model or effort. Handle its findings as in step 4 of "After each report".
    Then run the full check again.
 
    ```bash
@@ -204,9 +218,11 @@ Stop only for:
    ```
 
    This prompt replaces the branch review's, whose review is over by then.
-3. If another wave follows, read `../../contracts/spec.md`, and
-   write the wave's outline into the spec on this branch in the form it gives.
-   Commit it and have it reviewed.
+3. If another wave follows, read `../../contracts/spec.md`, then
+   the spec's main file and every part. On this branch, drop from the spec what
+   only the waves before this one used, and write the next wave's outline in
+   `docs/build/outlines/`, as the contract says. Commit them, and have the outline
+   reviewed.
 4. Write the report that `../../steps/closing-report.md` describes.
 5. Add the `Finished:` line.
 6. Read `../../steps/landing.md`. Send the report and its question
