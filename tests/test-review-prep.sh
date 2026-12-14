@@ -103,12 +103,21 @@ test_review_prep_spec() {
   assert_not_contains "$RP_PROMPT" stale "a second run's prompt"
 }
 
-test_review_prep_spec_wave() {
+# --wave reviews a parallel plan's cut. A wave's outline is reviewed by its own path.
+test_review_prep_wave_only_of_a_parallel_plan() {
+  local serial=docs/specs/serial.md doc
   rp_setup || return 1
-  rp_run spec --doc "$RP_SPEC" --wave 2
-  rp_expect "$RP_REPO/.toolbox/thing-wave-2/spec/review-spec.md" || return
-  assert_contains "$RP_PROMPT" "- Scope: the outline of wave 2, against the rest of the spec
-" "the scope"
+  printf 'Status: approved\n' > "$RP_REPO/$serial"
+  rp_parallel_plan || return 1
+  rp_outline "$RP_SPEC" || return 1
+  rp_outline_at docs/build/outlines/serial-wave-2.md "$serial" || return 1
+  for doc in "$serial" "$RP_OUTLINE" docs/build/outlines/serial-wave-2.md; do
+    rp_run spec --doc "$doc" --wave 2
+    assert_eq "fail --wave is for a parallel plan: review the wave's outline with --doc" "$RP_OUT" \
+      "the fail line for $doc"
+    assert_exit 1 "$RP_RC"
+  done
+  assert_no_file "$RP_REPO/.toolbox"
 }
 
 # A stream, or a session that builds where it designed, has its spec and then its
@@ -141,17 +150,22 @@ rp_parallel_plan() {
   rp_commit "cut the spec into streams"
 }
 
-# rp_outline <spec path> [line...]: a committed outline of that spec at
-# RP_OUTLINE, with those lines after its Spec line, or else Relies on: none.
+# rp_outline <spec path> [line...]: rp_outline_at for a stream's outline, whose
+# path it sets RP_OUTLINE to.
 rp_outline() {
-  local spec=$1
-  shift
-  [ "$#" -gt 0 ] || set -- 'Relies on: none'
   RP_OUTLINE=docs/build/outlines/wave-1-api.md
-  mkdir -p "$RP_REPO/docs/build/outlines" || return 1
-  printf '%s\n' '# Outline: api, wave 1' "Spec: $spec" "$@" 'Status: draft' \
-    'Where this outline and the spec differ on anything streams share, the spec governs.' '' '## Shape' \
-    > "$RP_REPO/$RP_OUTLINE"
+  rp_outline_at "$RP_OUTLINE" "$@"
+}
+
+# rp_outline_at <path> <spec path> [line...]: a committed outline of that spec,
+# with those lines after its Spec line, or else Relies on: none.
+rp_outline_at() {
+  local outline=$1 spec=$2
+  shift 2
+  [ "$#" -gt 0 ] || set -- 'Relies on: none'
+  mkdir -p "$RP_REPO/${outline%/*}" || return 1
+  printf '%s\n' '# Outline: wave 1' "Spec: $spec" "$@" 'Status: draft' \
+    'Where this outline and the spec differ, the spec governs.' '' '## Shape' > "$RP_REPO/$outline"
   rp_commit "add the outline"
 }
 
@@ -165,9 +179,6 @@ test_review_prep_serial_spec_has_no_streams_contract() {
   assert_eq "- Spec: \`$RP_REPO/$RP_SPEC\`" "$(rp_spec_line)" "the Spec line"
   assert_eq "- Scope: the whole spec" "$(rp_scope)" "the scope"
   assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/$RP_STREAMS")" "a serial spec's prompt"
-  rp_run spec --doc "$RP_SPEC" --wave 2
-  rp_expect "$RP_REPO/.toolbox/thing-wave-2/spec/review-spec.md" || return
-  assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/$RP_STREAMS")" "a serial wave's prompt"
 }
 
 test_review_prep_serial_spec_that_quotes_the_heading_in_code() {
@@ -194,18 +205,45 @@ test_review_prep_parallel_plan() {
   rp_holds "$PLUGIN" "parallel wave" "$RP_STREAMS" contracts/spec.md
 }
 
-test_review_prep_outline() {
-  local spec
+# A stream's outline is reviewed beside the approved outlines of its own wave,
+# which its file's name gives.
+test_review_prep_outline_of_a_stream() {
+  local spec outline
   rp_setup 'my & spec' || return 1
   spec="$RP_REPO/$RP_SPEC"
-  rp_outline "$RP_SPEC" || return 1
-  RP_CWD="$RP_REPO/sub" rp_run spec --doc "../$RP_OUTLINE"
-  rp_expect "$RP_REPO/.toolbox/wave-1-api/spec/review-spec.md" || return
-  assert_eq "- Spec: \`$RP_REPO/$RP_OUTLINE\`, an outline, and \`$spec\`, the spec it builds on" "$(rp_spec_line)" \
-    "the Spec line"
+  rp_parallel_plan || return 1
+  rp_outline_at docs/build/outlines/wave-1-api.md "$RP_SPEC" || return 1
+  rp_outline_at docs/build/outlines/wave-2-api.md "$RP_SPEC" || return 1
+  for outline in wave-3-api api-outline; do
+    rp_outline_at "docs/build/outlines/$outline.md" "$RP_SPEC" || return 1
+    RP_CWD="$RP_REPO/sub" rp_run spec --doc "../docs/build/outlines/$outline.md"
+    rp_expect "$RP_REPO/.toolbox/$outline/spec/review-spec.md" || return
+    assert_eq "- Spec: \`$RP_REPO/docs/build/outlines/$outline.md\`, an outline, and \`$spec\`, the spec it builds on" \
+      "$(rp_spec_line)" "the Spec line of $outline"
+    rp_holds "$PLUGIN" "$outline" "$RP_STREAMS" contracts/spec.md
+  done
+  rp_run spec --doc docs/build/outlines/wave-3-api.md
+  rp_expect "$RP_REPO/.toolbox/wave-3-api/spec/review-spec.md" || return
+  assert_eq "- Scope: this outline, against the spec it builds on and the outlines of wave 3 approved beside it" \
+    "$(rp_scope)" "the scope of a wave 3 outline"
+  rp_run spec --doc docs/build/outlines/api-outline.md
+  rp_expect "$RP_REPO/.toolbox/api-outline/spec/review-spec.md" || return
   assert_eq "- Scope: this outline, against the spec it builds on and the outlines approved beside it" \
-    "$(rp_scope)" "the scope"
-  rp_holds "$PLUGIN" outline "$RP_STREAMS" contracts/spec.md
+    "$(rp_scope)" "the scope of an outline whose name gives no wave"
+}
+
+# One session's outline is reviewed against its spec alone, in its own folder.
+test_review_prep_outline_of_one_session() {
+  local outline=docs/build/outlines/thing-wave-2.md
+  rp_setup || return 1
+  rp_outline_at "$outline" "$RP_SPEC" || return 1
+  rp_run spec --doc "$outline"
+  rp_expect "$RP_REPO/.toolbox/thing-wave-2/spec/review-spec.md" || return
+  assert_eq "- Spec: \`$RP_REPO/$outline\`, an outline, and \`$RP_REPO/$RP_SPEC\`, the spec it builds on" \
+    "$(rp_spec_line)" "the Spec line"
+  assert_eq "- Scope: this outline, against the spec it builds on" "$(rp_scope)" "the scope"
+  assert_not_contains "$RP_PROMPT" "$(cat "$PLUGIN/$RP_STREAMS")" "the prompt"
+  rp_holds "$PLUGIN" outline contracts/spec.md
 }
 
 # A code review of an outline names the files on its Relies on list, and no
@@ -474,10 +512,6 @@ test_review_prep_fills_in_each_file() {
   rp_expect "$RP_REPO/.toolbox/thing/spec/review-spec.md" || return
   # shellcheck disable=SC2086 # one file per word
   rp_holds "$PLUGIN" spec $RP_FILLS
-  rp_run spec --doc "$RP_SPEC" --wave 2
-  rp_expect "$RP_REPO/.toolbox/thing-wave-2/spec/review-spec.md" || return
-  # shellcheck disable=SC2086 # one file per word
-  rp_holds "$PLUGIN" wave $RP_FILLS
   rp_run branch --ledger "$RP_LEDGER"
   rp_expect "$RP_REPO/.toolbox/thing/review-branch.md" "$RP_MAIN..$RP_SECOND" || return
   # shellcheck disable=SC2086 # one file per word
@@ -487,6 +521,11 @@ test_review_prep_fills_in_each_file() {
   rp_expect "$RP_REPO/.toolbox/thing/group-2/review-group.md" "$RP_FIRST..$RP_SECOND" || return
   # shellcheck disable=SC2086 # one file per word
   rp_holds "$PLUGIN" group $RP_BRANCH_FILLS
+  rp_parallel_plan || return 1
+  rp_run spec --doc "$RP_SPEC" --wave 2
+  rp_expect "$RP_REPO/.toolbox/thing-wave-2/spec/review-spec.md" || return
+  # shellcheck disable=SC2086 # one file per word
+  rp_holds "$PLUGIN" wave $RP_FILLS
 }
 
 test_review_prep_fills_in_each_file_as_written() {
@@ -513,12 +552,13 @@ after $file, @SPEC@ & \1 a\\\\b
 }
 
 test_review_prep_without_a_fill_file() {
-  local file args
+  local file args outline=docs/build/outlines/thing-wave-2.md
   rp_groups || return 1
+  rp_outline_at "$outline" "$RP_SPEC" || return 1
   for file in $RP_FILLS; do
     rp_plugin || return 1
     rm "$RP_PLUGIN/$file"
-    for args in "spec --doc $RP_SPEC" "spec --doc $RP_SPEC --wave 2" "branch --ledger $RP_LEDGER" \
+    for args in "spec --doc $RP_SPEC" "spec --doc $outline" "branch --ledger $RP_LEDGER" \
       "group --ledger $RP_LEDGER --group 1"; do
       case "$file $args" in "contracts/spec.md branch "* | "contracts/spec.md group "*) continue ;; esac
       # shellcheck disable=SC2086 # each case is split into its arguments
@@ -571,10 +611,14 @@ test_review_prep_streams_contract_as_written_or_missing() {
   rp_run spec --doc "$RP_SPEC" --wave 2
   assert_eq "fail cannot read $RP_PLUGIN/$RP_STREAMS" "$RP_OUT" "the fail line for a parallel plan"
   assert_exit 1 "$RP_RC"
-  rp_run spec --doc "$RP_OUTLINE" --wave 1
-  assert_eq "fail cannot read $RP_PLUGIN/$RP_STREAMS" "$RP_OUT" "the fail line for an outline"
+  rm -r "$RP_REPO/.toolbox/wave-1-api"
+  rp_run spec --doc "$RP_OUTLINE"
+  assert_eq "fail cannot read $RP_PLUGIN/$RP_STREAMS" "$RP_OUT" "the fail line for a stream's outline"
   assert_no_file "$RP_REPO/.toolbox/thing-wave-2"
-  assert_no_file "$RP_REPO/.toolbox/wave-1-api-wave-1"
+  assert_no_file "$RP_REPO/.toolbox/wave-1-api"
+  rp_outline_at docs/build/outlines/serial-wave-2.md "$serial" || return 1
+  rp_run spec --doc docs/build/outlines/serial-wave-2.md
+  rp_expect "$RP_REPO/.toolbox/serial-wave-2/spec/review-spec.md"
 }
 
 test_review_prep_branch_without_the_form_of_a_spec() {

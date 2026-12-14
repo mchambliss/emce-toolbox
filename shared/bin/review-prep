@@ -1,5 +1,6 @@
 #!/bin/bash
-# review-prep: fills in the prompt for a review.
+# review-prep: fills in the prompt for a review. --wave is for a parallel plan's
+# cut, and a wave's outline is reviewed as --doc.
 #   review-prep spec --doc <spec> [--wave <n>]
 #   review-prep branch [--spec <spec>] [--ledger <ledger>] [--base <ref>] [--part <text>]
 #   review-prep group --ledger <ledger> --group <n> [--tip <commit>]
@@ -256,15 +257,23 @@ export FILL_TREE=$top
 if [ "$kind" = spec ]; then
   name_spec "$doc"
   name=$(basename -- "$path" .md)
-  if [ -n "$builds_on" ]; then
+  if [ -n "$wave" ] && { [ -n "$builds_on" ] || ! parallel_plan "$path"; }; then
+    fail "--wave is for a parallel plan: review the wave's outline with --doc"
+  fi
+  if [ -n "$builds_on" ] && parallel_plan "$builds_on"; then
     FILL_SCOPE='this outline, against the spec it builds on and the outlines approved beside it'
+    if [[ $name =~ ^wave-([0-9]+)- ]]; then
+      FILL_SCOPE="this outline, against the spec it builds on and the outlines of wave ${BASH_REMATCH[1]} approved beside it"
+    fi
+  elif [ -n "$builds_on" ]; then
+    empty_fills=STREAMS
+    FILL_SCOPE='this outline, against the spec it builds on'
   elif parallel_plan "$path"; then
     FILL_SCOPE='the whole spec, and the seam outlines its cut points at'
     [ -z "$wave" ] || FILL_SCOPE="wave $wave's cut and its seam outlines, against the rest of the spec"
   else
     empty_fills=STREAMS
     FILL_SCOPE='the whole spec'
-    [ -z "$wave" ] || FILL_SCOPE="the outline of wave $wave, against the rest of the spec"
   fi
   export FILL_SPEC FILL_SCOPE
   # Apart from the ledger's folder, where the branch review's rounds start again at 1.

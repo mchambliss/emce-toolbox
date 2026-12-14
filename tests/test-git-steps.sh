@@ -392,10 +392,37 @@ Ledger: $GS_LEDGER
   assert_eq "" "$("$PLUGIN/bin/build-status")" "build-status of a finished build"
 }
 
+# gs_outline <contract> <repo> <main file> <n> <stream> <path>...: the outline
+# of wave <n> at the path that <contract> gives, with its first lines filled in
+# and each <path> on its Relies on list, each written in <repo>. Sets GS_OUTLINE.
+gs_outline() {
+  local contract=$1 repo=$2 spec=$3 n=$4 stream=$5 header name path
+  shift 5
+  name=${spec##*/}
+  GS_OUTLINE=$(grep -o '`docs/build/outlines/[^`]*\.md`' "$contract" | head -1 | tr -d '`')
+  GS_OUTLINE=${GS_OUTLINE//<n>/$n}
+  GS_OUTLINE=${GS_OUTLINE//<stream>/$stream}
+  GS_OUTLINE=${GS_OUTLINE//<spec name>/${name%.md}}
+  header=$(awk '/^```text$/ { on = 1; next } /^```$/ { on = 0 } on' "$contract")
+  header=${header//<stream>/$stream}
+  header=${header//<n>/$n}
+  header=${header//<the main file\'s path>/$spec}
+  for path in "$@"; do
+    header=${header/<path>/$path}
+    mkdir -p "$repo/${path%/*}" && printf '# %s\n' "$path" > "$repo/$path" || return 1
+  done
+  case $header$GS_OUTLINE in *'<'*) _fail "the outline holds a value the test doesn't fill: $GS_OUTLINE $header"; return 1 ;; esac
+  mkdir -p "$repo/${GS_OUTLINE%/*}" && printf '%s\n\n## Shape\n' "$header" > "$repo/$GS_OUTLINE"
+}
+
+# One session's outline, with its path and first lines from the spec contract.
 test_review_prep_commands_in_the_text() {
   local rows option folder range trees others prefix row
   gs_start || return 1
-  printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
+  printf 'built\n' > "$GS_TREE/built" || return 1
+  gs_outline "$GS_PLUGIN/contracts/spec.md" "$GS_TREE" docs/specs/thing.md 2 "" \
+    docs/specs/thing/api.md docs/specs/thing/data.md || return 1
+  gs_commit "$GS_TREE" "Task 1.1, and the outline of wave 2"
   PATH="$GS_PLUGIN/bin:$PATH"
   prefix="$GS_CD$(gs_named review-prep)"
   rows=$(sed -n 's#^ *|.*| `\('"$prefix"' [^`]*\)`.*#\1#p' "$GS_REVIEW")
@@ -407,7 +434,7 @@ test_review_prep_commands_in_the_text() {
     printf '%s\n' "$trees" | grep -Fxq -- "$row" || _fail "no tree row [$row]"
   done
   [ "$(printf '%s\n' "$trees" | wc -l)" -eq 3 ] || _fail "the text has other tree rows than the whole project, a branch and the uncommitted changes"
-  gs_work "$others" spec docs/specs/thing.md n 2 ledger "$GS_LEDGER"
+  gs_work "$others" spec docs/specs/thing.md outline "$GS_OUTLINE" ledger "$GS_LEDGER"
   folder="$GS_TREE/.toolbox/thing"
   range="range=$(git -C "$GS_TREE" rev-parse main)..$(git -C "$GS_TREE" rev-parse thing)"
   assert_eq "prompt=$folder/spec/review-spec.md
@@ -425,30 +452,16 @@ $(printf '%s\n' "$trees" | sed "s#\$# $option#")" spec docs/specs/thing.md 'bran
 # The outline's path and first lines come from the streams contract. The plan is a
 # main file, with its cut and a shared unit in parts.
 test_review_commands_for_a_parallel_plan_and_an_outline() {
-  local contract="$GS_PLUGIN/contracts/streams.md" repo spec=docs/specs/plan.md outline header commands
-  local cut=docs/specs/plan/wave-1.md shared=docs/specs/plan/api.md
+  local repo spec=docs/specs/plan.md cut=docs/specs/plan/wave-1.md commands
   export GIT_CONFIG_GLOBAL=/dev/null
   repo=$(new_repo "$TEST_TMP/a b") || return 1
   PATH="$GS_PLUGIN/bin:$PATH"
-  outline=$(sed -n 's/^`\(docs\/build\/outlines\/[^`]*\)`.*/\1/p' "$contract")
-  outline=${outline//<n>/1}
-  outline=${outline//<stream>/api}
-  header=$(awk '/^```text$/ { on = 1; next } /^```$/ { on = 0 } on' "$contract")
-  header=${header//<stream>/api}
-  header=${header//<n>/1}
-  header=${header//<the main file\'s path>/$spec}
-  header=${header/<path>/$cut}
-  header=${header/<path>/$shared}
-  case $header in *'<'*) _fail "the outline's first lines hold a value the test doesn't fill: $header" ;; esac
-  mkdir -p "$repo/${cut%/*}" "$repo/${outline%/*}"
+  gs_outline "$GS_PLUGIN/contracts/streams.md" "$repo" "$spec" 1 api "$cut" docs/specs/plan/api.md || return 1
   printf '# Plan\n\nStatus: approved 2026-12-10\n\n## Parallel streams\n\nWave 1: `%s`\n' "$cut" > "$repo/$spec"
-  printf '# Wave 1\n\n## api\n' > "$repo/$cut"
-  printf '# The api\n' > "$repo/$shared"
-  printf '%s\n\n## Shape\n' "$header" > "$repo/$outline"
   gs_commit "$repo" "A parallel plan in parts and an outline" || return 1
   commands="$(sed -n 's#.*`\('"$GS_CD$(gs_named review-prep)"' spec [^`]*\)`.*#\1#p' "$GS_COORDINATION" | sort -u)
 $(gs_command "$GS_PARALLEL" "$(gs_named review-prep) spec")" || return 1
-  gs_run "$repo" "$commands" outline "$outline" spec "$spec" n 2 worktree "$repo"
+  gs_run "$repo" "$commands" outline "$GS_OUTLINE" spec "$spec" n 2 worktree "$repo"
   assert_eq "prompt=$repo/.toolbox/wave-1-api/spec/review-spec.md
 prompt=$repo/.toolbox/plan-wave-2/spec/review-spec.md
 " "$GS_OUT" "output"

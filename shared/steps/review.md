@@ -42,7 +42,7 @@ changes:
    | Review | Command |
    |---|---|
    | A spec | `{{in-worktree}}review-prep spec --doc "<spec>"` |
-   | Wave `<n>`'s outline | `{{in-worktree}}review-prep spec --doc "<spec>" --wave <n>` |
+   | A wave's outline | `{{in-worktree}}review-prep spec --doc "<outline>"` |
    | A branch | `{{in-worktree}}review-prep branch --ledger "<ledger>"` |
 
    It prints `prompt=<path>`. `<folder>` below is that file's folder. On a `fail`
