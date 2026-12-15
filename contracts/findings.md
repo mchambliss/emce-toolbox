@@ -32,4 +32,3 @@
   a borderline call on the standard, anything the spec rules out, the
   requirements of a task with a `set aside` line, and a problem a `Ruling:` line
   already names, unless it breaks the standard or the ruling itself looks wrong.
-  A clear break of the standard stays `must-fix`.
