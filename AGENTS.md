@@ -153,8 +153,8 @@ reads in procedures are the same in each. The rest belongs to the harness:
 
 Every build turns up something. Change the plugin only when all three hold:
 
-- its text is missing or wrong. An agent that ignored clear text doesn't count,
-  unless there is a better mechanism, not just firmer wording;
+- its text or a script is missing or wrong. An agent that ignored clear text
+  doesn't count, unless there is a better mechanism, not just firmer wording;
 - the problem could happen in any project;
 - it shipped a defect, or showed up in more than one build.
 
