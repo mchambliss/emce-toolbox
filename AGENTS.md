@@ -149,6 +149,15 @@ reads in procedures are the same in each. The rest belongs to the harness:
 | `contracts/findings.md` | Whoever handles findings |
 | `contracts/ledger.md` | The build session |
 
+## When to change the plugin
+
+Every build turns up something. Change the plugin only when all three hold:
+
+- its text is missing or wrong. An agent that ignored clear text doesn't count,
+  unless there is a better mechanism, not just firmer wording;
+- the problem could happen in any project;
+- it shipped a defect, or showed up in more than one build.
+
 ## Writing the plugin's text
 
 - Say each thing once, in one file. `rules.md` holds short rules and triggers.
