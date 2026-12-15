@@ -25,10 +25,9 @@ plan, read `../../contracts/streams.md` beside it.
      its own.
 3. **Check the facts.** List every outside claim that a decision would rest on.
    Check each with a live web search, or at its source, before you offer an
-   approach built on it. Training data never counts as a check. Do the same for
-   any claim you add later. When a quick, throwaway prototype is the cheapest
-   check of feasibility or of a direction, run one. It needs no approval, and
-   its result goes in the spec.
+   approach built on it. Do the same for any claim you add later. When a quick,
+   throwaway prototype is the cheapest check of feasibility or of a direction, run
+   one. It needs no approval, and its result goes in the spec.
 4. **Weigh several approaches,** and drop any that fight the why or the
    constraints. Build on what the project already uses, and record each default
    you choose as your call. Offer the best two or three, with trade-offs and your

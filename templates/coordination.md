@@ -117,14 +117,11 @@ Commands that need the lock together run as one, such as `sh -c '<commands>'`.
 |---|---|
 | `cd "<worktree>" && lockf -k <lock> <command>` | `cd "<worktree>" && flock -o <lock> <command>` |
 
-**Merge,** after the branch review. Before the report, if you write one, and before
-any merge: take to the coordinator each `Open:` ledger line, whatever its grade,
-that has no `Ruling:` line recording the coordinator's decision, and wait. Record
-each decision as a `Ruling:` line that names the finding and says it is the
-coordinator's decision. A ruling you made yourself, earlier or later, doesn't count.
-If the decision is to fix it, build and review the fix as a follow-up, and add the
-line once that review is over with no `must-fix` open. Merge only when every such
-`Open:` line has its `Ruling:` line.
+**Merge,** after the branch review. First, before the report too, take to the
+coordinator each `Open:` ledger line it hasn't decided, and wait. Record its decision
+as a `Ruling:` line that names the finding and says the coordinator decided. Your own
+ruling doesn't count. If it wants a fix, build and review that as a follow-up before
+you merge.
 
 1. Commit your report. Then this must print nothing:
 

@@ -33,6 +33,7 @@ spec's plan.
   what changes together, not by technical layer.
 - Reuse before you write. Share code that two places need now. Build
   nothing for a need you don't have.
+- Remove what your change leaves unused.
 
 **Comments** explain the code, never the build that made it: no task, wave,
 stream, review or finding.
