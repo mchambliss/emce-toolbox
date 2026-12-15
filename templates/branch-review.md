@@ -45,8 +45,7 @@ Grade each finding as the grades for a group or a branch say.
    whether the code handles it.
 5. **The standard.** Each break of it in code or tests the work under review
    adds or changes, code or test helpers in it that repeat what is outside it or
-   each other, and anything left of what the spec removes or merges, such as a
-   duplicate rule, an unused parameter or an old test.
+   each other, and anything left of what the spec removes or merges.
 6. **Weak or missing checks.** Hold each test the work under review adds or
    changes against "A good test" in the standard: whether it would fail for the
    fault it names, pins a value someone chose, or copies a shared helper. Then look for
