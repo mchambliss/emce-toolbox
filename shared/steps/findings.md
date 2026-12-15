@@ -9,7 +9,7 @@ reason. Count one that two reviewers raised once.
 
 | | Spec or outline | Group or branch |
 |---|---|---|
-| Fix | Every `critical`, and each `minor` worth taking | Every `must-fix`, and each `should-fix` that someone using the software would meet |
+| Fix | Every `critical`, and each `minor` worth taking | Every `must-fix` and `should-fix` |
 | Not fixed | The handover lists it, with why | A `Ruling:` line |
 | Asks for more than the spec, or another approach | The handover lists it, with your view | An `Idea:` line |
 | Another round | Only after a real `critical`. Two rounds at most | Only after you fix a `must-fix`, or make a fix that adds a unit or new logic. Three rounds at most |
