@@ -137,7 +137,7 @@ Then trust the plugin's three hooks in the desktop app's Settings, under Hooks, 
 with `/hooks` in the CLI. Untrusted hooks give a session no startup text. Start a
 session. Ask it to run `review-check claude`. Until the rules are installed
 it fails, with the command that installs them for this install: run that command in
-a shell, not in the session. Its path holds the plugin's version, so it can't be given
+a shell, not in the session. Its path depends on the install, so it can't be given
 here. Codex loads rules when a session starts, so later sessions use them.
 
 To update it:
@@ -147,8 +147,10 @@ codex plugin marketplace upgrade emce-toolbox
 codex plugin add emce-toolbox@emce-toolbox
 ```
 
-Then trust the hooks again: a new version changes their hash. Install the rules again
-too, as above: they name the plugin's scripts by a path that holds its version.
+Then trust the hooks again, since a new version changes their hash, and start a new
+session. The rules still work: they name the plugin by a link, which that session moves
+to the new version. If a version needs other rules, `review-check claude` fails with the
+command that installs them.
 
 Parallel sessions run as chats in the desktop app, and only there. At kickoff the
 coordinator asks for leave to create the streams' chats and message them.
