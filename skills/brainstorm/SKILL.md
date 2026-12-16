@@ -44,7 +44,8 @@ plan, read `../../contracts/streams.md` beside it.
    commands, load the `emce-toolbox:foundations` skill while you write.
 7. **Have it reviewed:** a Small spec only if it marks a risk, and any other
    always. Read `../../steps/review.md` and follow it.
-8. **Hand it over.** Link the spec and ask for approval. List:
+8. **Hand it over.** Link the spec and ask for approval. When it has waves, say that
+   approval covers them all. List:
    - requirements the owner didn't ask for, and your own calls;
    - each shortcut the spec records as the owner's decision;
    - any fact still unverified;
@@ -61,5 +62,5 @@ plan, read `../../contracts/streams.md` beside it.
 **When the owner asks for an autonomous run,** don't wait for them. Make the
 choices in steps 2 and 4 yourself, and skip step 8: its list goes in the ledger
 as `Ruling:` lines. Once step 7 leaves no `critical` open, do step 9 with
-`Status: dive in <date>`. If you can't tell whose approval they mean, ask before
-you start.
+`Status: dive in <date>`. Larger work still gets its waves. If you can't tell whose
+approval they mean, ask before you start.

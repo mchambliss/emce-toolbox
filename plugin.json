@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "emce-toolbox",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Design, build and review in one plugin: a spec approved once, builds that run without waiting for the owner, Claude and Gemini reviews, and a fast lane for small changes.",
   "author": {
     "name": "Michael Chambliss"
