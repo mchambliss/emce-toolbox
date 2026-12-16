@@ -13,9 +13,11 @@
 #       process id there and hangs. With $STUB_CLAUDE_UNTIL set, waits for that
 #       file to appear, then makes the folders again, as the real one does for
 #       each command. Runs $STUB_CLAUDE_DURING with bash, if set. Prints
-#       $STUB_CLAUDE_STDERR to stderr, then $STUB_CLAUDE_JSON if set, else a
-#       result with session_id (the --resume value, or conv-1). Exits
-#       ${STUB_CLAUDE_EXIT:-0}.
+#       $STUB_CLAUDE_STDERR to stderr, then $STUB_CLAUDE_JSON if set. Else it
+#       prints as the real one does: with --verbose every message in one array,
+#       and without it only the last turn's result. Each line of
+#       $STUB_CLAUDE_TURNS is a turn's result, or by default there is one, with
+#       session_id (the --resume value, or conv-1). Exits ${STUB_CLAUDE_EXIT:-0}.
 
 dir=${STUB_CLAUDE_DIR:?}
 mkdir -p "$dir"
@@ -75,6 +77,17 @@ fi
 if [ -n "${STUB_CLAUDE_JSON+set}" ]; then
   printf '%s\n' "$STUB_CLAUDE_JSON"
 else
-  printf '{"type":"result","subtype":"success","is_error":false,"session_id":"%s","permission_denials":[],"result":"Verdict: approved"}\n' "$conversation"
+  approved='{"type":"result","subtype":"success","is_error":false,"session_id":"'$conversation'","permission_denials":[],"result":"Verdict: approved"}'
+  turns=${STUB_CLAUDE_TURNS:-$approved}
+  case " $* " in
+    *' --verbose '*)
+      printf '[{"type":"system","subtype":"init"}'
+      while IFS= read -r turn; do
+        printf ',{"type":"assistant"},%s' "$turn"
+      done <<< "$turns"
+      printf ']\n'
+      ;;
+    *) printf '%s\n' "${turns##*$'\n'}" ;;
+  esac
 fi
 exit "${STUB_CLAUDE_EXIT:-0}"

@@ -96,7 +96,10 @@ cr_settings() {
     "filesystem": {"denyWrite": $1, "denyRead": ["~"], "allowRead": $2},
     "network": {"allowedDomains": []}
   },
-  "env": {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+  "env": {
+    "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+    "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"
+  }
 }
 EOF
 }
@@ -106,7 +109,7 @@ cr_got_settings() {
   cr_recorded settings | jq -S '.sandbox.filesystem |= map_values(unique)'
 }
 
-CR_ARGS='-p --model opus --effort xhigh --safe-mode --restricted --strict-mcp-config --permission-mode dontAsk --permission-prompts none --tools Read,Glob,Grep,Bash --output-format json --settings <settings>'
+CR_ARGS='-p --model opus --effort xhigh --safe-mode --restricted --strict-mcp-config --permission-mode dontAsk --permission-prompts none --tools Read,Glob,Grep,Bash --output-format json --verbose --settings <settings>'
 
 test_claude_review_check_ok() {
   cr_setup || return 0
@@ -131,7 +134,7 @@ test_claude_review_runs_claude() {
   cmp -s "$CR_DIR/prompt-1.md" "$STUB_CLAUDE_DIR/2.prompt" || _fail "prompt differs"
   assert_eq $'unset\nunset' "$(cat "$STUB_CLAUDE_DIR"/*.key)" "the API key"
   assert_eq "Verdict: approved" "$(cat "$CR_DIR/claude-1.md")" "the review"
-  jq -e .session_id "$CR_DIR/claude-1.json" > /dev/null || _fail "claude-1.json doesn't parse"
+  jq -e 'last.session_id' "$CR_DIR/claude-1.json" > /dev/null || _fail "claude-1.json doesn't parse"
   assert_eq "$CR_OUT" "$(tail -n 1 "$CR_DIR/claude-1.log")" "log's last line"
 }
 
@@ -186,7 +189,7 @@ test_claude_review_resume() {
 
 test_claude_review_resume_other_conversation() {
   cr_setup || return 0
-  export STUB_CLAUDE_JSON='{"is_error":false,"session_id":"conv-2","result":"Verdict: approved"}'
+  export STUB_CLAUDE_JSON='{"type":"result","is_error":false,"session_id":"conv-2","result":"Verdict: approved"}'
   cr_review --resume conv-9
   cr_expect_fail "fail conversation conv-9 not resumed: got conv-2"
   assert_eq "" "$(cat "$CR_DIR/claude-1.md")" "the review"
@@ -241,10 +244,10 @@ test_claude_review_claude_error_exit() {
   export STUB_CLAUDE_EXIT=1 STUB_CLAUDE_STDERR=$'first line\nlast line' STUB_CLAUDE_JSON=''
   cr_review
   cr_expect_fail "fail claude exited 1: last line"
-  export STUB_CLAUDE_JSON='{"is_error":true,"session_id":"c","result":"boom\nmore"}'
+  export STUB_CLAUDE_JSON='{"type":"result","is_error":true,"session_id":"c","result":"boom\nmore"}'
   cr_review
   cr_expect_fail "fail claude exited 1: boom"
-  export STUB_CLAUDE_JSON='{"is_error":true,"session_id":"c","errors":["no such conversation"]}'
+  export STUB_CLAUDE_JSON='{"type":"result","is_error":true,"session_id":"c","errors":["no such conversation"]}'
   cr_review
   cr_expect_fail "fail claude exited 1: no such conversation"
   assert_eq "" "$(cat "$CR_DIR/claude-1.md")" "the review"
@@ -252,7 +255,7 @@ test_claude_review_claude_error_exit() {
 
 test_claude_review_claude_error_result() {
   cr_setup || return 0
-  export STUB_CLAUDE_JSON='{"is_error":true,"session_id":"c","result":"overloaded"}'
+  export STUB_CLAUDE_JSON='{"type":"result","is_error":true,"session_id":"c","result":"overloaded"}'
   cr_review
   cr_expect_fail "fail claude reported an error: overloaded"
 }
@@ -266,19 +269,39 @@ test_claude_review_not_json() {
 
 test_claude_review_no_session_id() {
   cr_setup || return 0
-  export STUB_CLAUDE_JSON='{"is_error":false,"result":"Verdict: approved"}'
+  export STUB_CLAUDE_JSON='{"type":"result","is_error":false,"result":"Verdict: approved"}'
   cr_review
   cr_expect_fail "fail bad claude output: no session_id"
 }
 
 test_claude_review_empty_review() {
   cr_setup || return 0
-  export STUB_CLAUDE_JSON='{"is_error":false,"session_id":"c","result":" \n"}'
+  export STUB_CLAUDE_JSON='{"type":"result","is_error":false,"session_id":"c","result":" \n"}'
   cr_review
   cr_expect_fail "fail empty review"
-  export STUB_CLAUDE_JSON='{"is_error":false,"session_id":"c","result":"","permission_denials":[{"tool_name":"Bash"},{"tool_name":"Read"},{"tool_name":"Bash"}]}'
+  export STUB_CLAUDE_JSON='{"type":"result","is_error":false,"session_id":"c","result":"","permission_denials":[{"tool_name":"Bash"},{"tool_name":"Read"},{"tool_name":"Bash"}]}'
   cr_review
   cr_expect_fail "fail denied Bash, Read"
+}
+
+# A background command that ends after the review starts another turn, and claude's
+# plain JSON holds only the last turn's reply.
+test_claude_review_keeps_a_review_that_another_turn_follows() {
+  cr_setup || return 0
+  export STUB_CLAUDE_TURNS='{"type":"result","is_error":false,"session_id":"conv-1","result":"1. must-fix: a.sh:3\n\nVerdict: changes requested"}
+{"type":"result","is_error":false,"session_id":"conv-1","result":"The review above stands."}'
+  cr_review
+  cr_expect_ok "ok conversation=conv-1"
+  assert_eq $'1. must-fix: a.sh:3\n\nVerdict: changes requested\n\nThe review above stands.' \
+    "$(cat "$CR_DIR/claude-1.md")" "the review"
+}
+
+test_claude_review_names_the_error_of_a_later_turn() {
+  cr_setup || return 0
+  export STUB_CLAUDE_TURNS='{"type":"result","is_error":false,"session_id":"conv-1","result":"Verdict: approved"}
+{"type":"result","is_error":true,"session_id":"conv-1","result":"overloaded"}'
+  cr_review
+  cr_expect_fail "fail claude reported an error: overloaded"
 }
 
 test_claude_review_removes_what_claude_leaves() {
@@ -399,13 +422,13 @@ test_claude_review_refuses_an_out_named_as_no_review_is() {
 # review then reads other text, and writes only where it checked.
 test_claude_review_writes_where_it_checked() {
   cr_setup || return 0
-  STUB_CLAUDE_DURING=$(out_swap "$CR_DIR" claude-1.md '{"is_error":false,"session_id":"conv-1","result":"Swapped."}') ||
+  STUB_CLAUDE_DURING=$(out_swap "$CR_DIR" claude-1.md '{"type":"result","is_error":false,"session_id":"conv-1","result":"Swapped."}') ||
     { _fail out_swap; return 0; }
   export STUB_CLAUDE_DURING
   cr_review
   cr_expect_ok "ok conversation=conv-1"
   assert_eq Swapped. "$(cat "$TEST_TMP/moved-file")" "the review"
-  assert_eq conv-1 "$(jq -r .session_id "$TEST_TMP/moved-folder/claude-1.json")" "claude's JSON"
+  assert_eq conv-1 "$(jq -r 'last.session_id' "$TEST_TMP/moved-folder/claude-1.json")" "claude's JSON"
   assert_eq "ok conversation=conv-1" "$(tail -n 1 "$TEST_TMP/moved-folder/claude-1.log")" "the log's last line"
   out_kept "$CR_DIR" claude-1.json
 }
