@@ -12,6 +12,8 @@ Small build, and the full form for any other.
 | **Friction:** what got in the way from outside the change, what it cost, and what would remove it | No | Four at most |
 | **Reviews:** the rounds, and any reviewer that failed | One line | One line |
 
+After an autonomous run in waves, one report covers each wave built, from its ledger.
+
 **Needs your attention** holds:
 
 - every `Ruling:` line, with its cost if wrong;

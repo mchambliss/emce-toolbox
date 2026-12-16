@@ -242,13 +242,15 @@ $(gs_command "$GS_BUILD" 'git worktree add')" name thing
   assert_eq "" "$(git -C "$GS_TREE" status --short)" "status with a new ledger, which a stash would take"
 }
 
-# gs_start_ledger [<base>]: the ledger's folder, made as the build skill says, and
-# the ledger of the build named thing, with no Finished line. Sets GS_LEDGER.
+# gs_start_ledger [<base> [<name>]]: the ledger's folder, made as the build skill
+# says, and the ledger of the build of that name, thing unless given, with no
+# Finished line. Sets GS_LEDGER.
 gs_start_ledger() {
-  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}mkdir -p \".toolbox/")" name thing
+  local name=${2:-thing}
+  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}mkdir -p \".toolbox/")" name "$name"
   GS_LEDGER=$(awk '/^## The ledger/ { on = 1 } on' "$GS_LEDGER_CONTRACT" | sed -n 's/^`\(\.toolbox\/[^`]*\)`.*/\1/p')
-  GS_LEDGER="$GS_TREE/${GS_LEDGER//<name>/thing}"
-  gs_ledger "$@" | grep -v '^Finished' > "$GS_LEDGER"
+  GS_LEDGER="$GS_TREE/${GS_LEDGER//<name>/$name}"
+  gs_ledger "${1:-}" | grep -v '^Finished' > "$GS_LEDGER"
 }
 
 # gs_ledger [<base>]: the ledger contract's lines, filled in where a script reads
@@ -275,14 +277,16 @@ gs_land_in_worktree() {
 }
 
 # gs_landing_step <from> <to> [<folder>]: the commands between the two lines, from
-# the folder that the session is in, the main checkout unless given.
+# the folder that the session is in, the main checkout unless given. The branch is
+# thing unless GS_BRANCH names another.
 gs_landing_step() {
+  local branch=${GS_BRANCH:-thing}
   if [ -n "$GS_WORKDIR" ]; then
-    gs_steps "$GS_LANDING" "$1" "$2" "$GS_TREE" 'main checkout' "$GS_REPO" branch thing
+    gs_steps "$GS_LANDING" "$1" "$2" "$GS_TREE" 'main checkout' "$GS_REPO" branch "$branch"
     return
   fi
   gs_run "${3:-$GS_REPO}" "$(gs_commands "$GS_LANDING" "$1" "$2")" \
-    'main checkout' "$GS_REPO" branch thing worktree "$GS_TREE"
+    'main checkout' "$GS_REPO" branch "$branch" worktree "$GS_TREE"
 }
 
 # gs_merge [<folder> [<base>]]: the check and the merge, from the folder the
@@ -726,6 +730,49 @@ test_landing_on_a_moved_base() {
   assert_eq mine "$(cat "$GS_REPO/untracked")" "the owner's new file"
   assert_no_file "$GS_TREE"
   assert_eq "" "$(git -C "$GS_REPO" branch --list thing)" "the branch"
+}
+
+# gs_stacked: gs_start, with wave 1 built on the branch thing, and wave 2 stacked
+# on it in the same worktree, as the build skill says. Sets GS_BRANCH to wave 2's.
+gs_stacked() {
+  local switch
+  gs_start || return 1
+  switch=$(gs_command "$GS_BUILD" "${GS_CD}git switch -c") || return 1
+  printf 'one\n' > "$GS_TREE/one" && gs_commit "$GS_TREE" "Wave 1" || return 1
+  GS_BRANCH=thing-wave-2
+  gs_work "$switch" name "$GS_BRANCH"
+  assert_exit 0 "$GS_RC" || return 1
+  gs_start_ledger thing "$GS_BRANCH"
+  printf 'two\n' > "$GS_TREE/two" && gs_commit "$GS_TREE" "Wave 2"
+}
+
+test_stacked_waves_branch_review_holds_only_its_own_wave() {
+  gs_stacked || return 1
+  cd "$GS_TREE" || return 1
+  assert_contains "$("$GS_PLUGIN/bin/review-prep" branch --ledger "$GS_LEDGER")" \
+    "range=$(git rev-parse thing)..$(git rev-parse thing-wave-2)" "wave 2's commits"
+}
+
+# Without the option that the text adds to the rebase, wave 1's branch keeps the
+# commits from before it, and git refuses to delete it.
+test_landing_stacked_waves_on_a_moved_base() {
+  local option delete
+  gs_stacked && gs_move_base || return 1
+  option=$(sed -n 's/.*add `\(--[a-z-]*\)`.*/\1/p' "$GS_LANDING")
+  [ -n "$option" ] || { _fail "no option for the rebase of stacked waves"; return 1; }
+  delete=$(gs_commands "$GS_LANDING" '6. Only when' '**When git refuses**' | tail -1)
+  sed "s/git rebase \"/git rebase $option \"/" "$GS_LANDING" > "$TEST_TMP/landing.md"
+  GS_LANDING="$TEST_TMP/landing.md"
+
+  gs_land_in_worktree
+  assert_exit 0 "$GS_RC"
+  gs_land_in_main
+  assert_exit 0 "$GS_RC"
+  gs_run "$GS_REPO" "$delete" 'main checkout' "$GS_REPO" branch thing
+  assert_exit 0 "$GS_RC"
+  assert_eq $'Wave 2\nWave 1\nMeanwhile' "$(git -C "$GS_REPO" log -3 --format=%s)" "main's history"
+  assert_no_file "$GS_TREE"
+  assert_eq "* main" "$(git -C "$GS_REPO" branch)" "the branches left"
 }
 
 # With status.showUntrackedFiles=no, git removes a worktree that holds new files,
@@ -1368,6 +1415,7 @@ for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
   codex_review_commands_in_the_text own_reviewer_messages_name_the_report \
   review_commands_for_a_parallel_plan_and_an_outline review_command_for_a_streams_follow_up \
   set_aside_keeps_all_work set_aside_with_nothing_to_stash set_aside_when_the_revert_conflicts \
+  stacked_waves_branch_review_holds_only_its_own_wave landing_stacked_waves_on_a_moved_base \
   landing_on_a_moved_base landing_shows_what_the_worktree_still_holds landing_never_removes_uncommitted_work \
   landing_never_overwrites_the_main_checkout landing_when_the_base_moves_again \
   landing_checks_the_main_checkouts_branch landing_never_deletes_an_unmerged_branch \

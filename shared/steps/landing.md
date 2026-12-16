@@ -1,10 +1,14 @@
 # Landing
 
 Ask one question: merge into the base branch now, or keep the branch? If another
-wave follows, also ask whether its outline is approved.
+wave follows, say that it starts after either answer. Ask whether its outline is
+approved only when that is still a draft.
 
 The ledger, `.toolbox/*/progress.md` in the worktree, has the base branch, and
 whether this build made the worktree.
+
+Stacked waves share a worktree and land together. `<branch>` is the last wave's
+branch, which holds them all, and `<base>` is the `Base:` of the first one's ledger.
 
 ## Merge
 
@@ -30,6 +34,7 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
    {{in-worktree}}git rebase "<base>"
    ```
 
+   - For stacked waves, add `--update-refs`, so that each wave's branch moves too.
    - If that or step 1 changed the branch, run the full check again.
    - On a conflict you can't resolve with certainty, run `{{in-worktree}}git rebase --abort` and
      ask the owner.
@@ -51,7 +56,8 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
 
 6. Only when the merge worked, and the ledger says this build made the worktree,
    remove it and then its branch, in `<main checkout>`. If you're still in the
-   worktree, leave both, and give the owner these commands instead:
+   worktree, leave both, and give the owner these commands instead. For stacked
+   waves, run the last one for each wave's branch:
 
    ```bash
    git -C "<main checkout>" -c status.showUntrackedFiles=normal worktree remove "<worktree>"
@@ -65,15 +71,19 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
   `git worktree remove --force` or `git branch -D`. Leave changes in the main
   checkout as they are.
 
-**If another wave follows** and its outline is approved, build it once this one has
-landed. First change its status to `Status: approved <date>`, and commit only that.
-
 ## Keep
 
-Say where the branch and the worktree are. If another wave follows, it waits until
-this one lands.
+Say where the branch and the worktree are.
 
 ## A pull request
 
 Only when the owner asks for one. Push the branch, open the pull request, and leave
 the worktree in place.
+
+## The next wave
+
+If another wave follows, build it now, with the `emce-toolbox:build` skill. After a
+merge, it starts from the base branch. Otherwise, it is stacked on this one.
+
+It waits only while its outline is a draft. When the owner approves that, first
+change its status to `Status: approved <date>`, and commit only that.

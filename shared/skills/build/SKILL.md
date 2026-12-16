@@ -30,8 +30,13 @@ lines.
    status must be `approved` or `dive in`. Otherwise stop, and ask the owner
    whether it is approved. For an outline, read too the main file on its `Spec:`
    line and each file on its `Relies on:` list, and no other part of the spec.
-3. If the session is already in a worktree, find the branch the worktree started
-   from. This lists the local branches at its commit:
+3. If this wave is stacked on the one before it, stay in that wave's worktree, and
+   make this wave's branch there with this step's last command. The ledger's `Base:`
+   is the earlier wave's branch, and its `Worktree:` is what the earlier ledger says.
+   Go on at step 5.
+
+   Otherwise, if the session is already in a worktree, find the branch the worktree
+   started from. This lists the local branches at its commit:
 
    ```bash
    {{in-worktree}}git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads/
@@ -216,8 +221,14 @@ Stop only for:
    the spec's main file and every part. On this branch, drop from the spec what
    only the waves before this one used, and write the next wave's outline in
    `docs/build/outlines/`, as the contract says. Commit them, and have the outline
-   reviewed.
-4. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.
-5. Add the `Finished:` line.
-6. Read `${CLAUDE_PLUGIN_ROOT}/steps/landing.md`. Send the report and its question
+   reviewed. Then change its status line as the contract says, and commit that.
+4. In an autonomous run, such as one whose spec reads `Status: dive in`, don't stop
+   for the owner between waves. Once the next wave's outline is no longer a draft,
+   add the `Finished:` line, and build that wave from Start, stacked on this one.
+   What the `emce-toolbox:brainstorm` skill lists when it hands over a spec goes in
+   the new ledger for that outline, as `Ruling:` lines. The steps below wait for the
+   last wave, or for an outline that stays a draft.
+5. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.
+6. Add the `Finished:` line.
+7. Read `${CLAUDE_PLUGIN_ROOT}/steps/landing.md`. Send the report and its question
    as one message.

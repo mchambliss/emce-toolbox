@@ -165,10 +165,10 @@ that says what is missing.
 |---|---|
 | A new feature or a big idea | The session asks questions, offers approaches and writes a spec for you to approve |
 | The same, ending "just dive in" | No questions and no approval: a short spec, then the build |
-| The same, as an autonomous run | No questions and no approval: a full spec and its reviews, then the build |
+| The same, as an autonomous run | No questions and no approval: a full spec and its reviews, then the build. A large one is built in waves, each on its own branch, and you get one report at the end |
 | A small change | It makes it, runs the checks and commits |
 | Help with a bug or a failing test | It finds the cause before it fixes anything |
-| An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? |
+| An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? Approving a spec in waves approves them all, so the next wave starts after either answer |
 | Tests or CI | It surveys the project and proposes what it needs |
 | A review by Gemini or Claude | The review, with each finding checked |
 | A plan for parallel sessions | It writes a spec cut into streams, for you to approve, and ends the session there |
