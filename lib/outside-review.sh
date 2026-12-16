@@ -48,42 +48,42 @@ sandbox_check() {
   fi
 }
 
-# one_object <json file>: whether it holds one JSON object, and nothing else.
+# one_object <reply>: whether it is one JSON object, and nothing else.
 one_object() {
-  jq -se 'length == 1 and (.[0] | type == "object")' "$1" > /dev/null 2>&1
+  printf '%s\n' "$1" | jq -se 'length == 1 and (.[0] | type == "object")' > /dev/null 2>&1
 }
 
-# reply_error <json file> <jq filter>: prints the first line of the error that
-# the filter finds in the JSON, or else the log's last line.
+# reply_error <reply> <jq filter>: prints the first line of the error that the
+# filter finds in the JSON, or else the log's last line.
 reply_error() {
   local error=""
-  ! one_object "$1" || error=$(jq -r "$2 | strings" "$1" | head -n 1)
+  ! one_object "$1" || error=$(printf '%s\n' "$1" | jq -r "$2 | strings" | head -n 1)
   [ -n "$error" ] || error=$(last_line < "$LOG")
   printf '%s\n' "$error"
 }
 
-# reply_ran <json file> <error>: fails unless the reviewer exited 0 and printed
+# reply_ran <reply> <error>: fails unless the reviewer exited 0 and printed
 # one JSON object.
 reply_ran() {
   [ "$EXITED" -eq 0 ] || result "fail $REVIEWER exited $EXITED: $2"
   one_object "$1" || result "fail bad $REVIEWER output: not JSON"
 }
 
-# reply_take <json file> <conversation> <review> <jq filter>: ends the run with
+# reply_take <reply> <conversation> <review> <jq filter>: ends the run with
 # the conversation and the review in those fields, or fails. The filter finds the
 # names of what the reviewer was refused.
 reply_take() {
   local id denied
-  id=$(jq -r ".$2 | strings" "$1")
+  id=$(printf '%s\n' "$1" | jq -r ".$2 | strings")
   [ -n "$id" ] || result "fail bad $REVIEWER output: no $2"
   [ -z "$RESUME" ] || [ "$id" = "$RESUME" ] || result "fail conversation $RESUME not resumed: got $id"
-  if ! jq -e ".$3"' | strings | test("\\S")' "$1" > /dev/null 2>&1; then
-    denied=$(jq -r "[$4"' | strings | select(test("\\S"))]
-      | reduce .[] as $a ([]; if index([$a]) then . else . + [$a] end) | join(", ")' "$1" 2> /dev/null)
+  if ! printf '%s\n' "$1" | jq -e ".$3"' | strings | test("\\S")' > /dev/null 2>&1; then
+    denied=$(printf '%s\n' "$1" | jq -r "[$4"' | strings | select(test("\\S"))]
+      | reduce .[] as $a ([]; if index([$a]) then . else . + [$a] end) | join(", ")' 2> /dev/null)
     [ -z "$denied" ] || result "fail denied $denied"
     result "fail empty review"
   fi
-  jq -r ".$3" "$1" >&3 2> /dev/null || result "fail cannot read or write $OUT"
+  printf '%s\n' "$1" | jq -r ".$3" >&3 2> /dev/null || result "fail cannot read or write $OUT"
   result "ok conversation=$id"
 }
 

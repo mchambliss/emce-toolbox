@@ -20,7 +20,8 @@ unset ANTHROPIC_API_KEY
 # read nothing in the home folder but the working tree and the git common
 # directory, and may write to neither, nor to the git directory.
 # The ask rule refuses only what runs outside the sandbox, such as a command that
-# managed settings exclude from it.
+# managed settings exclude from it. Background commands are off, since one that
+# ends after the review starts another turn.
 claude_settings() {
   local own_git="" path
   [ -z "$COMMON" ] || own_git=$(git rev-parse --path-format=absolute --git-dir 2> /dev/null)
@@ -44,7 +45,10 @@ claude_settings() {
         },
         network: {allowedDomains: []}
       },
-      env: {GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1"}
+      env: {
+        CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
+        GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1"
+      }
     }') || result "fail cannot write claude's settings"
 }
 
@@ -91,7 +95,7 @@ reviewer_run() {
   # In the background, so that a signal ends the wait at once.
   claude -p --model opus --effort xhigh --safe-mode --restricted --strict-mcp-config \
     --permission-mode dontAsk --permission-prompts none --tools "Read,Glob,Grep,Bash" \
-    --output-format json --settings "$SETTINGS" ${extra[@]+"${extra[@]}"} < "$1" &
+    --output-format json --verbose --settings "$SETTINGS" ${extra[@]+"${extra[@]}"} < "$1" &
   CLAUDE=$!
   wait "$CLAUDE"
   code=$?
@@ -99,12 +103,24 @@ reviewer_run() {
   return "$code"
 }
 
+# claude_reply <json file>: prints one result for the whole run: a failed turn's,
+# or else the last turn's, with every turn's reply. Only --verbose puts the earlier
+# turns in the file.
+claude_reply() {
+  jq -sc '[flatten(1)[] | objects | select(.type == "result")]
+    | map(select(.is_error != false))[0]
+      // (map(.result | strings | select(test("\\S"))) as $replies
+        | last // empty | .result = ($replies | join("\n\n")))' "$1" 2> /dev/null
+}
+
 reviewer_reply() {
-  local error
-  error=$(reply_error "$1" '[.result, (.errors | arrays[])] | map(strings | select(test("\\S")))[0]')
-  reply_ran "$1" "$error"
-  jq -e '.is_error == false' "$1" > /dev/null || result "fail claude reported an error: $error"
-  reply_take "$1" session_id result '.permission_denials | arrays[] | objects | .tool_name'
+  local reply error
+  reply=$(claude_reply "$1")
+  error=$(reply_error "$reply" '[.result, (.errors | arrays[])] | map(strings | select(test("\\S")))[0]')
+  reply_ran "$reply" "$error"
+  printf '%s\n' "$reply" | jq -e '.is_error == false' > /dev/null ||
+    result "fail claude reported an error: $error"
+  reply_take "$reply" session_id result '.permission_denials | arrays[] | objects | .tool_name'
 }
 
 outside_review "$@"
