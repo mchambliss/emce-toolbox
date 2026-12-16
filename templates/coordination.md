@@ -6,10 +6,11 @@ the owner made it. Where it differs from a skill or steps file, follow this file
 
 ## Owner decisions
 
-- <date>: wave <n>, its cut and its seam outlines are approved. So is each
-  stream's merge into `main`, made as the rules below say, and the coordinator's
-  approval of each outline that passes review and stays in its stream's scope.
-  Pushing isn't.
+- <date>: the plan is approved, with every wave's cut and its seam outlines. So is
+  each stream's merge into `main`, made as the rules below say, and the
+  coordinator's approval of each outline that passes review and stays in its
+  stream's scope. Pushing isn't.
+- <date>: the owner sees <a wave or stream> first. Until then, <what waits>.
 
 ## Streams
 

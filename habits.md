@@ -15,5 +15,5 @@ isn't proof: look at its diff.
 claim carries weight in a decision, search the web for it, or check the
 installed source or the thing itself. This covers versions, APIs,
 platform capabilities, limits, prices, and any "that isn't possible".
-Say where you checked. If you can't verify a claim, say so. Check
-agents' reports the same way.
+Say where you checked, or that you couldn't. Check agents' reports the
+same way.

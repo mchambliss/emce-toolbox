@@ -137,8 +137,8 @@ Then trust the plugin's three hooks in the desktop app's Settings, under Hooks, 
 with `/hooks` in the CLI. Untrusted hooks give a session no startup text. Start a
 session. Ask it to run `review-check claude`. Until the rules are installed
 it fails, with the command that installs them for this install: run that command in
-a shell, not in the session. Its path holds a hash, so it can't be given here. Codex
-loads rules when a session starts, so later sessions use them.
+a shell, not in the session. Its path holds the plugin's version, so it can't be given
+here. Codex loads rules when a session starts, so later sessions use them.
 
 To update it:
 
@@ -148,7 +148,7 @@ codex plugin add emce-toolbox@emce-toolbox
 ```
 
 Then trust the hooks again: a new version changes their hash. Install the rules again
-only when `review-check` names a rule that the new version added.
+too, as above: they name the plugin's scripts by a path that holds its version.
 
 Parallel sessions run as chats in the desktop app, and only there. At kickoff the
 coordinator asks for leave to create the streams' chats and message them.
@@ -168,7 +168,7 @@ that says what is missing.
 | The same, as an autonomous run | No questions and no approval: a full spec and its reviews, then the build |
 | A small change | It makes it, runs the checks and commits |
 | Help with a bug or a failing test | It finds the cause before it fixes anything |
-| An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? |
+| An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? A spec in waves is built straight through, each wave on its own branch, with one report and one question at the end. Say so if you want to see a wave first |
 | Tests or CI | It surveys the project and proposes what it needs |
 | A review by Gemini or Claude | The review, with each finding checked |
 | A plan for parallel sessions | It writes a spec cut into streams, for you to approve, and ends the session there |
@@ -178,8 +178,8 @@ that says what is missing.
 - The last three happen only when you ask. They are never offered.
 - It commits without asking. It asks before it merges into the main branch or
   pushes, and opens a pull request only when you ask. In parallel sessions, your go at
-  the start of each wave covers the merges, and lets the coordinator approve the
-  outlines that streams write.
+  the start covers the merges of every wave, and lets the coordinator approve the
+  outlines that streams write. Say so if you want to see a wave or a stream first.
 - Specs are in `docs/specs/`. A build keeps its progress in `.toolbox/`, which git
   ignores, so it survives a compaction and another session can go on with it. Start
   that session in the main checkout: from another worktree it won't find the build.

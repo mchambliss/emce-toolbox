@@ -30,8 +30,10 @@ Beside the design, it holds:
   same commands, names the stream that sets it up, which merges first;
 - puts every requirement in exactly one stream.
 
-Approving the cut approves its seam outlines too, so their status lines change
-with it.
+Approving the plan approves every wave's cut, each with its seam outlines. A later
+cut that goes beyond the spec, has a `critical` open after its review, or is one
+the owner asked to see first waits until they approve it. A seam outline's status
+line changes once its cut is approved.
 
 **At a pause,** once every stream has merged, the wave has landed, and the spec
 drops what only landed waves used, by the spec contract. The wave's summary takes

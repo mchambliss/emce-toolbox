@@ -30,8 +30,13 @@ lines.
    status must be `approved` or `dive in`. Otherwise stop, and ask the owner
    whether it is approved. For an outline, read too the main file on its `Spec:`
    line and each file on its `Relies on:` list, and no other part of the spec.
-3. If the session is already in a worktree, find the branch the worktree started
-   from. This lists the local branches at its commit:
+3. If this wave is stacked on the one before it, stay in that wave's worktree, and
+   make this wave's branch there with this step's last command. The ledger's `Base:`
+   is the earlier wave's branch, and its `Worktree:` is what the earlier ledger says.
+   Go on at step 5.
+
+   Otherwise, if the session is already in a worktree, find the branch the worktree
+   started from. This lists the local branches at its commit:
 
    ```bash
    git for-each-ref --points-at HEAD --format='%(refname:short)' refs/heads/
@@ -216,8 +221,13 @@ Stop only for:
    the spec's main file and every part. On this branch, drop from the spec what
    only the waves before this one used, and write the next wave's outline in
    `docs/build/outlines/`, as the contract says. Commit them, and have the outline
-   reviewed.
+   reviewed. Then change its status line as the contract says, and commit that.
 4. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.
-5. Add the `Finished:` line.
-6. Read `${CLAUDE_PLUGIN_ROOT}/steps/landing.md`. Send the report and its question
+5. If another wave follows and its outline is no longer a draft, go on without the
+   owner. Save the report as `report.md`, beside the ledger, and build that wave from
+   Start, stacked on this one. Add this ledger's `Finished:` line only once the new
+   wave's ledger is there, so that another session always finds the build. The steps
+   below wait for the last wave, or for an outline that stays a draft.
+6. Add the `Finished:` line.
+7. Read `${CLAUDE_PLUGIN_ROOT}/steps/landing.md`. Send the report and its question
    as one message.
