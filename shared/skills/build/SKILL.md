@@ -222,13 +222,12 @@ Stop only for:
    only the waves before this one used, and write the next wave's outline in
    `docs/build/outlines/`, as the contract says. Commit them, and have the outline
    reviewed. Then change its status line as the contract says, and commit that.
-4. In an autonomous run, such as one whose spec reads `Status: dive in`, don't stop
-   for the owner between waves. Once the next wave's outline is no longer a draft,
-   add the `Finished:` line, and build that wave from Start, stacked on this one.
-   What the `emce-toolbox:brainstorm` skill lists when it hands over a spec goes in
-   the new ledger for that outline, as `Ruling:` lines. The steps below wait for the
-   last wave, or for an outline that stays a draft.
-5. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.
+4. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.
+5. If another wave follows and its outline is no longer a draft, go on without the
+   owner. Save the report as `report.md`, beside the ledger, and build that wave from
+   Start, stacked on this one. Add this ledger's `Finished:` line only once the new
+   wave's ledger is there, so that another session always finds the build. The steps
+   below wait for the last wave, or for an outline that stays a draft.
 6. Add the `Finished:` line.
 7. Read `${CLAUDE_PLUGIN_ROOT}/steps/landing.md`. Send the report and its question
    as one message.

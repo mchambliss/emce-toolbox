@@ -1,8 +1,7 @@
 # Landing
 
 Ask one question: merge into the base branch now, or keep the branch? If another
-wave follows, say that it starts after either answer. Ask whether its outline is
-approved only when that is still a draft.
+wave follows, its outline is still a draft: say why, and ask whether it is approved.
 
 The ledger, `.toolbox/*/progress.md` in the worktree, has the base branch, and
 whether this build made the worktree.
@@ -82,8 +81,6 @@ the worktree in place.
 
 ## The next wave
 
-If another wave follows, build it now, with the `emce-toolbox:build` skill. After a
+Once the owner approves its outline, change the status to `Status: approved <date>`,
+and commit only that. Then build it with the `emce-toolbox:build` skill. After a
 merge, it starts from the base branch. Otherwise, it is stacked on this one.
-
-It waits only while its outline is a draft. When the owner approves that, first
-change its status to `Status: approved <date>`, and commit only that.

@@ -62,6 +62,5 @@ plan, read `${CLAUDE_PLUGIN_ROOT}/contracts/streams.md` beside it.
 **When the owner asks for an autonomous run,** don't wait for them. Make the
 choices in steps 2 and 4 yourself, and skip step 8: its list goes in the ledger
 as `Ruling:` lines. Once step 7 leaves no `critical` open, do step 9 with
-`Status: dive in <date>`. Larger work still gets its waves: the build goes from one
-to the next without the owner. If you can't tell whose approval they mean, ask
-before you start.
+`Status: dive in <date>`. Larger work still gets its waves. If you can't tell whose
+approval they mean, ask before you start.
