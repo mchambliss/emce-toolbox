@@ -186,17 +186,18 @@ reviewer_run() {
 }
 
 reviewer_reply() {
-  local error status
-  error=$(reply_error "$1" .error)
+  local reply error status
+  reply=$(cat "$1")
+  error=$(reply_error "$reply" .error)
   if printf '%s\n' "$error" | grep -qiE 'authentication required|sign in' \
     || grep -qiE 'authentication required|sign in' "$LOG" 2> /dev/null; then
     result "fail not signed in to agy: run agy"
   fi
-  reply_ran "$1" "$error"
-  status=$(jq -r '.status | tostring' "$1")
+  reply_ran "$reply" "$error"
+  status=$(printf '%s\n' "$reply" | jq -r '.status | tostring')
   [ "$status" = SUCCESS ] || result "fail agy exited $status: $error"
   # A denied action in the main agent ends the run with an empty review.
-  reply_take "$1" conversation_id response '.denied_actions | arrays[] | objects | .action'
+  reply_take "$reply" conversation_id response '.denied_actions | arrays[] | objects | .action'
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
