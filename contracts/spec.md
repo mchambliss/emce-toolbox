@@ -10,6 +10,12 @@ the design or the shape.
 | Medium: up to about 12 tasks | The full form |
 | Larger | The full form, built in waves |
 
+**One branch, one review.** A build has one branch, and its review reads in full
+every test file the build adds or changes. Keep each build, and so each wave, small
+enough for that, counting the whole length of each file. Work too big for it is
+Larger, however few its tasks, as work across several subsystems often is. Never
+put it on one branch to save a wave.
+
 **Waves.** The spec covers the whole design and says roughly what each wave
 builds. A wave that one session builds is at most Medium. Only the next wave has
 a full outline, or, in a parallel plan the owner asked for, a full cut into
@@ -55,7 +61,8 @@ Every wave's outline:
 
 **Once waves have landed,** and before the next wave's outline is written, the
 spec drops what only landed waves used. A wave has landed once its every build
-has. A file that an open build relies on never leaves.
+has, or once the next wave is stacked on it. A file that an open build relies on
+never leaves.
 
 - A summary in the main file replaces a landed wave's cut, or sums up its
   outline.
@@ -70,8 +77,14 @@ landed yet, so what it relies on stays until the next Finish.
 
 **Status lines.** A spec starts at `Status: draft`. It reads
 `Status: approved <date>` once the owner approves it, or `Status: dive in <date>`
-when the owner waived approval. A wave's outline has a status line of its own.
-Approving the spec approves the first wave's outline too, so both lines change.
+when the owner waived approval. Either one covers the whole plan, every wave of it.
+A wave's outline has a status line of its own. When one session builds the waves:
+
+- the first wave's changes with the spec's;
+- a later wave's changes to the spec's words, with that day's date, once its review
+  leaves no `critical` open. Its author changes it, without asking the owner;
+- one that goes beyond the spec, has a `critical` open, or is one the owner asked to
+  see first stays at `draft` until they approve it.
 
 **Small:** status, what, why, the decisions, the outside facts and the build
 outline.
