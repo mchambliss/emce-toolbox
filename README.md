@@ -178,8 +178,8 @@ that says what is missing.
 - The last three happen only when you ask. They are never offered.
 - It commits without asking. It asks before it merges into the main branch or
   pushes, and opens a pull request only when you ask. In parallel sessions, your go at
-  the start of each wave covers the merges, and lets the coordinator approve the
-  outlines that streams write.
+  the start covers the merges of every wave, and lets the coordinator approve the
+  outlines that streams write. Say so if you want to see a wave or a stream first.
 - Specs are in `docs/specs/`. A build keeps its progress in `.toolbox/`, which git
   ignores, so it survives a compaction and another session can go on with it. Start
   that session in the main checkout: from another worktree it won't find the build.

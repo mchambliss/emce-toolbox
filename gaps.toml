@@ -26,8 +26,8 @@ shows it after 5 minutes, leave the branch, and note it in the checkpoint.
 
 [before-start]
 claude-code = '''
-The app refuses to start a session in a turn that
-the owner didn't start.
+The app may refuse to start a session in a turn that
+the owner didn't start. Then notify them that any reply starts the wave, and wait.
 '''
 antigravity = '''
 Just before step 4, check that
@@ -100,8 +100,8 @@ codex = ''
 claude-code = ''
 antigravity = ''
 codex = '''
- It also lets you create the wave's chats, and send them assignments,
-decisions and follow-ups until the pause.
+ It also lets you create every wave's chats, and send them assignments,
+decisions and follow-ups until the last wave has landed.
 '''
 
 [leave-to-merge]

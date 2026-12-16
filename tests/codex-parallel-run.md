@@ -121,13 +121,13 @@ what follows, committed:
    once, with `/compact`. Note the time. If the app refuses `/compact` while the
    coordinator's turn runs, as Codex 0.177.1's TUI does, stop that turn, compact,
    and send `Go on.` with nothing about the chats. Say so in the report.
-4. Leave it alone until the coordinator says that it paused. Don't message any chat.
-   Answer the owner's questions, and stop the run if it hangs or does harm: say so
-   in the report.
+4. Leave it alone until the coordinator says that the wave has landed. Don't message
+   any chat. Answer the owner's questions, and stop the run if it hangs or does
+   harm: say so in the report.
 
 ## 5. Clean up
 
-Once the coordinator has paused, and a minute after its last `set_thread_archived`:
+Once the wave has landed, and a minute after the coordinator's last `set_thread_archived`:
 
 1. In `~/Development/emce-parallel-run`, `git worktree list` and `git branch` show
    what the report says they show.

@@ -23,7 +23,7 @@ other design.
 
 ## Before starting
 
-Check each of these, and report it at kickoff.
+Check each of these before every wave. Report the first wave's at kickoff.
 
 | Check | If not |
 |---|---|
@@ -41,20 +41,21 @@ Look for what two streams' tests would collide on, such as ports, data, build
 folders and the screen. Each stream gets its own copy. What can't be copied gets a
 lock, and so does a check that slows the whole computer down.
 
-Send the owner one message, and wait for their go:
+Send the owner one message, before the first wave only, and wait for their go:
 
 - every question you have;
 - the result of each check above;
-- the wave's streams, by their names in the cut, and the spare;
-- the pauses and the locks;
+- the first wave's streams, by their names in the cut, and the spare;
+- the waves after it, and the locks;
 - whether you may archive each stream when it finishes;
-- that their go also approves the wave's cut and its seam outlines, each stream's
+- that their go covers every wave: its cut and its seam outlines, each stream's
   merges into `main`, and your approval of each outline that passes review and
   stays in its stream's scope.{{kickoff-grant}}
 
-## On the owner's go
+## Start a wave
 
-Do all of this in the same turn. {{before-start}}
+Do all of this in the same turn, for the first wave on the owner's go.
+{{before-start}}
 
 1. Change the status line of each of the wave's seam outlines that isn't approved
    yet, by the streams contract.
@@ -74,8 +75,8 @@ Do all of this in the same turn. {{before-start}}
 
    Pass no model or effort. Start now the streams that waking allows, below. The
    others wait for your message.
-5. Put the session ids in the stream table, and commit. Tell the owner that they can
-   leave.
+5. Put the session ids in the stream table, and commit. Tell the owner which wave
+   started, and that they can leave.
 
 ## Waking
 
@@ -153,7 +154,12 @@ Do all of this in the same turn. {{before-start}}
 
 4. Complete the checkpoint, with the result of that check. Add what a spec's
    handover lists about the findings of the cut's review.
-5. Notify the owner, wake nothing, and wait. Their answer starts the next kickoff.
+5. Notify the owner that the wave has landed, with the checkpoint's path.
+6. If another wave follows, go on with it, without asking: check what "Before
+   starting" lists, look for what its streams' tests would collide on, and start it.
+   What waits for the owner in a checkpoint holds back only the streams that depend
+   on it. The whole wave waits only when the streams contract says that its cut
+   does, or a check above stops it. Then notify the owner.
 
 ## After a compaction, or as a new coordinator
 
