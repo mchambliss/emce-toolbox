@@ -411,6 +411,14 @@ test_each_full_check_reads_its_steps() {
   gs_says "$GS_PARALLEL" '## At a pause' '2. If another wave' '`full-check.md`' "a pause"
 }
 
+# Finish records where the full check ran, in a line the ledger has, and landing
+# reads that line, so that it runs the check only on code it hasn't run on.
+test_finish_and_landing_share_the_checked_line() {
+  grep -qx 'Checked: <full commit>' "$GS_LEDGER_CONTRACT" || _fail "the ledger has no Checked line"
+  gs_says "$GS_BUILD" '## Finish' '3. If another wave' 'add the `Checked:` line' "Finish"
+  gs_says "$GS_LANDING" '2. Take in' '4. Check that' 'has a `Checked:` line' "landing"
+}
+
 test_scripts_read_the_ledger_the_skill_describes() {
   local out prompt
   gs_start || return 1

@@ -138,12 +138,11 @@ Do all of this in the same turn, for the first wave on the owner's go.
 ## At a pause
 
 1. When every stream has merged, ask one with nothing left to do, such as the spare,
-   to run the project's full check on `main`. It runs it in its own worktree, once
-   it has taken what is new on `main` by its Start rule, as `full-check.md`, from
-   this file's folder, says. Give it that file's full path, and the commit the
-   wave started from, which the coordination doc gives. A fix for a failure the
-   wave made is a follow-up, and the full check runs again after it. Once none is
-   left, archive each stream that is still open, the spare too, as above.
+   to run the project's full check on `main`, as `full-check.md`, from this file's
+   folder, says. Give it that file's full path, and the commit the wave started
+   from, which the coordination doc gives. A fix for a failure the wave made is a
+   follow-up, and the full check runs again after it. Once none is left, archive
+   each stream that is still open, the spare too, as above.
 2. If another wave follows, drop from the spec what only landed waves used, by
    the streams contract. First move out of the cut anything a later wave still
    needs, such as a shared rule or a hazard a stream found.

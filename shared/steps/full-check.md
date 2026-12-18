@@ -1,6 +1,8 @@
 # The full check
 
-Run it once everything is committed and no agent is running.
+Run it once everything is committed and no agent is running. At a pause, you're a
+stream: run it in your own worktree, and before each run take what is new on
+`main` by your Start rule.
 
 1. Send its output to a log, and read only what failed:
 

@@ -199,7 +199,8 @@ Stop only for:
    `<prompt>` is the path this command prints, and `<folder>` its folder. When the
    fix changes an earlier wave's code, give the builder that wave's outline, and
    add `--spec` with it to this command. {{reviewer-effort}} Handle its findings
-   as in step 4 of "After each report". Then run the full check again.
+   as in step 4 of "After each report". Then run the full check again. Once a run
+   finds no failure without a `Ruling:` line, add the `Checked:` line.
 
    ```bash
    {{in-worktree}}review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
@@ -208,7 +209,7 @@ Stop only for:
    This prompt replaces the branch review's, whose review is over by then.
 3. If another wave follows, read `${CLAUDE_PLUGIN_ROOT}/contracts/spec.md`, then
    the spec's main file and every part. On this branch, drop from the spec what
-   only the waves before this one used, and write the next wave's outline in
+   only landed waves used, and write the next wave's outline in
    `docs/build/outlines/`, as the contract says. Commit them, and have the outline
    reviewed. Then change its status line as the contract says, and commit that.
 4. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.

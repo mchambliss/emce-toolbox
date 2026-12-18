@@ -61,8 +61,8 @@ Every wave's outline:
 
 **Once waves have landed,** and before the next wave's outline is written, the
 spec drops what only landed waves used. A wave has landed once its every build
-has, or once the next wave is stacked on it. A file that an open build relies on
-never leaves.
+has. Stacked waves land together. A file that an open build relies on never
+leaves.
 
 - A summary in the main file replaces a landed wave's cut, or sums up its
   outline.
@@ -72,8 +72,7 @@ never leaves.
   the code hold the rest.
 
 In a parallel build, the coordinator does this at a pause. In one session, the
-lead does it at Finish, for the waves before this one. This wave's build hasn't
-landed yet, so what it relies on stays until the next Finish.
+lead does it at Finish, when another wave follows.
 
 **Status lines.** A spec starts at `Status: draft`. It reads
 `Status: approved <date>` once the owner approves it, or `Status: dive in <date>`
