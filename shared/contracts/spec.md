@@ -113,6 +113,8 @@ outline.
 - A table's cell, here and in an outline, holds a phrase or a few sentences,
   never paragraphs.
 - A plan that breaks the standard is a shortcut.
+- A spec never orders the project's full check for a task, a group, a stream or
+  a wave. The build runs it once, on the code that lands.
 - Independent subsystems get specs of their own.
 
 **Outside facts** are a table: the fact, a link or command that shows it, and

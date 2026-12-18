@@ -1,6 +1,6 @@
 # Tests that run the git commands written in skills/build/SKILL.md,
-# steps/landing.md, steps/parallel.md and templates/coordination.md, to show that
-# they lose no work,
+# steps/full-check.md, steps/landing.md, steps/parallel.md and
+# templates/coordination.md, to show that they lose no work,
 # and the review commands written in steps/review.md, steps/codex.md, steps/gemini.md,
 # skills/build/SKILL.md, steps/parallel.md and templates/coordination.md.
 # Sourced by tests/emce-toolbox.test.sh.
@@ -9,6 +9,7 @@
 gs_use() {
   GS_PLUGIN=$1
   GS_BUILD="$1/skills/build/SKILL.md"
+  GS_FULL_CHECK="$1/steps/full-check.md"
   GS_LEDGER_CONTRACT="$1/contracts/ledger.md"
   GS_LANDING="$1/steps/landing.md"
   GS_REVIEW="$1/steps/review.md"
@@ -369,14 +370,45 @@ test_worktree_never_replaces_a_branch() {
   assert_eq "$before" "$(git -C "$GS_REPO" rev-parse thing)" "the earlier build's branch"
 }
 
-test_full_check_runs_in_the_worktree() {
-  local command
+# The full check runs in the worktree, and its log leaves nothing for git to show.
+gs_full_check_runs_in_the_worktree() {
   gs_start || return 1
-  command=$(gs_command "$GS_BUILD" "${GS_CD}<full check>") || return 1
-  gs_work "$command" 'full check' pwd name thing
+  gs_work "$(gs_commands "$GS_FULL_CHECK" '1. Send its output' '2. Sort')" 'full check' pwd
   assert_exit 0 "$GS_RC"
-  assert_eq "$GS_TREE" "$(cat "$GS_TREE/.toolbox/thing/checks.log")" "where the full check ran"
+  assert_eq "$GS_TREE" "$(cat "$GS_TREE/.toolbox/checks.log")" "where the full check ran"
+  assert_eq "" "$(git -C "$GS_TREE" status --short --untracked-files=normal)" "the worktree's status with the log"
 }
+
+test_full_check_runs_in_the_worktree() { gs_full_check_runs_in_the_worktree; }
+test_antigravity_full_check_runs_in_the_worktree() { gs_antigravity gs_full_check_runs_in_the_worktree; }
+test_codex_full_check_runs_in_the_worktree() { gs_codex gs_full_check_runs_in_the_worktree; }
+
+# A failure that isn't the plan's runs again on the commit the plan started from,
+# even after the base moved, in a worktree that leaves the build's as it was.
+gs_failure_runs_where_the_plan_started() {
+  local start tip
+  gs_start || return 1
+  start=$(git -C "$GS_REPO" rev-parse main)
+  printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
+  tip=$(git -C "$GS_TREE" rev-parse HEAD)
+  gs_move_base || return 1
+  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}git merge-base")" base main
+  assert_eq "$start"$'\n' "$GS_OUT" "the commit the plan started from"
+  gs_work "$(gs_command "$GS_FULL_CHECK" "${GS_CD}git worktree add")" commit "$start"
+  assert_exit 0 "$GS_RC"
+  assert_eq "$start" "$(git -C "$GS_TREE/.toolbox/base" rev-parse HEAD)" "the commit the check runs on"
+  [ ! -e "$GS_TREE/.toolbox/base/built" ] || _fail "the plan's work is where the check runs"
+  assert_eq "" "$(git -C "$GS_TREE" status --short --untracked-files=normal)" "the build's worktree with the other"
+  gs_work "$(gs_command "$GS_FULL_CHECK" "${GS_CD}git -c status.showUntrackedFiles=normal worktree remove")"
+  assert_exit 0 "$GS_RC"
+  [ ! -e "$GS_TREE/.toolbox/base" ] || _fail "the other worktree is still there"
+  case $(git -C "$GS_REPO" worktree list) in *.toolbox/base*) _fail "git still lists the other worktree" ;; esac
+  assert_eq "$tip" "$(git -C "$GS_TREE" rev-parse HEAD)" "the build's tip"
+}
+
+test_failure_runs_where_the_plan_started() { gs_failure_runs_where_the_plan_started; }
+test_antigravity_failure_runs_where_the_plan_started() { gs_antigravity gs_failure_runs_where_the_plan_started; }
+test_codex_failure_runs_where_the_plan_started() { gs_codex gs_failure_runs_where_the_plan_started; }
 
 test_scripts_read_the_ledger_the_skill_describes() {
   local out prompt
@@ -1194,7 +1226,7 @@ gs_strays() {
 test_antigravity_commands_go_to_the_worktree() {
   local file commands="" exceptions
   gs_use "$ANTIGRAVITY"
-  for file in "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW" "$GS_CODEX"; do
+  for file in "$GS_BUILD" "$GS_FULL_CHECK" "$GS_LANDING" "$GS_REVIEW" "$GS_CODEX"; do
     commands+=$(gs_text_commands "$file")$'\n'
   done
   assert_contains "$commands" $'\ncd "<worktree>" && git rebase "<base>"\n' "commands in blocks"
@@ -1210,7 +1242,7 @@ review-prep
 review-check
 review-check codex
 claude-review'
-  assert_eq "" "$(gs_strays "$exceptions" "$GS_BUILD" "$GS_LANDING" "$GS_REVIEW" "$GS_CODEX")" \
+  assert_eq "" "$(gs_strays "$exceptions" "$GS_BUILD" "$GS_FULL_CHECK" "$GS_LANDING" "$GS_REVIEW" "$GS_CODEX")" \
     "commands that don't go to the worktree"
 }
 

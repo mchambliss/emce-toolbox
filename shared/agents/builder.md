@@ -16,8 +16,7 @@ the group of tasks you're given, or fix the findings.
   allow it leaves you blocked.
 - Build only what you're given. Put any other idea in your report.
 - Run the checks the outline gives for your tasks, and the tests for the code
-  you changed. Run the full check only when your change reaches code that much
-  of the project uses: the build runs it once at the end.
+  you changed. Never run the full check: the build runs it once, at the end.
 - Commit each behavior or fix by itself, with a subject that names it, before
   you start the next, even in the same file, unless you're told not to commit.
 - Others may have unfinished work in this working tree. Commit only your own

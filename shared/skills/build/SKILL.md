@@ -87,18 +87,6 @@ lines.
    {{in-worktree}}mkdir -p ".toolbox/<name>" && printf '*\n' > .toolbox/.gitignore
    ```
 
-6. Run the project's full check, unless a passing run on this code is already in
-   this conversation. Send its output to a log, and read only what failed:
-
-   ```bash
-   {{in-worktree}}<full check> > ".toolbox/<name>/checks.log" 2>&1
-   ```
-
-   Give each command of a longer check its own redirect, with `>>` after the
-   first.
-
-   For each failure that was already there, add a `Ruling:` line that says so.
-
 ## Build
 
 A group gets one `Group` line, holding what `{{in-worktree}}git rev-parse HEAD` prints, written
@@ -201,27 +189,34 @@ Stop only for:
 ## Finish
 
 1. Read `${CLAUDE_PLUGIN_ROOT}/steps/review.md` and have the branch reviewed.
-2. When the review is over, with no round running or to come and its last fixes
-   committed, run the full check once, as at Start. Fix every failure except one
-   that a `Ruling:` line recorded at Start as already failing. A check that
-   didn't exist at Start has no such line, so its failure gets fixed. Give the fix
-   to a builder, as the kind of work it is. Have the fix reviewed by one
-   `emce-toolbox:reviewer` agent, with
-   `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`, where
-   `<prompt>` is the path this command prints, and `<folder>` its folder.
+2. If another wave follows, read `${CLAUDE_PLUGIN_ROOT}/contracts/spec.md`, then
+   the spec's main file and every part. On this branch, drop from the spec what
+   only the waves before this one used, and write the next wave's outline in
+   `docs/build/outlines/`, as the contract says. Commit them, and have the outline
+   reviewed. Then change its status line as the contract says, and commit that.
+3. If no wave follows, or its outline is still a draft, the build stops here for
+   the owner, and the project's full check runs. When the branch review is over,
+   with no round running or to come, read
+   `${CLAUDE_PLUGIN_ROOT}/steps/full-check.md` and follow it. The commit the plan
+   started from is what this prints, where `<base>` is the ledger's `Base:`, or for
+   stacked waves, the first one's:
+
+   ```bash
+   {{in-worktree}}git merge-base "<base>" HEAD
+   ```
+
+   Add a `Ruling:` line for each failure that isn't the plan's. Give the fix for
+   the rest to a builder, as the kind of work it is, and run the full check again
+   once the fix is reviewed. Have it reviewed by one `emce-toolbox:reviewer` agent,
+   with `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`,
+   where `<prompt>` is the path this command prints, and `<folder>` its folder.
    {{reviewer-effort}} Handle its findings as in step 4 of "After each report".
-   Then run the full check again.
 
    ```bash
    {{in-worktree}}review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
    ```
 
    This prompt replaces the branch review's, whose review is over by then.
-3. If another wave follows, read `${CLAUDE_PLUGIN_ROOT}/contracts/spec.md`, then
-   the spec's main file and every part. On this branch, drop from the spec what
-   only the waves before this one used, and write the next wave's outline in
-   `docs/build/outlines/`, as the contract says. Commit them, and have the outline
-   reviewed. Then change its status line as the contract says, and commit that.
 4. Write the report that `${CLAUDE_PLUGIN_ROOT}/steps/closing-report.md` describes.
 5. If another wave follows and its outline is no longer a draft, go on without the
    owner. Save the report as `report.md`, beside the ledger, and build that wave from
