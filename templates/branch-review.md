@@ -62,7 +62,7 @@ Write it in this order and nothing else, in plain words:
 4. **Risks:** what isn't a defect in the diff but could go wrong once it is merged
    or running, such as a migration, configuration, callers, load, or a version or
    API that looks outdated. Give the check that would settle each. Leave out what
-   a sandbox can't do, and the full check, which runs after review.
+   a sandbox can't do, and the full check, which runs at the end.
 5. **Approach:** a clearly simpler or sounder approach than the spec's, or `None`.
    It never changes the verdict.
 6. **Tests read:** each test file the work under review adds or changes, or in a

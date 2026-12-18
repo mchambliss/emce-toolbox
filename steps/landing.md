@@ -34,7 +34,11 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
    ```
 
    - For stacked waves, add `--update-refs`, so that each wave's branch moves too.
-   - If that or step 1 changed the branch, run the full check again.
+   - Unless the ledger, for stacked waves the last one's, has a `Checked:` line
+     with the commit `<branch>` is at now, the full check hasn't run on this
+     code. Read `full-check.md`, in this file's folder, and follow it. Stop and
+     show the owner each failure the work made, and each it can't settle that no
+     `Ruling:` line names.
    - On a conflict you can't resolve with certainty, run `git rebase --abort` and
      ask the owner.
 
