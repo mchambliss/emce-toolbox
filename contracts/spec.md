@@ -10,11 +10,10 @@ the design or the shape.
 | Medium: up to about 12 tasks | The full form |
 | Larger | The full form, built in waves |
 
-**One branch, one review.** A build has one branch, and its review reads in full
-every test file the build adds or changes. Keep each build, and so each wave, small
-enough for that, counting the whole length of each file. Work too big for it is
-Larger, however few its tasks, as work across several subsystems often is. Never
-put it on one branch to save a wave.
+**One branch, one review.** A build has one branch, and one review reads all of its
+change. Keep each build, and so each wave, small enough for that. Work too big for
+it is Larger, however few its tasks, as work across several subsystems often is.
+Never put it on one branch to save a wave.
 
 **Waves.** The spec covers the whole design and says roughly what each wave
 builds. A wave that one session builds is at most Medium. Only the next wave has
