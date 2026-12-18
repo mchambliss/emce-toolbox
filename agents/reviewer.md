@@ -18,7 +18,7 @@ When the prompt names a working tree, work only there: run each command with
 **On a group or a branch**
 
 - Don't run the full check, or tests just to see them pass: the builder ran its
-  tests, and the build runs the full check once, after review.
+  tests, and the build runs the full check at the end.
 - Run the program, or one test, only to prove a suspected defect, on the input
   that breaks it.
 - Check the versions and APIs it relies on against current sources.

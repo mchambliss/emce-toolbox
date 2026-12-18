@@ -92,18 +92,6 @@ lines.
    mkdir -p ".toolbox/<name>" && printf '*\n' > .toolbox/.gitignore
    ```
 
-6. Run the project's full check, unless a passing run on this code is already in
-   this conversation. Send its output to a log, and read only what failed:
-
-   ```bash
-   <full check> > ".toolbox/<name>/checks.log" 2>&1
-   ```
-
-   Give each command of a longer check its own redirect, with `>>` after the
-   first.
-
-   For each failure that was already there, add a `Ruling:` line that says so.
-
 ## Build
 
 A group gets one `Group` line, holding what `git rev-parse HEAD` prints, written
@@ -206,16 +194,18 @@ Stop only for:
 ## Finish
 
 1. Read `../../steps/review.md` and have the branch reviewed.
-2. When the review is over, with no round running or to come and its last fixes
-   committed, run the full check once, as at Start. Fix every failure except one
-   that a `Ruling:` line recorded at Start as already failing. A check that
-   didn't exist at Start has no such line, so its failure gets fixed. Give the fix
-   to a builder, as the kind of work it is. Have the fix reviewed by one
+2. If no wave follows, the project's full check runs here. When the review is
+   over, with no round running or to come and its last fixes committed, read
+   `../../steps/full-check.md` and follow it. Add a `Ruling:` line
+   for each failure that isn't the work's, or isn't settled. Give the fix for the
+   rest to a builder, as the kind of work it is. Have the fix reviewed by one
    reviewer subagent (`<plugin>/agents/reviewer.md`), with
    `Read <prompt> and follow it. Write your report to <folder>/own-1.md.`, where
-   `<prompt>` is the path this command prints, and `<folder>` its folder.
-   Pass the effort that the Subagents rule gives the reviewer. Handle its findings as in step 4 of "After each report".
-   Then run the full check again.
+   `<prompt>` is the path this command prints, and `<folder>` its folder. When the
+   fix changes an earlier wave's code, give the builder that wave's outline, and
+   add `--spec` with it to this command. Pass the effort that the Subagents rule gives the reviewer. Handle its findings
+   as in step 4 of "After each report". Then run the full check again. Once a run
+   finds no failure without a `Ruling:` line, add the `Checked:` line.
 
    ```bash
    <plugin>/bin/review-prep branch --ledger "<ledger>" --base <commit before the fix> --part "a fix for what the full check found"
@@ -224,7 +214,7 @@ Stop only for:
    This prompt replaces the branch review's, whose review is over by then.
 3. If another wave follows, read `../../contracts/spec.md`, then
    the spec's main file and every part. On this branch, drop from the spec what
-   only the waves before this one used, and write the next wave's outline in
+   only landed waves used, and write the next wave's outline in
    `docs/build/outlines/`, as the contract says. Commit them, and have the outline
    reviewed. Then change its status line as the contract says, and commit that.
 4. Write the report that `../../steps/closing-report.md` describes.
