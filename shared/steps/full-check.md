@@ -14,18 +14,28 @@ Run it once everything is committed and no agent is running.
 
 2. Sort the failures:
 
-   - One in a check that the plan added or changed is the plan's.
-   - Run each other failing check alone, on this code. One that passes fails
-     only under load, or after another test.
-   - Run each that still fails alone on the commit the plan started from, which
-     you were given with this file. One that fails there too was failing before
-     the plan.
-   - The rest are the plan's.
+   - One in a check that the work added or changed is the work's.
+   - Run each other failing check alone, on this code. One that passes isn't
+     settled: it failed only in the full run, from load or from what another
+     test left, and the work may have caused that.
+   - Run each that still fails alone on the commit the work started from. One
+     that fails there the same way was failing before the work.
+   - The rest are the work's.
 
-   Run them on that commit in a worktree of their own. Set it up as the
-   project's docs say, and remove it after:
+   At a pause, the coordinator gives you that commit. In a build, it is what this
+   prints, where `<base>` is the branch the build lands on: the ledger's `Base:`,
+   or for stacked waves, the first one's:
+
+   ```bash
+   {{in-worktree}}git merge-base "<base>" HEAD
+   ```
+
+   Run the checks on that commit in a worktree of their own. Set it up as the one
+   you're in: as the project's docs say, with the ignored files that
+   `.worktreeinclude` names copied in. It holds nothing to keep, so remove it with
+   `--force`:
 
    ```bash
    {{in-worktree}}git worktree add --detach .toolbox/base <commit>
-   {{in-worktree}}git -c status.showUntrackedFiles=normal worktree remove .toolbox/base
+   {{in-worktree}}git -c status.showUntrackedFiles=normal worktree remove --force .toolbox/base
    ```

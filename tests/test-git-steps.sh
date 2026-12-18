@@ -371,7 +371,7 @@ test_worktree_never_replaces_a_branch() {
 }
 
 # The full check runs in the worktree, and its log leaves nothing for git to show.
-gs_full_check_runs_in_the_worktree() {
+test_full_check_runs_in_the_worktree() {
   gs_start || return 1
   gs_work "$(gs_commands "$GS_FULL_CHECK" '1. Send its output' '2. Sort')" 'full check' pwd
   assert_exit 0 "$GS_RC"
@@ -379,26 +379,24 @@ gs_full_check_runs_in_the_worktree() {
   assert_eq "" "$(git -C "$GS_TREE" status --short --untracked-files=normal)" "the worktree's status with the log"
 }
 
-test_full_check_runs_in_the_worktree() { gs_full_check_runs_in_the_worktree; }
-test_antigravity_full_check_runs_in_the_worktree() { gs_antigravity gs_full_check_runs_in_the_worktree; }
-test_codex_full_check_runs_in_the_worktree() { gs_codex gs_full_check_runs_in_the_worktree; }
-
-# A failure that isn't the plan's runs again on the commit the plan started from,
-# even after the base moved, in a worktree that leaves the build's as it was.
-gs_failure_runs_where_the_plan_started() {
+# A failure that isn't the work's runs again on the commit the work started from,
+# even after the base moved, in a worktree that leaves the build's as it was and
+# goes, with whatever its run left there.
+test_failure_runs_where_the_work_started() {
   local start tip
   gs_start || return 1
   start=$(git -C "$GS_REPO" rev-parse main)
   printf 'built\n' > "$GS_TREE/built" && gs_commit "$GS_TREE" "Task 1.1"
   tip=$(git -C "$GS_TREE" rev-parse HEAD)
   gs_move_base || return 1
-  gs_work "$(gs_command "$GS_BUILD" "${GS_CD}git merge-base")" base main
-  assert_eq "$start"$'\n' "$GS_OUT" "the commit the plan started from"
+  gs_work "$(gs_command "$GS_FULL_CHECK" "${GS_CD}git merge-base")" base main
+  assert_eq "$start"$'\n' "$GS_OUT" "the commit the work started from"
   gs_work "$(gs_command "$GS_FULL_CHECK" "${GS_CD}git worktree add")" commit "$start"
   assert_exit 0 "$GS_RC"
   assert_eq "$start" "$(git -C "$GS_TREE/.toolbox/base" rev-parse HEAD)" "the commit the check runs on"
-  [ ! -e "$GS_TREE/.toolbox/base/built" ] || _fail "the plan's work is where the check runs"
+  [ ! -e "$GS_TREE/.toolbox/base/built" ] || _fail "the work is where the check runs"
   assert_eq "" "$(git -C "$GS_TREE" status --short --untracked-files=normal)" "the build's worktree with the other"
+  printf 'left\n' > "$GS_TREE/.toolbox/base/left" && printf 'edited\n' > "$GS_TREE/.toolbox/base/shared"
   gs_work "$(gs_command "$GS_FULL_CHECK" "${GS_CD}git -c status.showUntrackedFiles=normal worktree remove")"
   assert_exit 0 "$GS_RC"
   [ ! -e "$GS_TREE/.toolbox/base" ] || _fail "the other worktree is still there"
@@ -406,9 +404,12 @@ gs_failure_runs_where_the_plan_started() {
   assert_eq "$tip" "$(git -C "$GS_TREE" rev-parse HEAD)" "the build's tip"
 }
 
-test_failure_runs_where_the_plan_started() { gs_failure_runs_where_the_plan_started; }
-test_antigravity_failure_runs_where_the_plan_started() { gs_antigravity gs_failure_runs_where_the_plan_started; }
-test_codex_failure_runs_where_the_plan_started() { gs_codex gs_failure_runs_where_the_plan_started; }
+# Each place that runs the full check sorts its failures by the same steps.
+test_each_full_check_reads_its_steps() {
+  gs_says "$GS_BUILD" '## Finish' '3. If another wave' 'steps/full-check.md' "the build's Finish"
+  gs_says "$GS_LANDING" '2. Take in' '4. Check that' '`full-check.md`' "landing"
+  gs_says "$GS_PARALLEL" '## At a pause' '2. If another wave' '`full-check.md`' "a pause"
+}
 
 test_scripts_read_the_ledger_the_skill_describes() {
   local out prompt
@@ -1441,7 +1442,7 @@ test_codex_later_stream_takes_an_earlier_ones_name() { gs_codex gs_later_stream_
 
 # Each of these runs for Antigravity and Codex too.
 for gs_test in worktree_starts_from_the_local_commit_and_is_ignored \
-  worktree_never_replaces_a_branch full_check_runs_in_the_worktree \
+  worktree_never_replaces_a_branch full_check_runs_in_the_worktree failure_runs_where_the_work_started \
   review_prep_commands_in_the_text group_review_commands_in_the_text \
   review_command_for_a_fix_after_the_full_check outside_review_commands_in_the_text \
   codex_review_commands_in_the_text own_reviewer_messages_name_the_report \

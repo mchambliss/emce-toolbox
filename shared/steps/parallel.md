@@ -137,12 +137,17 @@ Do all of this in the same turn, for the first wave on the owner's go.
 
 ## At a pause
 
-A pause starts when every stream has merged.
-
-1. If another wave follows, drop from the spec what only landed waves used, by
+1. When every stream has merged, ask one with nothing left to do, such as the spare,
+   to run the project's full check on `main`. It runs it in its own worktree, once
+   it has taken what is new on `main` by its Start rule, as `full-check.md`, from
+   this file's folder, says. Give it that file's full path, and the commit the
+   wave started from, which the coordination doc gives. A fix for a failure the
+   wave made is a follow-up, and the full check runs again after it. Once none is
+   left, archive each stream that is still open, the spare too, as above.
+2. If another wave follows, drop from the spec what only landed waves used, by
    the streams contract. First move out of the cut anything a later wave still
    needs, such as a shared rule or a hazard a stream found.
-2. If another wave follows, cut it from its sketch in the spec, by the streams
+3. If another wave follows, cut it from its sketch in the spec, by the streams
    contract, with what earlier waves built, in a part of its own. Write its seam
    outlines with it. Commit them, and have them reviewed as `review.md`, from this
    file's folder, says, with this prompt:
@@ -151,20 +156,11 @@ A pause starts when every stream has merged.
    review-prep spec --doc "<spec>" --wave <n>
    ```
 
-3. If no wave follows, or the streams contract has its cut wait for the owner, the
-   plan's run stops here, and the project's full check runs. Ask one stream with
-   nothing left to do, such as the spare, to run it on `main` as `full-check.md`,
-   from this file's folder, says. Give it that file's full path, and the commit the
-   plan started from: the one `main` was at before the plan's first merge. A fix
-   for a failure the plan made is a follow-up, and the full check runs again after
-   it.
-4. Once no follow-up is left, archive each stream that is still open, the spare
-   too, as above.
-5. Complete the checkpoint, with the result of the full check if it ran, and each
-   failure it found that the plan didn't make. Add what a spec's handover lists
+4. Complete the checkpoint, with the result of that check: each failure the wave
+   didn't make, and each it couldn't settle. Add what a spec's handover lists
    about the findings of the cut's review.
-6. Notify the owner that the wave has landed, with the checkpoint's path.
-7. If another wave follows, go on with it, without asking: check what "Before
+5. Notify the owner that the wave has landed, with the checkpoint's path.
+6. If another wave follows, go on with it, without asking: check what "Before
    starting" lists, look for what its streams' tests would collide on, and start it.
    What waits for the owner in a checkpoint holds back only the streams that depend
    on it. The whole wave waits only when the streams contract says that its cut

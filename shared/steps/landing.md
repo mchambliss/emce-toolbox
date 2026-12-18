@@ -34,8 +34,10 @@ one worked. `<main checkout>` is the first path that `git worktree list` prints.
    ```
 
    - For stacked waves, add `--update-refs`, so that each wave's branch moves too.
-   - If that or step 1 changed the branch, run the full check again. If anything
-     fails, stop and show the owner what failed.
+   - If the build stopped before its last wave, or that or step 1 changed the
+     branch, the full check hasn't run on this code. Read `full-check.md`, in this
+     file's folder, and follow it. Stop and show the owner each failure the work
+     made, and each it can't settle that no `Ruling:` line names.
    - On a conflict you can't resolve with certainty, run `{{in-worktree}}git rebase --abort` and
      ask the owner.
 

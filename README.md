@@ -198,7 +198,7 @@ The paths are those in a plugin as it's installed.
 | `hooks/` | In Claude Code and Codex, gives sessions and agents the text they start with, and shows an unfinished build after a compaction. In Antigravity, it holds only `compacted` |
 | `rules/` | In Antigravity, `rules/AGENTS.md` gives sessions and agents the text they start with |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
-| `steps/` | Later stages, read when the session gets there: reviews, the closing report and landing. Also parallel sessions and the third reviewer |
+| `steps/` | Later stages, read when the session gets there: reviews, the full check, the closing report and landing. Also parallel sessions and the third reviewer |
 | `templates/` | The review prompts, and the documents for parallel sessions |
 | `agents/` | The builder and the reviewer. In Claude Code each has its own model, effort and tools. In Antigravity, only its tools |
 | `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules in Claude Code, Codex's rules in Codex, and that a reviewer can run in Antigravity, and `agy-review` or `claude-review` runs one in a read-only sandbox |
