@@ -1,6 +1,6 @@
 {
   "name": "emce-toolbox",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Design, build and review in one plugin: a spec approved once, builds that run without waiting for the owner, Gemini and Claude reviews, and a fast lane for small changes.",
   "author": {
     "name": "Michael Chambliss"
