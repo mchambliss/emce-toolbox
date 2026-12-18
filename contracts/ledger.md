@@ -16,6 +16,7 @@ Ruling: <decision> — <why> — <cost if wrong>
 Idea: <idea> (from <source>) — <your view>
 Open: <review finding> — <your position> — <cost if wrong>
 Review <round>: <reviewer> <id>, ...
+Checked: <full commit>
 Finished: <full commit>
 ```
 
@@ -29,4 +30,5 @@ Finished: <full commit>
 | `Idea` | Work beyond the spec, or another approach, not acted on |
 | `Open` | A review finding still open after the last round |
 | `Review` | One round of review, with an entry for each reviewer the round called for: its id, or its failure in place of the id |
+| `Checked` | The full check ran at that commit, and each failure it found has a `Ruling:` line |
 | `Finished` | The build is over, at that commit. It comes last |

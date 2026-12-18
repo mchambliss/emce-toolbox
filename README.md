@@ -137,7 +137,7 @@ Then trust the plugin's three hooks in the desktop app's Settings, under Hooks, 
 with `/hooks` in the CLI. Untrusted hooks give a session no startup text. Start a
 session. Ask it to run `review-check claude`. Until the rules are installed
 it fails, with the command that installs them for this install: run that command in
-a shell, not in the session. Its path holds the plugin's version, so it can't be given
+a shell, not in the session. Its path depends on the install, so it can't be given
 here. Codex loads rules when a session starts, so later sessions use them.
 
 To update it:
@@ -147,8 +147,10 @@ codex plugin marketplace upgrade emce-toolbox
 codex plugin add emce-toolbox@emce-toolbox
 ```
 
-Then trust the hooks again: a new version changes their hash. Install the rules again
-too, as above: they name the plugin's scripts by a path that holds its version.
+Then trust the hooks again, since a new version changes their hash, and start a new
+session. The rules still work: they name the plugin by a link, which that session moves
+to the new version. If a version needs other rules, `review-check claude` fails with the
+command that installs them.
 
 Parallel sessions run as chats in the desktop app, and only there. At kickoff the
 coordinator asks for leave to create the streams' chats and message them.
@@ -196,7 +198,7 @@ The paths are those in a plugin as it's installed.
 | `hooks/` | In Claude Code and Codex, gives sessions and agents the text they start with, and shows an unfinished build after a compaction. In Antigravity, it holds only `compacted` |
 | `rules/` | In Antigravity, `rules/AGENTS.md` gives sessions and agents the text they start with |
 | `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
-| `steps/` | Later stages, read when the session gets there: reviews, the closing report and landing. Also parallel sessions and the third reviewer |
+| `steps/` | Later stages, read when the session gets there: reviews, the full check, the closing report and landing. Also parallel sessions and the third reviewer |
 | `templates/` | The review prompts, and the documents for parallel sessions |
 | `agents/` | The builder and the reviewer. In Claude Code each has its own model, effort and tools. In Antigravity, only its tools |
 | `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules in Claude Code, Codex's rules in Codex, and that a reviewer can run in Antigravity, and `agy-review` or `claude-review` runs one in a read-only sandbox |
