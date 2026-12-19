@@ -21,8 +21,9 @@ architecture.
 
 The tests under review are the tests, test setup, fakes and test helpers that the
 work under review adds or changes, or in a review of the whole project the tests
-of the code you report on. Read each one whole, with the setup and helpers it runs
-with. When output is cut off, the rest is unread: open it.
+of the code you report on. Read each one whole, with the setup, fakes and helpers
+it runs with. Except in a review of the whole project, skip the other tests in the
+same file. When output is cut off, the rest is unread: open it.
 
 When a ledger is named above, read it: it is the record of the build. For a
 `Ruling:` line that looks wrong, quote it and say what it costs.
@@ -68,5 +69,5 @@ Write it in this order and nothing else, in plain words:
    a sandbox can't do, and the full check, which runs at the end.
 5. **Approach:** a clearly simpler or sounder approach than the spec's, or `None`.
    It never changes the verdict.
-6. **Tests read:** each file that holds tests under review, and whether you read
-   each of them whole, with its setup and helpers.
+6. **Tests read:** the tests under review, grouped by file, and whether you read
+   each test, not each file, whole, with its setup and helpers.
