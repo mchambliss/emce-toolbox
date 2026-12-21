@@ -36,7 +36,9 @@ plan, read `${CLAUDE_PLUGIN_ROOT}/contracts/streams.md` beside it.
    shortcut.
 5. **Say how big it is,** in plain words, by the sizes in the contract. If it
    turns out to be a fast lane change, say so and make it that way, with no spec.
-6. **Write the spec** at `docs/specs/<date>-<topic>.md`, with the line
+6. **Write the spec** when the owner tells you to. An answer to a question is
+   not that, nor is a pick. Until then, ask what's still open, not whether to
+   write. Write it at `docs/specs/<date>-<topic>.md`, with the line
    `Status: draft`. A spec built in waves is that main file and its parts, with
    the first wave's outline in `docs/build/outlines/`. A parallel plan has its
    cut and seam outlines instead. Commit only the spec's files and its outlines.
