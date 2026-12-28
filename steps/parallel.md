@@ -116,6 +116,10 @@ worktree would get the owner's changes.
   changed or dropped, or anything destructive or security-sensitive, goes into the
   checkpoint. Start the turn's last message with the decision. The owner's phone
   hears of it only once every stream has stopped. Streams carry on with whatever doesn't depend on it.
+- **A quiet stream** is busy, with no commit, ledger line or message for over an
+  hour. Whenever you're woken, ask each quiet stream you haven't asked since it went
+  quiet what it waits on, and when that last showed new output. Treat one still
+  quiet an hour after you asked as what only the owner can decide.
 - **While a stream is busy,** keep one `schedule` timer, with `DurationSeconds` 1800
   and `TimerCondition` `"any"`. A message cancels it, so set it again after each
   one. A stream that `manage_subagents` lists as `waiting_for_dependents` waits for
@@ -127,7 +131,8 @@ worktree would get the owner's changes.
 ## When a stream finishes
 
 1. In its report, read only what needs the owner's attention and the hand checks. Add
-   both to the checkpoint.
+   both to the checkpoint. Add the commands its message gives for its copies to one
+   block there, for the owner to run at the pause.
 2. Update the table.
 3. Archive it only if the owner allowed that, you have no more work for it, any
    report it owes is on `main`, and these print nothing but `!!` lines for ignored
