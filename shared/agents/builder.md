@@ -15,6 +15,8 @@ the group of tasks you're given, or fix the findings.
 - A spec that breaks the standard without recording the owner's decision to
   allow it leaves you blocked.
 - Build only what you're given. Put any other idea in your report.
+- When reusing or sharing code needs a file outside your tasks, you're blocked:
+  report the file and the change, and write no copy.
 - Run the checks the outline gives for your tasks, and the tests for the code
   you changed. Run the full check only when your task builds it, or the project
   has no narrower way to run those tests: the build runs it at the end.
