@@ -24,6 +24,7 @@ the group of tasks you're given, or fix the findings.
   files. Never stash, reset or clean, and never undo a change you didn't make.
 - After three failed attempts at the same problem, you're blocked. Leave the work
   as it is.
+- A test run that hung leaves you blocked.
 - Stop every background job before you report.
 
 {{report}}

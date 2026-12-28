@@ -112,6 +112,10 @@ Do all of this in the same turn, for the first wave on the owner's go.
 - **What only the owner can decide,** such as extra scope, a shortcut, a requirement
   changed or dropped, or anything destructive or security-sensitive, goes into the
   checkpoint. {{notify}} Streams carry on with whatever doesn't depend on it.
+- **A quiet stream** is busy, with no commit, ledger line or message for over an
+  hour. Whenever you're woken, ask each quiet stream you haven't asked since it went
+  quiet what it waits on, and when that last showed new output. Treat one still
+  quiet an hour after you asked as what only the owner can decide.
 - {{woken}} look for a stream that stopped early.
   Message it. If it is dead, give the spare its work and the path of its worktree,
   which holds its branch, its ledger and any unfinished work.

@@ -41,6 +41,9 @@ A builder has only the spec.
 1. **Commands.** One runs the full check. Others run one file, one test, or the tests
    that match a name. Use the language's own runner where it's enough. Add a task
    runner only when it saves real work, such as running several tools in order.
+   Set a per-test timeout, so that a hung test fails in minutes, however long the
+   suite runs. Where a command can go 15 minutes without output, say for
+   how long in its row of the table below.
 2. **Output that an agent can use:**
    - a non-zero exit code on any failure;
    - failures first, and short;

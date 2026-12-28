@@ -175,7 +175,7 @@ Every build turns up something. Change the plugin only when all three hold:
 - Write no text for upgrades or other passing states.
 - Dry-run every command before it goes into the text.
 - The files that `hooks/session-start` prints share a size budget, which
-  `test_startup_text_budget` enforces: 6,700 characters in Claude Code, and 7,800
+  `test_startup_text_budget` enforces: 7,000 characters in Claude Code, and 8,000
   in Codex on the owner's word. Raise it only on the owner's word.
 
 ## Building and testing

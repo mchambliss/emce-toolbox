@@ -108,9 +108,12 @@ the work you're given:
 - Never push. Never switch the main checkout's branch or leave changes in it.
 
 **Tests.** Use your own copy of what can be copied, and take the lock for the rest.
-Your builders and your reviewers don't see this file, so put both in their prompts.
+Your builders and your reviewers don't see this file, so put both in their prompts,
+with the lines below.
 
-Run a command that needs a lock under it, {{in-background}}. It waits its turn.
+Run a command that needs a lock under it, {{in-background}}. It waits its turn,
+which isn't a hang: watch it once `lockf` or `flock` runs its command, as a child
+process.
 Commands that need the lock together run as one, such as `sh -c '<commands>'`.
 
 | macOS | Linux |

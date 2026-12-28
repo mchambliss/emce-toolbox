@@ -14,7 +14,8 @@ LAYERS_ANTIGRAVITY_PRODUCTS=(Antigravity antigravity agy Gemini gemini)
 LAYERS_ANTIGRAVITY=(flash flash_lite
   pro invoke_subagent send_message define_subagent manage_subagents manage_task
   run_command read_file edit_file write_file search_web ask_question
-  BypassSandbox WaitMsBeforeAsync TypeName TimerCondition IsDaemon "Terminal Sandbox"
+  BypassSandbox WaitMsBeforeAsync NotificationTimeoutSeconds DurationSeconds TypeName
+  TimerCondition IsDaemon "Terminal Sandbox"
   claude-review SUBAGENT-STOP always_on inheritCustomizations PreInvocation PLUGIN_ROOT
   conversationId rootConversationId "<plugin-root>" waiting_for_dependents
   lastStepTime)
