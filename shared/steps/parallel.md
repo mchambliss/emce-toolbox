@@ -119,7 +119,8 @@ Do all of this in the same turn, for the first wave on the owner's go.
 ## When a stream finishes
 
 1. In its report, read only what needs the owner's attention and the hand checks. Add
-   both to the checkpoint.
+   both to the checkpoint. Add the commands its message gives for its copies to one
+   block there, for the owner to run at the pause.
 2. Update the table.
 3. Archive it only if the owner allowed that, you have no more work for it, any
    report it owes is on `main`, and these print nothing but `!!` lines for ignored

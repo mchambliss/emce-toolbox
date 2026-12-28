@@ -25,7 +25,7 @@ Wave <n> starts from `main` at `<commit>`.
 
 | What | Use |
 |---|---|
-| <what can be copied> | Your own copy: `<name>-<stream>` |
+| <what can be copied> | Your own copy: `<name>-wave-<n>-<stream>` |
 | <what can't be copied> | The lock `{{locks}}/<name>.lock` |
 
 ## Rulings that reach more than one stream
@@ -161,9 +161,9 @@ you merge.
 
    If it isn't a fast-forward, `main` moved: start again from step 2. If git refuses
    for another reason, leave the main checkout as it is and message the coordinator.
-6. After your last merge, delete your own copies of what is shared.
-7. Message the coordinator with the commit, the report's path and what others must
-   know.
+6. Message the coordinator with the commit, the report's path, what others must
+   know, and the command that stops and deletes each of your own copies of what is
+   shared. Run none of those: the owner runs them all at the pause.
 
 **A shared interface that others wait for** is merged early, without a report. It
 gets its own branch review first. Name its groups in that review, and the other
