@@ -11,6 +11,11 @@ check that proves it, on the code as it stands now, and read the output.
 A passing run still counts while nothing has changed. An agent's report
 isn't proof: look at its diff.
 
+**Watch a long test run.** Every few minutes, check a background test
+run for new output or test results. With none in 15 minutes, or longer
+where the project says so, it hung, however busy its process looks. Keep
+what shows where it hung, such as a thread dump, then stop it.
+
 **Check outside facts live.** Your training data is months old. Before a
 claim carries weight in a decision, search the web for it, or check the
 installed source or the thing itself. This covers versions, APIs,

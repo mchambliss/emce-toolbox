@@ -15,6 +15,8 @@ When the prompt names a working tree, work only there: run each command with
 - A spec that breaks the standard without recording the owner's decision to
   allow it leaves you blocked.
 - Build only what you're given. Put any other idea in your report.
+- When reusing or sharing code needs a file outside your tasks, you're blocked:
+  report the file and the change, and write no copy.
 - Run the checks the outline gives for your tasks, and the tests for the code
   you changed. Run the full check only when your task builds it, or the project
   has no narrower way to run those tests: the build runs it at the end.
@@ -22,8 +24,8 @@ When the prompt names a working tree, work only there: run each command with
   you start the next, even in the same file, unless you're told not to commit.
 - Others may have unfinished work in this working tree. Commit only your own
   files. Never stash, reset or clean, and never undo a change you didn't make.
-- After three failed attempts at the same problem, you're blocked. Leave the work
-  as it is.
+- After three failed attempts at the same problem, you're blocked. A test run that
+  hung is a failed attempt. Leave the work as it is.
 - Stop every background job before you report.
 
 Your last message is your report:

@@ -113,9 +113,14 @@ Do all of this in the same turn, for the first wave on the owner's go.
 - **What only the owner can decide,** such as extra scope, a shortcut, a requirement
   changed or dropped, or anything destructive or security-sensitive, goes into the
   checkpoint. Start your next message to the owner with the decision. Streams carry on with whatever doesn't depend on it.
+- **A quiet stream** is busy, with no commit, ledger line or message for over an
+  hour. Whenever you're woken, ask each quiet stream you haven't asked since it went
+  quiet what it waits on, and when that last showed new output. Treat one still
+  quiet an hour after you asked as what only the owner can decide.
 - **While any stream is busy,** keep waiting with `wait_threads` on the busy
   streams' chats only, each with its last cursor: nothing else wakes you. A wait
-  that brings no new turn changes nothing: wait again. For each new turn, known
+  that brings no new turn changes nothing but the check for quiet streams: wait
+  again. For each new turn, known
   by its thread and turn ids, read what that chat said with `read_thread`, act on
   it once, and look for a stream that stopped early.
   Message it. If it is dead, give the spare its work and the path of its worktree,
@@ -124,7 +129,8 @@ Do all of this in the same turn, for the first wave on the owner's go.
 ## When a stream finishes
 
 1. In its report, read only what needs the owner's attention and the hand checks. Add
-   both to the checkpoint.
+   both to the checkpoint. Add the commands its message gives for its copies to one
+   block there, for the owner to run at the pause.
 2. Update the table.
 3. Archive it only if the owner allowed that, you have no more work for it, any
    report it owes is on `main`, and these print nothing but `!!` lines for ignored

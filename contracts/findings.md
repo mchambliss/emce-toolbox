@@ -11,7 +11,9 @@
 **A group or a branch:**
 
 - `must-fix`: it blocks a merge. Every break of the standard is `must-fix`, never
-  `should-fix` or a risk.
+  `should-fix` or a risk. That includes a copy the work adds, even when its
+  fix needs files outside the work. Only a copy that predates the work, in code
+  it doesn't change, can be an `Idea:` line.
 - `should-fix`: worth doing, and it doesn't block.
 
 **A missing check** in a group or a branch:
