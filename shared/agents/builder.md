@@ -24,9 +24,8 @@ the group of tasks you're given, or fix the findings.
   you start the next, even in the same file, unless you're told not to commit.
 - Others may have unfinished work in this working tree. Commit only your own
   files. Never stash, reset or clean, and never undo a change you didn't make.
-- After three failed attempts at the same problem, you're blocked. Leave the work
-  as it is.
-- A test run that hung leaves you blocked.
+- After three failed attempts at the same problem, you're blocked. A test run that
+  hung is a failed attempt. Leave the work as it is.
 - Stop every background job before you report.
 
 {{report}}
