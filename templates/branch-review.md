@@ -49,7 +49,8 @@ Grade each finding as the grades for a group or a branch say.
    the work under review adds or changes, code or test helpers in the work that
    repeat what is outside it or each other, and anything left of what the spec
    removes or merges. Search the working tree for copies and leftovers: either can
-   sit outside what the work changes.
+   sit outside what the work changes. For a copy, name the files its fix needs,
+   even outside the work.
 6. **Weak or missing checks.** Hold each test under review against "A good test"
    in the standard: whether it would fail for the fault it names, pins a value
    someone chose, or copies a shared helper. Then look for requirements and real

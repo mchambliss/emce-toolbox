@@ -25,7 +25,7 @@ Wave <n> starts from `main` at `<commit>`.
 
 | What | Use |
 |---|---|
-| <what can be copied> | Your own copy: `<name>-<stream>` |
+| <what can be copied> | Your own copy: `<name>-wave-<n>-<stream>` |
 | <what can't be copied> | The lock `~/.local/state/emce-toolbox/<name>.lock` |
 
 ## Rulings that reach more than one stream
@@ -110,9 +110,12 @@ the work you're given:
 - Never push. Never switch the main checkout's branch or leave changes in it.
 
 **Tests.** Use your own copy of what can be copied, and take the lock for the rest.
-Your builders and your reviewers don't see this file, so put both in their prompts.
+Your builders and your reviewers don't see this file, so put both in their prompts,
+with the lines below.
 
-Run a command that needs a lock under it, with the Bash tool's `run_in_background`. It waits its turn.
+Run a command that needs a lock under it, with the Bash tool's `run_in_background`. It waits its turn,
+which isn't a hang: watch it once `lockf` or `flock` runs its command, as a child
+process.
 Commands that need the lock together run as one, such as `sh -c '<commands>'`.
 
 | macOS | Linux |
@@ -165,9 +168,9 @@ you merge.
 
    If it isn't a fast-forward, `main` moved: start again from step 2. If git refuses
    for another reason, leave the main checkout as it is and message the coordinator.
-6. After your last merge, delete your own copies of what is shared.
-7. Message the coordinator with the commit, the report's path and what others must
-   know.
+6. Message the coordinator with the commit, the report's path, what others must
+   know, and the command that stops and deletes each of your own copies of what is
+   shared. Run none of those: the owner runs them all at the pause.
 
 **A shared interface that others wait for** is merged early, without a report. It
 gets its own branch review first. Name its groups in that review, and the other
