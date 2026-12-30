@@ -1,51 +1,59 @@
 # emce-toolbox
 
-emce-toolbox turns your coding agent into a careful engineering team. You describe
-what you want and approve a written plan once. The agent builds it on its own branch,
-tests it, has it reviewed by AI models from two different companies, and comes back
-with a report and one question: merge it, or keep the branch?
+emce-toolbox is a plugin for Claude Code, Antigravity, and Codex that gives your
+coding agent a workflow for planning, building, testing, and reviewing changes. For
+larger work, you talk through what you want and approve a written spec. From there,
+the agent builds it on a separate branch, runs tests, and gets a review from both its
+own model and a second model (such as Gemini or Claude). When it finishes, you get a
+report and decide whether to merge or keep the branch.
 
-It works in Claude Code, Antigravity and Codex, and behaves the same way in each.
+It works the same way across all three tools.
 
 ## Why use it
 
-- **Hand off real work.** Approve one document, the spec, and walk away. The build
-  doesn't stop to ask you questions. It makes the calls itself and lists each one in
-  its report.
-- **Two reviewers from two vendors.** Every larger plan and every finished branch is
-  checked by the agent's own model and by an outside one, such as Gemini when you
-  work in Claude Code. Different models catch different mistakes.
-- **A written quality bar.** Tests come first, and each must be seen to fail before
-  the code makes it pass. Claims about versions and APIs are checked on the web, not
-  from memory. Nothing partial is reported as done.
-- **Small things stay small.** A quick fix skips the plan, the branch and the reviews.
-- **No commands to learn.** Ask in plain words, and the right procedure starts.
+- **Unattended builds:** Once you approve a spec, the build runs without stopping for
+  questions. If the agent hits an ambiguity, it makes a call and logs the decision in
+  the closing report so you can review it afterward.
+- **Two-model reviews:** Larger specs and every finished branch are reviewed by your
+  agent's own model and an outside model (Gemini when you're in Claude Code; Claude
+  when you're in Antigravity or Codex). A second model often catches mistakes the
+  first one misses.
+- **Testing and verification rules:** New behavior and bug fixes start with a failing
+  test before the code is written. External details like library versions and API
+  behavior are verified live from the web or installed source, and any unfinished or
+  skipped work is called out in the report.
+- **Fast lane for small changes:** Contained fixes skip the spec, separate branch,
+  and reviews so routine edits stay quick.
+- **No commands to memorize:** Ask for what you need as you normally would, and the
+  agent picks the right workflow.
 
-It's built for features big enough to be worth planning, in a project with tests,
-where getting it right matters more than getting it fast.
+It's most useful for larger features in projects with tests, when thoroughness is
+worth the extra time and usage.
 
 ## How a feature gets built
 
-1. **You describe it.** A rough idea is fine.
-2. **It asks questions,** one at a time, and only those whose answers would change
-   the result. It reads your code first, so it won't ask what the code already says.
-3. **It offers two or three approaches,** with their trade-offs and its pick. You
-   choose.
-4. **It writes a spec** in `docs/specs/` when you tell it to: the goals, the design,
-   the tasks, and how each requirement will be checked.
-5. **Two reviewers check the spec,** and it fixes what they find. Then it hands you
-   the spec, with a list of everything it decided that you didn't ask for.
-6. **You approve it.** This is the last time it waits for you.
-7. **It builds** in a separate git worktree, on its own branch. Builder agents write
-   the code one group of tasks at a time, and a reviewer agent checks each group.
-   Both reviewers check the whole branch at the end, and your project's full test
-   suite runs.
-8. **You get a report and one question:** merge into your base branch now, or keep
-   the branch?
+1. Start by describing what you want, even if it's just a rough idea. The agent reads
+   the relevant code first so it doesn't ask things it can look up, then asks
+   clarifying questions one at a time when an answer would affect what gets built.
+2. Once the requirements are clear, the agent lays out two or three approaches with
+   their trade-offs, recommends one, and lets you pick the direction.
+3. When you tell it to write the spec, it saves a plan in `docs/specs/` covering the
+   goals, design, tasks, and how each requirement will be checked. Unless the spec is
+   small and low-risk, both models review the draft and the agent fixes what they
+   find. It then shares the spec for your approval, along with a list of any
+   assumptions or extra decisions it made.
+4. Once you approve the spec, the agent runs the build on its own in a separate git
+   worktree and branch. Builder agents implement the tasks in groups, with a reviewer
+   agent checking each group.
+5. Once all tasks are done, both models review the whole branch and your project's
+   full test suite runs.
+6. Finally, you get a closing report covering what changed, any decisions the agent
+   made during the build, and anything left to check by hand, along with the choice
+   to merge into your base branch or keep the branch as-is.
 
-Large work is split into **waves**, each small enough for one branch and one review.
-Your approval covers all of them, and they're built one after another without
-stopping. Say so if you want to see each wave first.
+Large features are split into **waves**, each sized for one branch and one review.
+Approving the spec covers every wave, and they run one after another automatically
+unless you ask to review each wave first.
 
 ## What you can ask for
 
