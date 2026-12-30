@@ -279,16 +279,37 @@ you tell it to.
   session, start that session in your main checkout. From another worktree, it won't
   find the build.
 
-## What it adds to your sessions
+## What's inside
 
-- **A short rulebook at the start of every session,** of about 7,000 characters:
-  how to route requests, when to stop and ask, testing habits, and the quality
-  standard. Your own instructions win where they differ.
-- **Four skills,** `brainstorm`, `build`, `diagnose` and `foundations`, which plain
-  requests start.
-- **Two agents:** a builder and a reviewer.
-- **A few scripts,** which prepare reviews, run the outside reviewers in their
-  sandbox, and find unfinished builds.
+How the pieces fit together:
+
+- **Every session starts with a short rulebook,** of about 7,000 characters: how to
+  route requests, when to stop and ask, testing habits, and the quality standard.
+  Your own instructions win where they differ.
+- **A request starts a skill.** The skill reads each later step only when it gets
+  there, so the rest costs no context until it's needed.
+- **Contracts say what each output must be,** such as a spec or a review finding.
+  Whoever writes an output gets its contract, and a reviewer judges only against a
+  contract or the spec.
+- **Agents and reviewers start with what they need.** The builder and reviewer
+  agents get their startup text when they start, and `review-prep` fills each review
+  prompt with the contracts it's judged by.
+
+The installed plugin holds:
+
+| Part | What it's for |
+|---|---|
+| `rules.md`, `habits.md` | The rulebook and the testing habits that every session starts with |
+| `contracts/` | What each output must be: the quality standard for code and tests, specs, review findings, the build's ledger, and parallel plans |
+| `harness/` | What each harness needs: the models agents use, plain shell commands, and the reviewers' sandbox. In Antigravity and Codex, also how to work in a worktree |
+| `skills/` | The four procedures a request starts: `brainstorm`, `build`, `diagnose` and `foundations` |
+| `steps/` | Later stages, read when a task gets there: reviews, handling findings, the full check, the closing report and merging. Also parallel sessions and the third reviewer |
+| `templates/` | The review prompts, and the documents that parallel sessions share |
+| `agents/` | The builder and the reviewer. In Claude Code, each sets its own model, effort and tools. In Antigravity, its tools |
+| `hooks/` | In Claude Code and Codex, gives each session and agent its startup text. After a compaction, it tells the agent what to read again, such as an unfinished build's skill and spec. In Antigravity, it does only the second |
+| `rules/` | In Antigravity only: `rules/AGENTS.md` gives each session and agent its startup text |
+| `bin/` | The scripts. `build-status` finds unfinished builds, and `review-prep` writes a review's prompt. `review-check` checks what a reviewer needs: the auto mode rules in Claude Code, Codex's rules and the reviewer in Codex, and the reviewer in Antigravity. `agy-review` and `claude-review` run the outside reviewers in their sandbox. In Codex, `codex-rules` prints the rules its install step asks for |
+| `lib/` | Code that the scripts and hooks share |
 
 ## Contributing
 
