@@ -95,34 +95,19 @@ test_codex_recovery_note_only_after_compaction() {
   assert_contains "${CH_OUT[1]}" "$CH_NOTE" "the note"
 }
 
+ch_disk_run() {
+  if [ -n "${3:-}" ]; then
+    CH_PATH=$3 ch_run SessionStart "$1" "$2"
+  else
+    ch_run SessionStart "$1" "$2"
+  fi
+  HOOK_DISK_OUT=(${CH_OUT[@]+"${CH_OUT[@]}"})
+}
+
 test_codex_disk_check_runs_on_startup_and_clear_only() {
-  local root source
+  local root
   root=$(hook_plugin "$CODEX") || return 1
-
-  fake_df 90000000 10000000
-  for source in startup clear; do
-    ch_run SessionStart "$source" "$root"
-    assert_eq 2 "${#CH_OUT[@]}" "hooks run on $source"
-    assert_contains "${CH_OUT[1]}" "10% (9.5 GB free)" "disk note on $source"
-    assert_contains "${CH_OUT[1]}" '`Run machine-cleanup.`' "disk note prompt on $source"
-  done
-  for source in resume fork; do
-    ch_run SessionStart "$source" "$root"
-    assert_eq 1 "${#CH_OUT[@]}" "hooks run on $source"
-  done
-  ch_run SessionStart compact "$root"
-  assert_eq 2 "${#CH_OUT[@]}" "hooks run on compact"
-
-  fake_df 85000000 15000000
-  for source in startup clear; do
-    ch_run SessionStart "$source" "$root"
-    assert_eq 2 "${#CH_OUT[@]}" "hooks run on $source"
-    assert_eq "" "${CH_OUT[1]}" "no disk note on $source with enough space"
-  done
-
-  CH_PATH="$TEST_TMP/no-such-dir" ch_run SessionStart startup "$root"
-  assert_eq 2 "${#CH_OUT[@]}" "hooks run on startup without tools"
-  assert_eq "" "${CH_OUT[1]}" "no disk note without df"
+  assert_session_start_disk_check ch_disk_run "$root"
 }
 
 # A Codex session works in a worktree from the main checkout, the event's cwd, so

@@ -71,36 +71,21 @@ test_recovery_text_only_after_compaction() {
   assert_contains "${HOOK_OUT[1]}" "compacted" "recovery text on compact"
 }
 
+cc_disk_run() {
+  if [ -n "${3:-}" ]; then
+    HOOK_PATH=$3 run_hooks SessionStart "$1" "$2"
+  else
+    run_hooks SessionStart "$1" "$2"
+  fi
+  HOOK_DISK_OUT=(${HOOK_OUT[@]+"${HOOK_OUT[@]}"})
+}
+
 test_disk_check_runs_on_startup_and_clear_only() {
-  local root source
+  local root
   root=$(hook_plugin) || return 1
   assert_eq "10" "$(jq -r '[.hooks.SessionStart[] | select(.matcher == "startup|clear") | .hooks[].timeout] | join(",")' "$PLUGIN/hooks/hooks.json")" \
     "disk-check timeout"
-
-  fake_df 90000000 10000000
-  for source in startup clear; do
-    run_hooks SessionStart "$source" "$root"
-    assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on $source"
-    assert_contains "${HOOK_OUT[1]}" "10% (9.5 GB free)" "disk note on $source"
-    assert_contains "${HOOK_OUT[1]}" '`Run machine-cleanup.`' "disk note prompt on $source"
-  done
-  for source in resume fork; do
-    run_hooks SessionStart "$source" "$root"
-    assert_eq 1 "${#HOOK_OUT[@]}" "hooks run on $source"
-  done
-  run_hooks SessionStart compact "$root"
-  assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on compact"
-
-  fake_df 85000000 15000000
-  for source in startup clear; do
-    run_hooks SessionStart "$source" "$root"
-    assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on $source"
-    assert_eq "" "${HOOK_OUT[1]}" "no disk note on $source with enough space"
-  done
-
-  HOOK_PATH="$TEST_TMP/no-such-dir" run_hooks SessionStart startup "$root"
-  assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on startup without tools"
-  assert_eq "" "${HOOK_OUT[1]}" "no disk note without df"
+  assert_session_start_disk_check cc_disk_run "$root"
 }
 
 test_recovery_text_with_a_build() {

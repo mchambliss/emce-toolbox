@@ -239,3 +239,34 @@ hook_build() {
   mkdir -p "$1/.toolbox/thing" || return 1
   printf '# Ledger: docs/specs/thing.md\nTask 1.1: done (abc)\n' > "$1/.toolbox/thing/progress.md"
 }
+
+# assert_session_start_disk_check <runner> <root>: checks a SessionStart
+# disk-check hook across startup, clear, resume, fork, compact, enough space and
+# no tools. <runner> runs `<runner> <source> <root> [path]` and sets HOOK_DISK_OUT.
+assert_session_start_disk_check() {
+  local runner=$1 root=$2 source
+  fake_df 90000000 10000000
+  for source in startup clear; do
+    "$runner" "$source" "$root"
+    assert_eq 2 "${#HOOK_DISK_OUT[@]}" "hooks run on $source"
+    assert_contains "${HOOK_DISK_OUT[1]}" "10% (9.5 GB free)" "disk note on $source"
+    assert_contains "${HOOK_DISK_OUT[1]}" '`Run machine-cleanup.`' "disk note prompt on $source"
+  done
+  for source in resume fork; do
+    "$runner" "$source" "$root"
+    assert_eq 1 "${#HOOK_DISK_OUT[@]}" "hooks run on $source"
+  done
+  "$runner" compact "$root"
+  assert_eq 2 "${#HOOK_DISK_OUT[@]}" "hooks run on compact"
+
+  fake_df 85000000 15000000
+  for source in startup clear; do
+    "$runner" "$source" "$root"
+    assert_eq 2 "${#HOOK_DISK_OUT[@]}" "hooks run on $source"
+    assert_eq "" "${HOOK_DISK_OUT[1]}" "no disk note on $source with enough space"
+  done
+
+  "$runner" startup "$root" "$TEST_TMP/no-such-dir"
+  assert_eq 2 "${#HOOK_DISK_OUT[@]}" "hooks run on startup without tools"
+  assert_eq "" "${HOOK_DISK_OUT[1]}" "no disk note without df"
+}
