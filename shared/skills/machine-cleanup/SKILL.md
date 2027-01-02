@@ -149,10 +149,10 @@ Check every repository in development folders (`~/Development`, `~/code`,
 - **Merged branches:** `git merge-base --is-ancestor BRANCH main` proves a
   normal merge. For a possible squash merge, `git cherry main BRANCH` is only
   a clue. It ignores whitespace and can miss multi-commit squashes. Simulate
-  merging the branch into `main` without changing the repository. Count it as
-  merged only if the simulation succeeds without conflicts and the resulting
-  tree matches `main` exactly. Otherwise treat it as unmerged. Check branches
-  whose upstream is `[gone]` the same way.
+  merging the branch into `main` without changing branches, the index or the
+  working tree. Count it as merged only if the simulation succeeds without
+  conflicts and the resulting tree matches `main` exactly. Otherwise treat it
+  as unmerged. Check branches whose upstream is `[gone]` the same way.
 - **Unmerged branches:** count commits not in main, last commit date, and
   whether pushed.
 - Stashes, and untracked agent output at the repo root (reviews, plans,
