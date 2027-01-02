@@ -133,7 +133,7 @@ test_antigravity_compaction_is_told_whatever_else_is_missing() {
 }
 
 test_antigravity_hook_that_cannot_read_what_it_needs() {
-  local event field
+  local event field plugin="$TEST_TMP/plugin-no-lib"
   ah_setup || return 1
   ah_log CHECKPOINT summary
   for event in '' 'not JSON' '[]' '{}'; do
@@ -152,6 +152,9 @@ test_antigravity_hook_that_cannot_read_what_it_needs() {
   ah_not_told "with a folder for a log"
   AH_PATH=$(path_without jq) ah_run
   ah_not_told "with no jq"
+  cp -R "$ANTIGRAVITY" "$plugin" && rm "$plugin/lib/hook.sh" || return 1
+  ah_run "$(ah_event)" "$plugin"
+  ah_not_told "with no lib/hook.sh"
   # Unsaved, the count would look new at every call.
   printf 'x\n' > "$AH_ARTIFACTS/scratch"
   ah_run
@@ -178,6 +181,10 @@ test_antigravity_session_start_disk_check() {
   cp -R "$ANTIGRAVITY" "$plugin" && rm "$plugin/bin/disk-check" || return 1
   ah_session_start '{}' "$plugin"
   ah_not_told "with no disk-check"
+
+  cp -R "$ANTIGRAVITY" "$TEST_TMP/plugin-no-lib" && rm "$TEST_TMP/plugin-no-lib/lib/hook.sh" || return 1
+  ah_session_start '{}' "$TEST_TMP/plugin-no-lib"
+  ah_not_told "with no lib/hook.sh"
 
   AH_OUT=$(cd "$ANTIGRAVITY" && PATH="$TEST_TMP/no-such-dir" /bin/bash ./hooks/session-start 2> /dev/null)
   assert_exit 0 "$?"

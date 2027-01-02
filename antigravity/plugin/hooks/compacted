@@ -3,12 +3,13 @@
 # compacted what to read again. Antigravity has no event for a compaction, but the
 # conversation's log gains a line of type CHECKPOINT.
 
-nothing() {
-  printf '{}\n'
-  exit 0
-}
+case "$0" in
+  */*) dir=${0%/*} ;;
+  *) dir=. ;;
+esac
+. "$dir/../lib/hook.sh" 2> /dev/null || { printf '{}\n'; exit 0; }
 
-bin=$(cd "$(dirname -- "$0")/../bin" 2> /dev/null && pwd -P)
+bin=$(CDPATH= cd -- "$dir/../bin" 2> /dev/null && pwd -P)
 event=$(cat)
 
 # field <name>: that field of the event, when it is text.
@@ -36,5 +37,5 @@ status=$([ -d "$cwd" ] && cd "$cwd" && "$bin/build-status" 2> /dev/null)
 if [ -n "$status" ]; then
   text+=" If this session runs the build below, load the \`build\` skill too."$'\n\n'"$status"
 fi
-jq -nc --arg text "$text" '{injectSteps: [{systemMessage: {systemMessage: $text}}]}' || nothing
+inject_message "$text"
 exit 0
