@@ -153,6 +153,7 @@ test_agy_review_runs_agy() {
   ar_expect_ok "ok conversation=conv-1"
   assert_eq "-p <prompt> --model gemini-4-neon-high --sandbox --settings <settings> --output-format json" \
     "$(ar_args "$(ar_review_call)")" "review arguments"
+  assert_eq "1" "$(cat "$STUB_AGY_DIR/$(ar_review_call).no_disk_check")" "disk check suppressed"
   assert_eq "Verdict: approved" "$(cat "$AR_DIR/gemini-1.md")"
   jq . "$AR_DIR/gemini-1.json" > /dev/null || _fail "gemini-1.json doesn't parse"
   assert_eq "$AR_OUT" "$(tail -n 1 "$AR_DIR/gemini-1.log")" "log's last line"

@@ -176,6 +176,14 @@ test_disk_check_prints_nothing_when_enough_space() {
   assert_eq "" "$DK_OUT" "at 15% free"
 }
 
+test_disk_check_skips_when_suppressed_by_env() {
+  fake_df 90000000 10000000 "$TEST_TMP/df-args"
+
+  EMCE_TOOLBOX_NO_DISK_CHECK=1 dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "" "$DK_OUT" "suppressed by EMCE_TOOLBOX_NO_DISK_CHECK"
+  assert_no_file "$TEST_TMP/df-args"
+}
+
 test_disk_check_fails_silent_without_df_or_on_bad_output() {
   local no_df copy="$TEST_TMP/plugin-no-lib"
   no_df=$(path_without df) || return 1

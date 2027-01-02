@@ -4,6 +4,8 @@
 
 set -u
 
+[ -z "${EMCE_TOOLBOX_NO_DISK_CHECK:-}" ] || exit 0
+
 case "${BASH_SOURCE[0]}" in
   */*) dir=${BASH_SOURCE[0]%/*} ;;
   *) dir=. ;;

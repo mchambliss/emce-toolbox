@@ -25,6 +25,7 @@ mkdir -p "$dir"
 n=$(($(cat "$dir/count" 2> /dev/null || echo 0) + 1))
 printf '%s\n' "$n" > "$dir/count"
 pwd -P > "$dir/$n.cwd"
+printf '%s\n' "${EMCE_TOOLBOX_NO_DISK_CHECK:-}" > "$dir/$n.no_disk_check"
 {
   printf '%s\n' "${TMPDIR:-}"
   ls -ld "${TMPDIR:-}" 2> /dev/null | cut -c1-10
