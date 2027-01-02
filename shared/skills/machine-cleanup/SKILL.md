@@ -147,13 +147,12 @@ Check every repository in development folders (`~/Development`, `~/code`,
   worktree silently deletes ignored files. Flag irreplaceable ones such as
   `.env` or local databases as Probable.
 - **Merged branches:** `git merge-base --is-ancestor BRANCH main` proves a
-  normal merge. For possible squash merges, treat `git cherry main BRANCH` as a
-  clue only (it compares individual commit patches, ignoring whitespace changes
-  and missing multi-commit squashes); verify the branch's combined changes
-  against `main` (`git diff main...BRANCH` or a simulated merge tree) before
-  calling it merged. Also look for branches whose upstream is `[gone]`, and
-  check whether each is merged, since the remote branch may have been deleted
-  without a merge.
+  normal merge. For a possible squash merge, `git cherry main BRANCH` is only
+  a clue. It ignores whitespace and can miss multi-commit squashes. Simulate
+  merging the branch into `main` without changing the repository. Count it as
+  merged only if the simulation succeeds without conflicts and the resulting
+  tree matches `main` exactly. Otherwise treat it as unmerged. Check branches
+  whose upstream is `[gone]` the same way.
 - **Unmerged branches:** count commits not in main, last commit date, and
   whether pushed.
 - Stashes, and untracked agent output at the repo root (reviews, plans,
