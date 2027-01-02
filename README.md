@@ -67,6 +67,7 @@ unless you ask to review each wave first.
 | "Build the approved spec" or "carry on with the build" | The build, or an unfinished one picked up where it stopped |
 | "Set up tests" or "add CI" | It surveys the project and proposes how to run the tests, with the same commands on your machine and in CI |
 | "Have Gemini review this" or "have Claude review this" | That review, with each finding checked before you see it |
+| "Let's run machine-cleanup" | Surveys leftover processes, containers, VMs, simulators, worktrees, branches, build output, caches and transcripts, proposes what to remove, and removes only what you approve |
 
 Two more happen only when you ask. It never offers them:
 
@@ -78,6 +79,9 @@ Two more happen only when you ask. It never offers them:
 - **It commits** on the branch you're on, small fast-lane changes included.
 - **It asks first** before it merges into your main branch or pushes anything.
 - **It opens a pull request** only when you ask for one.
+- **It checks free disk space at session start.** When free space is below 15%, the
+  agent opens its first reply with a short note suggesting `machine-cleanup` in
+  another session. When free space is 15% or higher, it adds nothing.
 - **During a build, it decides questions itself** instead of stopping. The report's
   "Needs your attention" section lists each decision with what it would cost if it's
   wrong. It also lists ideas it didn't act on, review findings still open, and any
@@ -227,7 +231,7 @@ You need:
    codex plugin add emce-toolbox@emce-toolbox
    ```
 
-2. **Trust the plugin's three hooks,** in the desktop app under Settings, then Hooks,
+2. **Trust the plugin's four hooks,** in the desktop app under Settings, then Hooks,
    or with `/hooks` in the CLI. Until you do, sessions start without the plugin's
    rules.
 3. Start a session, and ask it to run `review-check claude`. The first time, it fails
@@ -310,13 +314,13 @@ The installed plugin holds:
 | `rules.md`, `habits.md` | The rulebook and the testing habits that every session starts with |
 | `contracts/` | What each output must be: the quality standard for code and tests, specs, review findings, the build's ledger, and parallel plans |
 | `harness/` | What each harness needs: the models agents use, plain shell commands, and the reviewers' sandbox. In Antigravity and Codex, also how to work in a worktree |
-| `skills/` | The four procedures a request starts: `brainstorm`, `build`, `diagnose` and `foundations` |
+| `skills/` | The five procedures a request starts: `brainstorm`, `build`, `diagnose`, `foundations` and `machine-cleanup` |
 | `steps/` | Later stages, read when a task gets there: reviews, handling findings, the full check, the closing report and merging. Also parallel sessions and the third reviewer |
 | `templates/` | The review prompts, and the documents that parallel sessions share |
 | `agents/` | The builder and the reviewer. In Claude Code, each sets its own model, effort and tools. In Antigravity, its tools |
-| `hooks/` | In Claude Code and Codex, gives each session and agent its startup text. After a compaction, it tells the agent what to read again, such as an unfinished build's skill and spec. In Antigravity, it does only the second |
+| `hooks/` | In Claude Code and Codex, gives each session and agent its startup text, runs `disk-check` at the start of a new session, and after a compaction tells the agent what to read again, such as an unfinished build's skill and spec. In Antigravity, runs `disk-check` at the start of a new session and handles recovery after a compaction |
 | `rules/` | In Antigravity only: `rules/AGENTS.md` gives each session and agent its startup text |
-| `bin/` | The scripts. `build-status` finds unfinished builds, and `review-prep` writes a review's prompt. `review-check` checks what a reviewer needs: the auto mode rules in Claude Code, Codex's rules and the reviewer in Codex, and the reviewer in Antigravity. `agy-review` and `claude-review` run the outside reviewers in their sandbox. In Codex, `codex-rules` prints the rules its install step asks for |
+| `bin/` | The scripts. `build-status` finds unfinished builds, `disk-check` checks free disk space at session start, and `review-prep` writes a review's prompt. `review-check` checks what a reviewer needs: the auto mode rules in Claude Code, Codex's rules and the reviewer in Codex, and the reviewer in Antigravity. `agy-review` and `claude-review` run the outside reviewers in their sandbox. In Codex, `codex-rules` prints the rules its install step asks for |
 | `lib/` | Code that the scripts and hooks share |
 
 ## Contributing

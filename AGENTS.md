@@ -130,16 +130,18 @@ Who gets each text holds for every harness. The fills in `bin/review-prep` and t
 reads in procedures are the same in each. The rest belongs to the harness:
 
 - in Claude Code, `hooks/session-start` and `hooks/hooks.json`;
-- in Antigravity, `rules/AGENTS.md`, which includes the text. Agents get all of it
-  too, so it says which parts they follow;
-- in Codex, `hooks/session-start` for the startup text, and `hooks/agent-start` at
-  SubagentStart, which gives every subagent, the reviewer and unrelated ones too,
-  `habits.md`, `contracts/standard.md`, `harness/worktree.md` and
-  `harness/shell.md`.
+- in Antigravity, `rules/AGENTS.md`, which includes the text (agents get all of it
+  too, so it says which parts they follow), and `hooks/session-start` through
+  `hooks.json` for `bin/disk-check`;
+- in Codex, `hooks/session-start` and `hooks/hooks.json` for the startup text and
+  `bin/disk-check`, and `hooks/agent-start` at SubagentStart, which gives every
+  subagent, the reviewer and unrelated ones too, `habits.md`,
+  `contracts/standard.md`, `harness/worktree.md` and `harness/shell.md`.
 
 | Text | Reaches |
 |---|---|
 | `rules.md`, `harness/rules.md`, `harness/shell.md`, `habits.md`, `contracts/standard.md` | Every session |
+| `bin/disk-check`'s note | Every new session (`startup` and `clear` in Claude Code and Codex; `SessionStart` in Antigravity), only when free disk space is below 15% |
 | `habits.md`, `contracts/standard.md`, `harness/shell.md` | The builder |
 | `harness/shell.md` | The reviewer agent |
 | `harness/worktree.md` | In Antigravity and Codex: every session, the builder and the reviewer agent |
@@ -163,7 +165,9 @@ Every build turns up something. Change the plugin only when all three hold:
 - Say each thing once, in one file. `rules.md` holds short rules and triggers.
   A skill or steps file holds the procedure for one moment.
 - Keep only what is true for any project. Name no kind of app, test system,
-  language, CI service or outside infrastructure.
+  language, CI service or outside infrastructure, except in
+  `skills/machine-cleanup/SKILL.md`, whose job is those things on the owner's
+  machine.
 - Prefer lists and tables to paragraphs.
 - Put text where it is used, unless more than one role shares it. Avoid other
   pointers to another section or file.
@@ -171,7 +175,9 @@ Every build turns up something. Change the plugin only when all three hold:
   can work out the rest. Decline review findings that ask for more.
 - A procedure that is an algorithm goes in a script with tests, not in prose.
 - An optional feature loads only when the owner asks for it. It is never
-  offered, and `rules.md` holds no more than its trigger.
+  offered, and `rules.md` holds no more than its trigger. On the owner's word,
+  `bin/disk-check`'s note when free disk space is below 15% is the one
+  exception, and the only place `machine-cleanup` is offered.
 - Write no text for upgrades or other passing states.
 - Dry-run every command before it goes into the text.
 - The files that `hooks/session-start` prints share a size budget, which
