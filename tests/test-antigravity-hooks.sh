@@ -198,6 +198,20 @@ test_antigravity_session_start_disk_check() {
   ah_not_told "with enough disk space"
 }
 
+# A subagent's conversation names the conversation that started it as its root.
+test_antigravity_disk_note_skips_subagents() {
+  fake_df 90000000 10000000
+  ah_session_start '{"hookEventName": "SessionStart", "conversationId": "sub", "rootConversationId": "main"}'
+  ah_not_told "for a subagent"
+
+  ah_session_start '{"hookEventName": "SessionStart", "conversationId": "main", "rootConversationId": "main"}'
+  assert_contains "$(ah_told)" '`Run machine-cleanup.`' "note for a session"
+  ah_session_start '{"hookEventName": "SessionStart", "conversationId": "main"}'
+  assert_contains "$(ah_told)" '`Run machine-cleanup.`' "note with no root"
+  ah_session_start 'not JSON'
+  assert_contains "$(ah_told)" '`Run machine-cleanup.`' "note for an event it can't read"
+}
+
 test_antigravity_reviewer_keeps_its_tools() {
   assert_eq "read_file write_file run_command manage_task search_web send_message" \
     "$(awk '/^---$/ { n++; next } n == 1 && /^tools:/ { list = 1; next } n == 1 && list && /^  - / { print $2; next }
