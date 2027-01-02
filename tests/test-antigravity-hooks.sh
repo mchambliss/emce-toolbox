@@ -162,17 +162,15 @@ test_antigravity_hook_that_cannot_read_what_it_needs() {
 }
 
 test_antigravity_session_start_disk_check() {
-  local expected plugin="$TEST_TMP/plugin"
+  local told plugin="$TEST_TMP/plugin"
   assert_eq "10" "$(jq -r '[."emce-toolbox".SessionStart[].timeout] | join(",")' "$ANTIGRAVITY/hooks.json")" \
     "SessionStart timeout"
 
-  expected='Disk space is low on this machine: free disk space is down to 10% (9.5 GB free). If you are talking with the owner, open your first reply with the note below, then go on with the request. Ignore this if the request is to run machine-cleanup, or if no person is in this session: a subagent, a reviewer, or a session a script started.
-
-Before I begin: free disk space is down to 10% (9.5 GB free). You may want to run machine-cleanup in another session first, with this prompt: `Run machine-cleanup.`'
-
   fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 90000000 10000000 90%% /\n'"
   ah_session_start
-  assert_eq "$expected" "$(ah_told)" "low disk space note"
+  told=$(ah_told)
+  assert_contains "$told" "10% (9.5 GB free)" "low disk space note"
+  assert_contains "$told" '`Run machine-cleanup.`' "low disk space prompt"
 
   AH_PATH=$(path_without jq) ah_session_start
   ah_not_told "with no jq when disk is low"

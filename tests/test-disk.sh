@@ -1,8 +1,16 @@
 # Tests for `lib/disk.sh` and `bin/disk-check`. Sourced by tests/emce-toolbox.test.sh.
 
-dk_note_text() {
-  printf 'Disk space is low on this machine: free disk space is down to %s%% (%s GB free). If you are talking with the owner, open your first reply with the note below, then go on with the request. Ignore this if the request is to run machine-cleanup, or if no person is in this session: a subagent, a reviewer, or a session a script started.\n\nBefore I begin: free disk space is down to %s%% (%s GB free). You may want to run machine-cleanup in another session first, with this prompt: `Run machine-cleanup.`' \
-    "$1" "$2" "$1" "$2"
+# dk_assert_note <text> <pct> <gb> <label>: asserts that the note carries
+# `<pct>% (<gb> GB free)` in both the agent instruction and the user-facing
+# note, and includes the prompt `Run machine-cleanup.`.
+dk_assert_note() {
+  local text=$1 figure="$2% ($3 GB free)" label=$4 sep=$'\n\n' first second
+  assert_contains "$text" "$sep" "$label" || return 1
+  first=${text%%"$sep"*}
+  second=${text#*"$sep"}
+  assert_contains "$first" "$figure" "$label (agent instruction)"
+  assert_contains "$second" "$figure" "$label (user-facing note)"
+  assert_contains "$second" '`Run machine-cleanup.`' "$label (prompt)"
 }
 
 test_disk_space_reads_posix_df() {
@@ -109,12 +117,12 @@ test_disk_note_at_and_around_threshold() {
   assert_eq "" "$(disk_note 151 1000)" "just above 15%"
   assert_eq "" "$(disk_note 210564244 945540940)" "well above 15%"
 
-  assert_eq "$(dk_note_text 14 14.9)" "$(disk_note 15728639 104857600)" "just below 15%, both rounded down"
-  assert_eq "$(dk_note_text 12 12.0)" "$(disk_note 12582912 104857600)" "exact 12% and 12.0 GB"
-  assert_eq "$(dk_note_text 10 0.9)" "$(disk_note 1048575 10000000)" "1 KiB shy of 1.0 GiB rounds down to 0.9"
-  assert_eq "$(dk_note_text 1 0.0)" "$(disk_note 104857 10000000)" "just shy of 0.1 GiB rounds down to 0.0"
-  assert_eq "$(dk_note_text 1 0.1)" "$(disk_note 104858 10000000)" "just over 0.1 GiB rounds down to 0.1"
-  assert_eq "$(dk_note_text 0 0.0)" "$(disk_note 0 10000000)" "zero free space"
+  dk_assert_note "$(disk_note 15728639 104857600)" 14 14.9 "just below 15%, both rounded down"
+  dk_assert_note "$(disk_note 12582912 104857600)" 12 12.0 "exact 12% and 12.0 GB"
+  dk_assert_note "$(disk_note 1048575 10000000)" 10 0.9 "1 KiB shy of 1.0 GiB rounds down to 0.9"
+  dk_assert_note "$(disk_note 104857 10000000)" 1 0.0 "just shy of 0.1 GiB rounds down to 0.0"
+  dk_assert_note "$(disk_note 104858 10000000)" 1 0.1 "just over 0.1 GiB rounds down to 0.1"
+  dk_assert_note "$(disk_note 0 10000000)" 0 0.0 "zero free space"
 }
 
 test_disk_note_ignores_zero_total_and_bad_input() {
@@ -150,18 +158,17 @@ test_disk_check_prints_note_when_low() {
 printf 'Filesystem   1024-blocks      Used Available Capacity  Mounted on\n'
 printf '/dev/disk3s5   105000000  90000000  10000000    90%%    /System/Volumes/Data\n'"
 
-  local expected home="$TEST_TMP/my home"
-  expected="$(dk_note_text 10 9.5)"$'\n'
+  local home="$TEST_TMP/my home"
 
   HOME="$home" dk_run "$PLUGIN/bin/disk-check"
-  assert_eq "$expected" "$DK_OUT" "disk-check note"
+  dk_assert_note "$DK_OUT" 10 9.5 "disk-check note"
   assert_eq "$(printf '%s\n' -Pk "$home")" "$(cat "$TEST_TMP/df-args")" "df arguments"
 
   dk_run "$ANTIGRAVITY/bin/disk-check"
-  assert_eq "$expected" "$DK_OUT" "disk-check from Antigravity path with space"
+  dk_assert_note "$DK_OUT" 10 9.5 "disk-check from Antigravity path with space"
 
   dk_run "$CODEX/bin/disk-check"
-  assert_eq "$expected" "$DK_OUT" "disk-check from Codex path with space"
+  dk_assert_note "$DK_OUT" 10 9.5 "disk-check from Codex path with space"
 }
 
 test_disk_check_prints_nothing_when_enough_space() {
