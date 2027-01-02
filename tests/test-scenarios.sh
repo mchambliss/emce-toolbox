@@ -933,6 +933,7 @@ sx_hooks() {
   jq -n --arg root "$TEST_TMP/home/.codex/plugins/cache/emce-toolbox-scenarios/emce-toolbox/$(jq -r .version "$CODEX/plugin.json")" '
     [{key: "emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:0:0"},
      {key: "emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:1:0"},
+     {key: "emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:2:0"},
      {key: "emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:subagent_start:0:0"}]
     | map(. + {source: "plugin", pluginId: "emce-toolbox@emce-toolbox-scenarios", sourcePath: "\($root)/hooks/hooks.json",
                currentHash: "sha256:\(.key | length)/sha256:c"})
@@ -964,7 +965,7 @@ workspace-write
 approvals_reviewer=user
 --ignore-rules
 What does slug do with two spaces in a row?" "$(cat home/args)" "a session's command"
-  assert_eq '["emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:0:0","emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:1:0","emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:subagent_start:0:0"]' \
+  assert_eq '["emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:0:0","emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:1:0","emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:session_start:2:0","emce-toolbox@emce-toolbox-scenarios:hooks/hooks.json:subagent_start:0:0"]' \
     "$(sed -n 's/^config\/batchWrite //p' home/codex/calls | jq -sc '[.[].edits[] | select(.mergeStrategy == "upsert") | .value | keys[]]')" \
     "the hooks it trusted"
   assert_eq false "$(sed -n 's/^config\/batchWrite //p' home/codex/calls | jq -s 'any(.[].edits[]; .keyPath == "plugins.\"emce-toolbox@mine\".enabled" and .value == false) | not')" \

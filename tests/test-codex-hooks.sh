@@ -51,7 +51,7 @@ test_codex_hooks_pass_all_their_output() {
   local hooks
   hooks=$(ch_hooks "$CODEX")
   assert_file "$hooks" || return
-  assert_eq "3 0 10" "$(jq -r '[.hooks[][].hooks[]] | "\(length) \(map(.additionalContextLimit) | unique | join(",")) \(map(.timeout) | unique | join(","))"' "$hooks")" \
+  assert_eq "4 0 10" "$(jq -r '[.hooks[][].hooks[]] | "\(length) \(map(.additionalContextLimit) | unique | join(",")) \(map(.timeout) | unique | join(","))"' "$hooks")" \
     "the hooks, their output limits and their timeouts"
 }
 
@@ -82,15 +82,49 @@ test_codex_session_start_with_a_file_missing() {
 }
 
 test_codex_recovery_note_only_after_compaction() {
+  local root source out
+  root=$(hook_plugin "$CODEX") || return 1
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 1000 500 500 50%% /\n'"
+  for source in startup resume clear fork; do
+    ch_run SessionStart "$source" "$root"
+    for out in "${CH_OUT[@]}"; do
+      assert_not_contains "$out" "$CH_NOTE" "the note on $source"
+    done
+  done
+  ch_run SessionStart compact "$root"
+  assert_eq 2 "${#CH_OUT[@]}" "hooks run on compact"
+  assert_contains "${CH_OUT[1]}" "$CH_NOTE" "the note"
+}
+
+test_codex_disk_check_runs_on_startup_and_clear_only() {
   local root source
   root=$(hook_plugin "$CODEX") || return 1
-  for source in startup resume clear fork; do
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 90000000 10000000 90%% /\n'"
+  for source in startup clear; do
+    ch_run SessionStart "$source" "$root"
+    assert_eq 2 "${#CH_OUT[@]}" "hooks run on $source"
+    assert_contains "${CH_OUT[1]}" "Disk space is low on this machine: free disk space is down to 10% (9.5 GB free)." "disk note on $source"
+    assert_contains "${CH_OUT[1]}" 'Run machine-cleanup.' "disk note prompt on $source"
+  done
+  for source in resume fork; do
     ch_run SessionStart "$source" "$root"
     assert_eq 1 "${#CH_OUT[@]}" "hooks run on $source"
   done
   ch_run SessionStart compact "$root"
   assert_eq 2 "${#CH_OUT[@]}" "hooks run on compact"
-  assert_contains "${CH_OUT[1]}" "$CH_NOTE" "the note"
+  assert_not_contains "${CH_OUT[1]}" "Disk space is low" "no disk note on compact"
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 85000000 15000000 85%% /\n'"
+  for source in startup clear; do
+    ch_run SessionStart "$source" "$root"
+    assert_eq 2 "${#CH_OUT[@]}" "hooks run on $source"
+    assert_eq "" "${CH_OUT[1]}" "no disk note on $source with enough space"
+  done
+
+  CH_PATH="$TEST_TMP/no-such-dir" ch_run SessionStart startup "$root"
+  assert_eq 2 "${#CH_OUT[@]}" "hooks run on startup without tools"
+  assert_eq "" "${CH_OUT[1]}" "no disk note without df"
 }
 
 # A Codex session works in a worktree from the main checkout, the event's cwd, so
