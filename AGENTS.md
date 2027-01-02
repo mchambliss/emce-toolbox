@@ -141,7 +141,7 @@ reads in procedures are the same in each. The rest belongs to the harness:
 | Text | Reaches |
 |---|---|
 | `rules.md`, `harness/rules.md`, `harness/shell.md`, `habits.md`, `contracts/standard.md` | Every session |
-| `bin/disk-check`'s note | Every new session (`startup` and `clear` in Claude Code and Codex; `SessionStart` in Antigravity), only when disk space is low |
+| `bin/disk-check`'s note | Every new session, only when disk space is low |
 | `habits.md`, `contracts/standard.md`, `harness/shell.md` | The builder |
 | `harness/shell.md` | The reviewer agent |
 | `harness/worktree.md` | In Antigravity and Codex: every session, the builder and the reviewer agent |
