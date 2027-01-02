@@ -166,7 +166,7 @@ test_antigravity_session_start_disk_check() {
   assert_eq "10" "$(jq -r '[."emce-toolbox".SessionStart[].timeout] | join(",")' "$ANTIGRAVITY/hooks.json")" \
     "SessionStart timeout"
 
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 90000000 10000000 90%% /\n'"
+  fake_df 90000000 10000000
   ah_session_start
   told=$(ah_told)
   assert_contains "$told" "10% (9.5 GB free)" "low disk space note"
@@ -186,7 +186,7 @@ test_antigravity_session_start_disk_check() {
   AH_PATH=$(path_without df) ah_session_start
   ah_not_told "with no df"
 
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 85000000 15000000 85%% /\n'"
+  fake_df 85000000 15000000
   ah_session_start
   ah_not_told "with enough disk space"
 }

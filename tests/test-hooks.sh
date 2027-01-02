@@ -60,7 +60,6 @@ test_session_start_with_a_file_missing() {
 test_recovery_text_only_after_compaction() {
   local root source out
   root=$(hook_plugin) || return 1
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 1000 500 500 50%% /\n'"
   for source in startup resume clear fork; do
     run_hooks SessionStart "$source" "$root"
     for out in "${HOOK_OUT[@]}"; do
@@ -78,7 +77,7 @@ test_disk_check_runs_on_startup_and_clear_only() {
   assert_eq "10" "$(jq -r '[.hooks.SessionStart[] | select(.matcher == "startup|clear") | .hooks[].timeout] | join(",")' "$PLUGIN/hooks/hooks.json")" \
     "disk-check timeout"
 
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 90000000 10000000 90%% /\n'"
+  fake_df 90000000 10000000
   for source in startup clear; do
     run_hooks SessionStart "$source" "$root"
     assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on $source"
@@ -93,7 +92,7 @@ test_disk_check_runs_on_startup_and_clear_only() {
   assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on compact"
   assert_not_contains "${HOOK_OUT[1]}" "Disk space is low" "no disk note on compact"
 
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 85000000 15000000 85%% /\n'"
+  fake_df 85000000 15000000
   for source in startup clear; do
     run_hooks SessionStart "$source" "$root"
     assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on $source"

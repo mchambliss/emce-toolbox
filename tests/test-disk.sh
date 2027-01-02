@@ -154,9 +154,7 @@ dk_run() {
 }
 
 test_disk_check_prints_note_when_low() {
-  fake_command df "printf '%s\n' \"\$@\" > '$TEST_TMP/df-args'
-printf 'Filesystem   1024-blocks      Used Available Capacity  Mounted on\n'
-printf '/dev/disk3s5   105000000  90000000  10000000    90%%    /System/Volumes/Data\n'"
+  fake_df 90000000 10000000 "$TEST_TMP/df-args"
 
   local home="$TEST_TMP/my home"
 
@@ -172,8 +170,7 @@ printf '/dev/disk3s5   105000000  90000000  10000000    90%%    /System/Volumes/
 }
 
 test_disk_check_prints_nothing_when_enough_space() {
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
-printf '/dev/disk3s5 100000000 85000000 15000000 85%% /\n'"
+  fake_df 85000000 15000000
 
   dk_run "$PLUGIN/bin/disk-check"
   assert_eq "" "$DK_OUT" "at 15% free"
@@ -189,7 +186,7 @@ test_disk_check_fails_silent_without_df_or_on_bad_output() {
   dk_run "$PLUGIN/bin/disk-check"
   assert_eq "" "$DK_OUT" "header-only df output"
 
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 1000 foo bar 90%% /\n'"
+  fake_df foo bar
   dk_run "$PLUGIN/bin/disk-check"
   assert_eq "" "$DK_OUT" "unparseable df output"
 
@@ -197,7 +194,7 @@ test_disk_check_fails_silent_without_df_or_on_bad_output() {
   dk_run "$PLUGIN/bin/disk-check"
   assert_eq "" "$DK_OUT" "failing df"
 
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 1000 950 50 95%% /\n'"
+  fake_df 950 50
   HOME="" dk_run "$PLUGIN/bin/disk-check"
   assert_eq "" "$DK_OUT" "empty HOME"
 }

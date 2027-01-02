@@ -174,6 +174,21 @@ fake_command() {
   hash -r
 }
 
+# fake_df <used> <available> [args file]: puts a fake `df` first on PATH that
+# prints POSIX `df -Pk` output with those Used and Available fields. When
+# [args file] is given, records the arguments it received there.
+fake_df() {
+  local used=$1 avail=$2 args_file=${3:-} total=1000 cap=50 record=""
+  case "$used:$avail" in
+    *[!0-9:]* | :* | *:) ;;
+    *)
+      total=$((used + avail))
+      [ "$total" -gt 0 ] && cap=$((used * 100 / total)) ;;
+  esac
+  [ -z "$args_file" ] || record="printf '%s\n' \"\$@\" > '$args_file'"$'\n'
+  fake_command df "${record}printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 %s %s %s %s%% /\n' '$total' '$used' '$avail' '$cap'"
+}
+
 # ---------------------------------------------------------------------------
 # Hooks.
 

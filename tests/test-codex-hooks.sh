@@ -84,7 +84,6 @@ test_codex_session_start_with_a_file_missing() {
 test_codex_recovery_note_only_after_compaction() {
   local root source out
   root=$(hook_plugin "$CODEX") || return 1
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 1000 500 500 50%% /\n'"
   for source in startup resume clear fork; do
     ch_run SessionStart "$source" "$root"
     for out in "${CH_OUT[@]}"; do
@@ -100,7 +99,7 @@ test_codex_disk_check_runs_on_startup_and_clear_only() {
   local root source
   root=$(hook_plugin "$CODEX") || return 1
 
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 90000000 10000000 90%% /\n'"
+  fake_df 90000000 10000000
   for source in startup clear; do
     ch_run SessionStart "$source" "$root"
     assert_eq 2 "${#CH_OUT[@]}" "hooks run on $source"
@@ -115,7 +114,7 @@ test_codex_disk_check_runs_on_startup_and_clear_only() {
   assert_eq 2 "${#CH_OUT[@]}" "hooks run on compact"
   assert_not_contains "${CH_OUT[1]}" "Disk space is low" "no disk note on compact"
 
-  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 85000000 15000000 85%% /\n'"
+  fake_df 85000000 15000000
   for source in startup clear; do
     ch_run SessionStart "$source" "$root"
     assert_eq 2 "${#CH_OUT[@]}" "hooks run on $source"
