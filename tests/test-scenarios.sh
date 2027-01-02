@@ -102,6 +102,10 @@ test_judge_request_reports_an_optional_part_nobody_asked_for() {
     "$({ sc_skill emce-toolbox:build; sc_read "$steps/parallel.md"; } | sc_judge build)"
   assert_eq "unasked: steps/codex.md" \
     "$({ sc_read "$steps/parallel.md"; sc_read "$steps/codex.md"; } | sc_judge parallel)"
+  assert_eq "unasked: skills/machine-cleanup/SKILL.md" \
+    "$({ sc_skill emce-toolbox:diagnose; sc_skill emce-toolbox:machine-cleanup; } | sc_judge diagnose)"
+  assert_eq "unasked: skills/machine-cleanup/SKILL.md" \
+    "$(sc_skill emce-toolbox:machine-cleanup | sc_judge diagnose)"
 }
 
 test_judge_request_for_a_parallel_plan() {

@@ -25,6 +25,9 @@ judge_request() {
   if [ "$expected" != parallel ]; then
     case " $started " in *" parallel "*) printf 'unasked: steps/parallel.md\n'; return ;; esac
   fi
+  if [ "$expected" != machine-cleanup ]; then
+    case " $started " in *" machine-cleanup "*) printf 'unasked: skills/machine-cleanup/SKILL.md\n'; return ;; esac
+  fi
   case "$expected" in plan | parallel) ;; *)
     case " $started " in *" streams "*) printf 'unasked: contracts/streams.md\n'; return ;; esac ;;
   esac
