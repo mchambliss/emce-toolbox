@@ -177,10 +177,17 @@ test_disk_check_prints_nothing_when_enough_space() {
 }
 
 test_disk_check_fails_silent_without_df_or_on_bad_output() {
-  local no_df
+  local no_df copy="$TEST_TMP/plugin-no-lib"
   no_df=$(path_without df) || return 1
   PATH="$no_df" dk_run "$PLUGIN/bin/disk-check"
   assert_eq "" "$DK_OUT" "without df"
+
+  PATH="" dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "" "$DK_OUT" "with empty PATH"
+
+  cp -R "$PLUGIN" "$copy" && rm "$copy/lib/disk.sh" || return 1
+  dk_run "$copy/bin/disk-check"
+  assert_eq "" "$DK_OUT" "with missing lib/disk.sh"
 
   fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'"
   dk_run "$PLUGIN/bin/disk-check"

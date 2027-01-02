@@ -4,7 +4,11 @@
 
 set -u
 
-. "$(dirname -- "${BASH_SOURCE[0]}")/../lib/disk.sh" || exit 0
+case "${BASH_SOURCE[0]}" in
+  */*) dir=${BASH_SOURCE[0]%/*} ;;
+  *) dir=. ;;
+esac
+. "$dir/../lib/disk.sh" 2> /dev/null || exit 0
 
 [ -n "${HOME:-}" ] || exit 0
 command -v df > /dev/null 2>&1 || exit 0
