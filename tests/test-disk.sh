@@ -136,3 +136,60 @@ test_disk_note_ignores_zero_total_and_bad_input() {
   assert_eq "" "$(disk_note 100 bad 2>&1)" "non-numeric total"
   assert_eq "" "$(disk_note -5 100 2>&1)" "negative free"
 }
+
+dk_run() {
+  local script=$1
+  DK_OUT=$("$script" 2>&1; printf 'rc=%s' "$?")
+  assert_exit 0 "${DK_OUT##*rc=}"
+  DK_OUT=${DK_OUT%rc=*}
+}
+
+test_disk_check_prints_note_when_low() {
+  fake_command df "printf '%s\n' \"\$@\" > '$TEST_TMP/df-args'
+printf 'Filesystem   1024-blocks      Used Available Capacity  Mounted on\n'
+printf '/dev/disk3s5   105000000  90000000  10000000    90%%    /System/Volumes/Data\n'"
+
+  local expected home="$TEST_TMP/my home"
+  expected="$(dk_note_text 10 9.5)"$'\n'
+
+  HOME="$home" dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "$expected" "$DK_OUT" "disk-check note"
+  assert_eq "$(printf '%s\n' -Pk "$home")" "$(cat "$TEST_TMP/df-args")" "df arguments"
+
+  dk_run "$ANTIGRAVITY/bin/disk-check"
+  assert_eq "$expected" "$DK_OUT" "disk-check from Antigravity path with space"
+
+  dk_run "$CODEX/bin/disk-check"
+  assert_eq "$expected" "$DK_OUT" "disk-check from Codex path with space"
+}
+
+test_disk_check_prints_nothing_when_enough_space() {
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+printf '/dev/disk3s5 100000000 85000000 15000000 85%% /\n'"
+
+  dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "" "$DK_OUT" "at 15% free"
+}
+
+test_disk_check_fails_silent_without_df_or_on_bad_output() {
+  local no_df
+  no_df=$(path_without df) || return 1
+  PATH="$no_df" dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "" "$DK_OUT" "without df"
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'"
+  dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "" "$DK_OUT" "header-only df output"
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 1000 foo bar 90%% /\n'"
+  dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "" "$DK_OUT" "unparseable df output"
+
+  fake_command df "printf 'df: permission denied\n' >&2; exit 1"
+  dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "" "$DK_OUT" "failing df"
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 1000 950 50 95%% /\n'"
+  HOME="" dk_run "$PLUGIN/bin/disk-check"
+  assert_eq "" "$DK_OUT" "empty HOME"
+}
