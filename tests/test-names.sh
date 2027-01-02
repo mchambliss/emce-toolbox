@@ -142,3 +142,30 @@ test_every_script_the_text_names_exists() {
 test_codex_runs_each_script_by_its_path() {
   assert_eq "" "$(nm_scripts "$CODEX" | grep '^block ')" "scripts that Codex's commands run by name"
 }
+
+test_every_skill_has_its_folders_name_and_machine_cleanup_description_is_short() {
+  local plugin dir folder file desc count
+  for plugin in "$PLUGIN" "$ANTIGRAVITY" "$CODEX"; do
+    for dir in "$plugin"/skills/*/; do
+      folder=${dir%/}
+      folder=${folder##*/}
+      file="${dir}SKILL.md"
+      assert_file "$file" || continue
+      assert_eq "name: $folder" \
+        "$(awk '/^---$/ { n++; next } n == 1 && /^name: / { print; exit }' "$file")" \
+        "the name in $file"
+    done
+    file="$plugin/skills/machine-cleanup/SKILL.md"
+    assert_file "$file" || continue
+    desc=$(awk '
+      /^---$/ { n++; next }
+      n == 1 && /^description:/ { sub(/^description:[ \t]*/, ""); d = $0; in_d = 1; next }
+      n == 1 && in_d && /^[ \t]/ { sub(/^[ \t]+/, ""); d = (d ? d " " : "") $0; next }
+      n == 1 && in_d { in_d = 0 }
+      END { printf "%s", d }
+    ' "$file")
+    [ -n "$desc" ] || { _fail "no description in $file"; continue; }
+    count=$(printf '%s' "$desc" | wc -m | tr -d ' ')
+    [ "$count" -le 300 ] || _fail "description in $file has $count characters, over 300"
+  done
+}
