@@ -1,0 +1,26 @@
+#!/bin/bash
+# session-start: checks free disk space at the start of a new conversation that
+# isn't a subagent's, and wraps the note in Antigravity's hook JSON, or prints {}.
+
+case "$0" in
+  */*) dir=${0%/*} ;;
+  *) dir=. ;;
+esac
+. "$dir/../lib/hook.sh" 2> /dev/null || { printf '{}\n'; exit 0; }
+
+bin=$(CDPATH= cd -- "$dir/../bin" 2> /dev/null && pwd -P) || nothing
+[ -x "$bin/disk-check" ] || nothing
+
+note=$("$bin/disk-check" 2> /dev/null) || nothing
+[ -n "$note" ] || nothing
+command -v jq > /dev/null 2>&1 || nothing
+
+# A subagent's event names the conversation that started it as its root. The field
+# is undocumented, so an event without it gets the note.
+if jq -e '(.conversationId | strings) as $id | (.rootConversationId | strings) as $root
+    | $id != "" and $root != "" and $id != $root' > /dev/null 2>&1; then
+  nothing
+fi
+
+inject_message "$note"
+exit 0
