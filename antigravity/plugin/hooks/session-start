@@ -1,0 +1,22 @@
+#!/bin/bash
+# session-start: checks free disk space at the start of a new conversation and
+# wraps the note in Antigravity's hook JSON, or prints {}.
+
+nothing() {
+  printf '{}\n'
+  exit 0
+}
+
+case "$0" in
+  */*) dir=${0%/*} ;;
+  *) dir=. ;;
+esac
+bin=$(CDPATH= cd -- "$dir/../bin" 2> /dev/null && pwd -P) || nothing
+[ -x "$bin/disk-check" ] || nothing
+command -v jq > /dev/null 2>&1 || nothing
+
+note=$("$bin/disk-check" 2> /dev/null) || nothing
+[ -n "$note" ] || nothing
+
+jq -nc --arg text "$note" '{injectSteps: [{systemMessage: {systemMessage: $text}}]}' 2> /dev/null || nothing
+exit 0

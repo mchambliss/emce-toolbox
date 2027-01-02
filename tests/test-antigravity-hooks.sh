@@ -20,14 +20,25 @@ ah_event() {
     '{hookEventName: "PreInvocation", transcriptPath: $log, artifactDirectoryPath: $artifacts, cwd: $cwd}'
 }
 
-# ah_run [<event> [<plugin>]]: runs the hook as Antigravity does, in the plugin's
-# folder with the event on stdin. Sets AH_OUT, and asserts that it exits 0.
-ah_run() {
-  local event plugin=${2:-$ANTIGRAVITY} command
-  event=${1-$(ah_event)}
-  command=$(jq -r '."emce-toolbox".PreInvocation[].command' "$ANTIGRAVITY/hooks.json")
+# ah_run_hook <event name> <event> [<plugin>]: runs the hook as Antigravity does,
+# in the plugin's folder with the event on stdin. Sets AH_OUT, and asserts that it
+# exits 0.
+ah_run_hook() {
+  local name=$1 event=$2 plugin=${3:-$ANTIGRAVITY} command
+  command=$(jq -er --arg name "$name" '."emce-toolbox"[$name] | select(length == 1)[0].command' "$plugin/hooks.json") ||
+    { _fail "no $name hook in $plugin/hooks.json"; return 1; }
   AH_OUT=$(cd "$plugin" && printf '%s' "$event" | PATH="${AH_PATH:-$PATH}" bash -c "$command" 2> /dev/null)
   assert_exit 0 "$?"
+}
+
+# ah_run [<event> [<plugin>]]: runs PreInvocation.
+ah_run() {
+  ah_run_hook PreInvocation "${1-$(ah_event)}" "${2:-$ANTIGRAVITY}"
+}
+
+# ah_session_start [<event> [<plugin>]]: runs SessionStart.
+ah_session_start() {
+  ah_run_hook SessionStart "${1-"{}"}" "${2:-$ANTIGRAVITY}"
 }
 
 # ah_told: the message that the hook gives the conversation.
@@ -148,6 +159,38 @@ test_antigravity_hook_that_cannot_read_what_it_needs() {
   rm "$AH_ARTIFACTS/scratch"
   ah_run
   assert_contains "$(ah_told)" "compacted" "once it can"
+}
+
+test_antigravity_session_start_disk_check() {
+  local expected plugin="$TEST_TMP/plugin"
+  assert_eq "10" "$(jq -r '[."emce-toolbox".SessionStart[].timeout] | join(",")' "$ANTIGRAVITY/hooks.json")" \
+    "SessionStart timeout"
+
+  expected='Disk space is low on this machine: free disk space is down to 10% (9.5 GB free). If you are talking with the owner, open your first reply with the note below, then go on with the request. Ignore this if the request is to run machine-cleanup, or if no person is in this session: a subagent, a reviewer, or a session a script started.
+
+Before I begin: free disk space is down to 10% (9.5 GB free). You may want to run machine-cleanup in another session first, with this prompt: `Run machine-cleanup.`'
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 90000000 10000000 90%% /\n'"
+  ah_session_start
+  assert_eq "$expected" "$(ah_told)" "low disk space note"
+
+  AH_PATH=$(path_without jq) ah_session_start
+  ah_not_told "with no jq when disk is low"
+
+  cp -R "$ANTIGRAVITY" "$plugin" && rm "$plugin/bin/disk-check" || return 1
+  ah_session_start '{}' "$plugin"
+  ah_not_told "with no disk-check"
+
+  AH_OUT=$(cd "$ANTIGRAVITY" && PATH="$TEST_TMP/no-such-dir" /bin/bash ./hooks/session-start 2> /dev/null)
+  assert_exit 0 "$?"
+  ah_not_told "with no tools on PATH"
+
+  AH_PATH=$(path_without df) ah_session_start
+  ah_not_told "with no df"
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 85000000 15000000 85%% /\n'"
+  ah_session_start
+  ah_not_told "with enough disk space"
 }
 
 test_antigravity_reviewer_keeps_its_tools() {

@@ -1,1 +1,18 @@
-{"emce-toolbox": {"PreInvocation": [{"type": "command", "command": "bash ./hooks/compacted", "timeout": 10}]}}
+{
+  "emce-toolbox": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/compacted",
+        "timeout": 10
+      }
+    ],
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/session-start",
+        "timeout": 10
+      }
+    ]
+  }
+}
