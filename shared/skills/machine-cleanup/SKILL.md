@@ -23,9 +23,8 @@ and clean up in six steps:
   the don't-touch list, however old or stale it looks.
 - **Prove each claim.** A name, a folder's date or a size is a clue, not proof;
   check what uses an item before calling it stale or orphaned.
-- **Prefer the reversible way.** Use `git branch -d` over `-D`, the Trash
-  (`trash` on macOS, `gio trash` or trash-put on Linux) over `rm`, and each
-  tool's own delete command over deleting its files.
+- **Use the reversible way.** Use `git branch -d` over `-D`, the Trash over
+  `rm`, and each tool's own delete command over deleting its files.
 - **Stop only what agents started.** Never stop the owner's apps or services.
 - **Use the tools that are there.** Skip a check when its tool isn't installed,
   and note it in the report. Commands below are examples; use the equivalent
@@ -238,10 +237,16 @@ Each of these has led to a wrong proposal before:
   using the item since the survey (a paused session may have resumed), and for
   worktrees re-check ignored files before running `git worktree remove`.
 - **Go in order:** processes, containers, VMs, files.
-- **Remove only approved items.** Use targeted delete commands such as
-  `docker volume rm NAME`, and read `--help` when a flag changes what a command
-  removes. Never run a prune command unless the owner approved everything it
-  would remove.
+- **Remove only approved items.** Use each tool's own targeted delete command
+  (such as `git branch -d`, `git worktree remove`, `docker rm`, `docker rmi`,
+  `docker volume rm NAME`, `orb delete`, `tart delete`, `xcrun simctl delete`,
+  `avdmanager delete avd`, `sdkmanager --uninstall`), and read `--help` when a
+  flag changes what a command removes. Never run a prune command unless the
+  owner approved everything it would remove.
+- **Move ordinary files to the Trash** instead of deleting them (`trash` on
+  macOS, `gio trash` or trash-put on Linux). If the safe delete or Trash
+  command isn't available, skip the item and report it rather than falling back
+  to `rm`.
 - **Record each unmerged branch's commit ID** before deleting it so it can be
   restored.
 - **Stop when something fails** or an assumption turns out wrong. Leave that
