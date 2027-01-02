@@ -1,6 +1,6 @@
 # machine-cleanup: a skill run on request, and a check that suggests it
 
-Status: draft
+Status: approved 2027-01-02
 
 ## Intent and why
 
@@ -102,7 +102,8 @@ The work adds:
 
 The work changes, beyond those:
 
-- `hooks.json` in each harness, and each harness's hook tests;
+- `hooks.json` in each harness, each harness's hook tests, and
+  `tests/test-scenarios.sh`;
 - `tests/test-names.sh`, which gains a check of every skill's name;
 - the README, AGENTS.md and the version.
 
@@ -221,7 +222,7 @@ tests put a fake `df` first on `PATH`, with the helpers in `tests/lib.sh`.
 - 2.2 Codex: a `SessionStart` entry in `codex/plugin/hooks/hooks.json` with the
   matcher `startup|clear`, `"timeout": 10` and `"additionalContextLimit": 0`,
   that runs `bin/disk-check`. Tests in `tests/test-codex-hooks.sh`, for each
-  source.
+  source, and the Codex hook list in `tests/test-scenarios.sh`.
 - 2.3 Antigravity: `antigravity/plugin/hooks/session-start`, and a `SessionStart`
   list in `antigravity/plugin/hooks.json` that runs it, with `"timeout": 10`.
   Tests in `tests/test-antigravity-hooks.sh`.
