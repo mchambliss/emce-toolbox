@@ -156,9 +156,10 @@ the skill does by itself.
   Codex does pass it on, so a variable is the follow-up if they don't.
 - A booted simulator runs as some 200 processes whose resident sizes add up to
   many times its real use, since they share memory. Processes matched by the
-  simulator path count as one resident, `iOS Simulator`, aged by its oldest
-  process. Its summed size counts toward the share, as an upper bound, and the
-  note names it without a size.
+  simulator path, of any Apple platform, count as one resident, `Simulator`, aged
+  by its oldest process. Its summed size counts toward the share, as an upper
+  bound, but the note never shows it, and the note gives no total: it lists each
+  resident with its own size, and `Simulator` with none.
 - The version goes to 1.3.0, a new feature. The release stays the owner's call.
 
 ## Outside facts
@@ -207,7 +208,7 @@ runs with `bash tests/emce-toolbox.test.sh <area>`.
 |---|---|---|---|---|
 | The facts format | What the collector learns, for the judge | Lines of text, below | `shared/lib/resources.sh`, in its header | 1.1, 1.2 |
 | `resources_note` | Decides whether to suggest, and words the note | Reads facts on stdin; prints the note or nothing | `shared/lib/resources.sh` | 1.1 |
-| `resources_kind` | Says what kind of process it is | `resources_kind <ps comm>`, a path or a name; prints `vm`, `dev` or nothing | `shared/lib/resources.sh` | 1.1 |
+| `resources_kind` | Says what kind of process it is | `resources_kind <ps comm>`, a path or a name; prints `vm`, `sim`, `dev` or nothing | `shared/lib/resources.sh` | 1.1 |
 | `resources_seconds` | Reads a `ps` elapsed time | `resources_seconds <etime>`; prints seconds | `shared/lib/resources.sh` | 1.1 |
 | `resources_meminfo` | Reads Linux memory text | Reads `/proc/meminfo` text on stdin; prints the `memory` fact, or nothing | `shared/lib/resources.sh` | 1.1 |
 | `resources_df` | Reads `df -Pk` output | Reads it on stdin; prints the `disk` fact, or nothing | `shared/lib/resources.sh` | 1.1 |
@@ -224,9 +225,10 @@ resident	<seconds running>	<resident KiB>	<kind>	<name>
 
 The collector prints `resident` lines only when memory is below its threshold.
 `<name>` is the executable's name without its directory. The simulator's
-processes make one line, `iOS Simulator`, with the seconds of its oldest process
-and the sum of their sizes. A missing fact means nothing is known of it, and
-never suggests.
+processes, those of kind `sim`, make one line, with the kind `sim`, the name
+`Simulator`, the seconds of its oldest process and the sum of their sizes.
+`<kind>` is what `resources_kind` prints. A missing fact means nothing is known
+of it, and never suggests.
 
 Rules and their owners:
 
@@ -255,7 +257,7 @@ How tests control their input:
   - memory from `memory_pressure -Q` on macOS, or `/proc/meminfo` on Linux, by
     what `uname` prints;
   - below the memory threshold only, residents: the owner's processes from `ps`,
-    with `resources_kind` and `resources_seconds`. A `vm` counts by its kind
+    with `resources_kind` and `resources_seconds`. A `vm` or `sim` counts by its kind
     alone. A `dev` counts only when its working folder is under `$HOME`, read
     with `lsof` on macOS or `readlink` on Linux;
   - it drops only what it can't read, as the author's calls say.
@@ -313,9 +315,9 @@ How tests control their input:
 |---|---|---|
 | The note appears only below a threshold, and at exactly 15% not at all | Tests of `resources_note`, at and around each threshold | Test |
 | Passing, young and unknown processes never count | Tests of `resources_note` and `resources_kind` | Test |
-| Each `vm` and `dev` name, and a cut Linux name, is matched as "Values" says | Tests of `resources_kind` | Test |
+| Each `vm`, `sim` and `dev` name or path, and a cut Linux name, is matched as "Values" says | Tests of `resources_kind` | Test |
 | A missing tool or bad output drops only its fact | Tests of `resource-check` with fakes on `PATH` | Test |
-| The simulator's processes make one resident, named without a size | Tests of `resources_note`, and of `resource-check` with a fake `ps` | Test |
+| The simulator's processes make one resident, named without a size, and the note shows no total, alone or beside others | Tests of `resources_note`, and of `resource-check` with a fake `ps` | Test |
 | Claude Code and Codex run the check for `startup` and `clear` only, and Antigravity at its `SessionStart` | Hook tests, one per harness, for each source where it has them | Test |
 | Antigravity's output is valid JSON, and `{}` with no note or no `jq` | Test | Test |
 | The skill exists under its name, with a description of at most 300 characters | The new test in `tests/test-names.sh` | Test |
@@ -342,11 +344,11 @@ closing report.
 | Percent shown | Whole, rounded down |
 | Resident age | At least 7,200 seconds running |
 | Resident share | Residents together hold at least 10% of total memory |
-| Residents named | At most 3, largest first |
+| Residents named | At most 3: those with sizes, largest first, then `Simulator` if it counts and a place is left |
 | Run time | Under 2 seconds; every new hook's timeout is 10 seconds |
 | `vm` names, matched exactly on the executable's name | `com.apple.Virtualization.VirtualMachine`, `OrbStack Helper`, `com.docker.virtualization`, `com.docker.krun`, `vfkit`, `krunkit`, `VBoxHeadless`, `VirtualBoxVM`, `prl_vm_app`, `vmware-vmx` |
 | `vm` names, matched by prefix | `qemu-system-` |
-| `vm` paths | Any process whose path holds `/CoreSimulator/`, which together make the one resident `iOS Simulator` |
+| `sim` paths | Any process whose path holds `/CoreSimulator/`, which together make the one resident `Simulator`. A path through `CoreSimulator.framework` doesn't match |
 | `dev` names, matched exactly | `node`, `bun`, `deno`, `ruby`, `java`, `beam.smp`, `dotnet`, `php` |
 | `dev` names, matched as a pattern | `python`, `Python` and `python3`, each alone or with a version after it, such as `python3.12` |
 | A cut Linux name | A name of exactly 15 characters also matches any listed name that starts with it |
@@ -363,7 +365,7 @@ Before I begin: <reasons>. You may want to run machine-cleanup in another sessio
 ```
 
 - Disk reason: `free disk space is down to <n>% (<g> GB free)`.
-- Memory reason: `free memory is down to <n>%, and long-running processes hold <g> GB: <name> (<age>, <g> GB), …`. The first `<g>` totals every resident, not only those named. `iOS Simulator` shows as `iOS Simulator (<age>)`, with no size.
+- Memory reason: `free memory is down to <n>%, and these have run a long time: <name> (<age>, <g> GB), …`. It gives no total. `Simulator` shows as `Simulator (<age>)`, with no size, so a note whose only resident is the simulator reads `…: Simulator (3h)`.
 - `<age>` is `<n>d` when at least a day, else `<n>h`, rounded down.
 - `<g>` is KiB ÷ 1,048,576, to one decimal place.
 
@@ -374,6 +376,7 @@ Before I begin: <reasons>. You may want to run machine-cleanup in another sessio
 | A process name with spaces, such as `OrbStack Helper` | `resources_kind` and the collector keep the whole name |
 | An elapsed time of each form: `mm:ss`, `hh:mm:ss`, `dd-hh:mm:ss`, and parts of `08` or `09` | `resources_seconds` reads each in base 10 |
 | A cut Linux name, such as `qemu-system-aar` | `resources_kind` |
+| A path through `CoreSimulator.framework`, the always-on services | `resources_kind` prints nothing |
 | `df` output whose filesystem or mount point has spaces, or that wraps onto two lines | `resources_df` reads the two numbers before the field that ends in `%` |
 | No `memory_pressure`, no `lsof`, no `ps`, or no `jq` | `resource-check` with fakes: only that fact is missing, exit 0; Antigravity prints `{}` without `jq` |
 | No `/proc/meminfo`, or one without `MemAvailable` | `resources_meminfo` with empty or partial input prints nothing |
