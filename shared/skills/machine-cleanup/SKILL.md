@@ -143,8 +143,8 @@ Check every repository in development folders (`~/Development`, `~/code`,
   (`git worktree prune --dry-run`), and in-repo folders such as `.worktrees`
   and hidden harness worktree folders. Check uncommitted changes, unpushed
   commits, merge status, and ignored files (`git status --short --ignored`),
-  since `git worktree remove` deletes ignored files silently (flag
-  irreplaceable ones such as `.env` or local databases as Probable).
+  since removing a worktree deletes ignored files silently (flag irreplaceable
+  ones such as `.env` or local databases as Probable).
 - **Merged branches:** `git merge-base --is-ancestor BRANCH main` proves a
   normal merge. For possible squash merges, treat `git cherry main BRANCH` as a
   clue only (it compares individual commit patches, ignoring whitespace changes
@@ -240,14 +240,15 @@ Each of these has led to a wrong proposal before:
 
 - **Check again first.** Just before each removal, confirm nothing has started
   using the item since the survey (a paused session may have resumed), and for
-  worktrees re-check ignored files before running `git worktree remove`.
+  worktrees re-check ignored files before removing one.
 - **Go in order:** processes, containers, VMs, files.
 - **Remove only approved items.** Use each tool's own targeted delete command
-  (such as `git branch -d`, `git worktree remove`, `docker rm`, `docker rmi`,
-  `docker volume rm NAME`, `orb delete`, `tart delete`, `xcrun simctl delete`,
-  `avdmanager delete avd`, `sdkmanager --uninstall`), and read `--help` when a
-  flag changes what a command removes. Never run a prune command unless the
-  owner approved everything it would remove.
+  (such as `git branch -d`, `git -c status.showUntrackedFiles=normal worktree remove`,
+  `docker rm`, `docker rmi`, `docker volume rm NAME`, `orb delete`,
+  `tart delete`, `xcrun simctl delete`, `avdmanager delete avd`,
+  `sdkmanager --uninstall`), and read `--help` when a flag changes what a
+  command removes. Never run a prune command unless the owner approved
+  everything it would remove.
 - **Move ordinary files to the Trash** instead of deleting them (`trash` on
   macOS, `gio trash` or trash-put on Linux). If the safe delete or Trash
   command isn't available, skip the item and report it rather than falling back
