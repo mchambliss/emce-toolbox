@@ -260,7 +260,7 @@ test_startup_text_budget() {
 test_text_names_skills_and_agents_by_the_plugins_name() {
   local names
   names=$(cd "$PLUGIN" &&
-    grep -rhoE '[A-Za-z0-9_-]+:(brainstorm|build|builder|diagnose|foundations|reviewer)\b' \
+    grep -rhoE '[A-Za-z0-9_-]+:(brainstorm|build|builder|diagnose|foundations|machine-cleanup|reviewer)\b' \
       rules.md habits.md contracts harness agents hooks skills steps templates | sort -u)
   assert_contains "$names" "$PLUGIN_NAME:builder" "names in the text"
   assert_eq "" "$(printf '%s\n' "$names" | grep -v "^$PLUGIN_NAME:")" "names of another plugin"
