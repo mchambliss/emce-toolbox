@@ -143,9 +143,12 @@ Check every repository in development folders (`~/Development`, `~/code`,
   commits, merge status, and ignored files (`git status --short --ignored`),
   since `git worktree remove` deletes ignored files silently (flag
   irreplaceable ones such as `.env` or local databases as Probable).
-- **Merged branches:** `git merge-base --is-ancestor BRANCH main` for normal
-  merges, and `git cherry main BRANCH` for squash merges (commits already in
-  main are marked `-`). Also look for branches whose upstream is `[gone]`, and
+- **Merged branches:** `git merge-base --is-ancestor BRANCH main` proves a
+  normal merge. For possible squash merges, treat `git cherry main BRANCH` as a
+  clue only (it compares individual commit patches, ignoring whitespace changes
+  and missing multi-commit squashes); verify the branch's combined changes
+  against `main` (`git diff main...BRANCH` or a simulated merge tree) before
+  calling it merged. Also look for branches whose upstream is `[gone]`, and
   check whether each is merged, since the remote branch may have been deleted
   without a merge.
 - **Unmerged branches:** count commits not in main, last commit date, and
@@ -247,8 +250,8 @@ Each of these has led to a wrong proposal before:
   macOS, `gio trash` or trash-put on Linux). If the safe delete or Trash
   command isn't available, skip the item and report it rather than falling back
   to `rm`.
-- **Record each unmerged branch's commit ID** before deleting it so it can be
-  restored.
+- **Record each non-ancestor branch's commit ID** before deleting it (including
+  squash-merged and unmerged branches) so it can be restored.
 - **Stop when something fails** or an assumption turns out wrong. Leave that
   item, don't work around it, and report it (for example, if a push is refused,
   keep its worktree).
@@ -259,7 +262,7 @@ Each of these has led to a wrong proposal before:
 - What you skipped, and why.
 - Free space before and after, noting how much waits in the Trash and that
   container and VM space may come back later.
-- Commit IDs of deleted unmerged branches.
+- Commit IDs of deleted non-ancestor branches.
 - Decisions the owner made; offer to add lasting ones to the local decisions
   file, creating it and its parent folder as a Markdown list when it doesn't
   exist yet.
