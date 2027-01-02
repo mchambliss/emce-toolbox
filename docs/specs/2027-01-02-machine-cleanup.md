@@ -93,7 +93,7 @@ the startup text from a `SessionStart` hook. Antigravity includes it through
 `rules/AGENTS.md`, and its one hook, at `PreInvocation`, handles compaction. The
 plugin's outside reviews start sessions with no owner in them: `agy-review` runs
 `agy -p`, and `steps/codex.md` runs `codex exec`. Both load the owner's installed
-plugins.
+plugins. `claude-review` runs with `--safe-mode`, which loads none.
 
 The work adds:
 
@@ -105,8 +105,6 @@ The work adds:
 The work changes, beyond those:
 
 - `hooks.json` in each harness, and each harness's hook tests;
-- `common/bin/agy-review` and `common/steps/codex.md`, which set the quiet
-  variable below for the sessions they start;
 - `tests/test-names.sh`, which gains a check of every skill's name;
 - the README, AGENTS.md and the version.
 
@@ -116,7 +114,7 @@ The work changes, beyond those:
 |---|---|
 | The skill's name | Every session, through the harness's skill list |
 | The skill's description | Every session in Antigravity, and in Claude Code while its skill listing is within budget. Codex, from CLI 0.176.0, lists names only |
-| The check's note | A new session, only when resources are low, and only when `EMCE_TOOLBOX_QUIET` isn't set |
+| The check's note | A new session, only when resources are low |
 | The skill's body | Only a session that runs it |
 
 Since Codex shows the agent only names, the name `machine-cleanup` must say what
@@ -150,10 +148,17 @@ the skill does by itself.
 - The check drops only what it can't read. When a tool is missing or its output
   can't be read, that fact is missing, and the check goes on with the rest. It
   always exits 0.
-- Sessions with no owner are kept quiet two ways. The note itself says to pass it
-  on only when talking with the owner. And `resource-check` prints nothing when
-  `EMCE_TOOLBOX_QUIET` is set, which the plugin's review runners set for the
-  sessions they start.
+- Sessions with no owner are kept quiet by the note's own words, which say to
+  pass it on only when talking with the owner, and never in a session that runs
+  machine-cleanup. No variable is set for them: whether Antigravity passes the
+  environment of `agy -p` on to its hooks is unverified, and Codex reviews run
+  only when the owner asks. The hand checks below show whether the words hold.
+  Codex does pass it on, so a variable is the follow-up if they don't.
+- A booted simulator runs as some 200 processes whose resident sizes add up to
+  many times its real use, since they share memory. Processes matched by the
+  simulator path count as one resident, `iOS Simulator`, aged by its oldest
+  process. Its summed size counts toward the share, as an upper bound, and the
+  note names it without a size.
 - The version goes to 1.3.0, a new feature. The release stays the owner's call.
 
 ## Outside facts
@@ -164,7 +169,9 @@ the skill does by itself.
 | Claude Code caps a skill's description at 1,536 characters, and drops the descriptions of the least-used skills first when its listing is over budget | https://code.claude.com/docs/en/skills.md#skill-descriptions-are-cut-short | 2027-01-02 |
 | A Claude Code plugin skill runs as `/<plugin>:<skill>` | https://code.claude.com/docs/en/skills.md#how-a-skill-gets-its-command-name | 2027-01-02 |
 | Claude Code's `SessionStart` sources are `startup`, `resume`, `clear`, `compact` and `fork`; a hook's plain stdout reaches the model; `timeout` is a hook field | https://code.claude.com/docs/en/hooks#sessionstart | 2027-01-02 |
-| Codex plugins ship skills in `skills/`, named `<plugin>:<skill>`, mentioned with `$` | https://learn.chatgpt.com/docs/build-skills.md | 2027-01-02 |
+| Codex mentions a skill with `$` | https://learn.chatgpt.com/docs/build-skills.md | 2027-01-02 |
+| Codex takes a plugin's skills from its `skills/`, named `<plugin>:<skill>` | `codex_skills` in `tests/harness-codex.sh`, and `tests/test-manifest.sh` | 2027-01-02 |
+| `claude -p --safe-mode` starts with no installed plugins and no hooks | `claude --help`, Claude Code 2.1.358 | 2027-01-02 |
 | From CLI 0.176.0, Codex lists only skill names to the model, and `allow_implicit_invocation: false` hides a skill from it | https://learn.chatgpt.com/docs/build-skills.md, and openai/codex `codex-rs/ext/skills/src/provider/host.rs` | 2027-01-02 |
 | Codex's `SessionStart` sources are `startup`, `resume`, `clear`, `compact` and `fork`, and its matcher is a regex on the source | https://learn.chatgpt.com/docs/hooks | 2027-01-02 |
 | Antigravity skills run by `/<skill>`, by name, or automatically, and no setting makes one manual-only | https://antigravity.google/docs/skills | 2027-01-02 |
@@ -176,9 +183,9 @@ the skill does by itself.
 | Linux `ps -o comm` cuts names to 15 characters on older procps and kernels, and not on current ones | procps-ng ps(1), man7.org, 2025-04-23 | 2027-01-02 |
 | On macOS, a Virtualization.framework VM's guest lives in the process `com.apple.Virtualization.VirtualMachine`. Docker Desktop's Apple backend, Lima, Tart, UTM's Apple backend, vfkit and Podman machine use it | Eclectic Light, 2023-10-21; docker/for-mac#6120; the cirruslabs/tart README | 2027-01-02, from sources; none runs here |
 | OrbStack's VM runs as `OrbStack Helper` | `ps` on this Mac | 2027-01-02 |
-| A booted iOS simulator's processes run from paths that hold `/CoreSimulator/` | — | unverified: the builder boots a simulator, checks, and shuts it down |
+| A booted iOS simulator runs about 208 processes from paths that hold `/CoreSimulator/`, with resident sizes adding up to 21.8 GB. The always-on simulator services run from `CoreSimulator.framework`, which doesn't match | A spike on this Mac: booted a simulator, read `ps`, shut it down | 2027-01-02 |
+| Codex passes its own environment on to every hook, less a fixed list | openai/codex `codex-rs/hooks/src/registry.rs` and `codex-rs/hooks/src/engine/command_runner.rs` | 2027-01-02 |
 | The other `vm` and `dev` names in "Values" | — | unverified: best effort, as the author's calls say; the builder checks each one this Mac can run |
-| Antigravity and Codex pass the environment of `agy -p` and `codex exec` on to plugin hooks | — | unverified: the owner's hand check below |
 
 ## Left to the builder
 
@@ -190,7 +197,7 @@ the skill does by itself.
 
 ### Size
 
-Medium: 8 tasks in 3 groups, on one branch. The check is the offline tests,
+Medium: 7 tasks in 3 groups, on one branch. The check is the offline tests,
 `bash tests/emce-toolbox.test.sh`, run on macOS and on a Linux host. One area
 runs with `bash tests/emce-toolbox.test.sh <area>`.
 
@@ -215,14 +222,15 @@ memory	<free percent, whole>	<total KiB>
 resident	<seconds running>	<resident KiB>	<kind>	<name>
 ```
 
-The collector prints `resident` lines only when memory is below its threshold. A
-missing fact means nothing is known of it, and never suggests.
+The collector prints `resident` lines only when memory is below its threshold.
+`<name>` is the executable's name without its directory. The simulator's
+processes make one line, `iOS Simulator`, with the seconds of its oldest process
+and the sum of their sizes. A missing fact means nothing is known of it, and
+never suggests.
 
 Rules and their owners:
 
 - The thresholds, the kinds and the note's words: `shared/lib/resources.sh`, once.
-- The quiet variable: `resource-check` reads it; `agy-review` and
-  `steps/codex.md` set it.
 - Which session sources run the check: each harness's `hooks.json`.
 
 How tests control their input:
@@ -243,7 +251,6 @@ How tests control their input:
 - 1.1 `shared/lib/resources.sh`, and `tests/test-resources.sh` for its pure
   functions, with the values below.
 - 1.2 `shared/bin/resource-check`, and its tests in `tests/test-resources.sh`:
-  - it prints nothing, at once, when `EMCE_TOOLBOX_QUIET` is set and not empty;
   - disk from `df -Pk "$HOME"`, through `resources_df`;
   - memory from `memory_pressure -Q` on macOS, or `/proc/meminfo` on Linux, by
     what `uname` prints;
@@ -266,10 +273,6 @@ How tests control their input:
 - 2.3 Antigravity: `antigravity/plugin/hooks/session-start`, and a `SessionStart`
   list in `antigravity/plugin/hooks.json` that runs it, with `"timeout": 10`.
   Tests in `tests/test-antigravity-hooks.sh`.
-- 2.4 The quiet variable: `common/bin/agy-review` sets `EMCE_TOOLBOX_QUIET=1` for
-  the `agy` it runs, and each `codex exec` command in `common/steps/codex.md`
-  starts with `env EMCE_TOOLBOX_QUIET=1`. Tests: the stub `agy` in `tests/stub/`
-  sees the variable, and the built steps file holds it.
 
 **Group 3: the skill and the docs.**
 
@@ -295,8 +298,8 @@ How tests control their input:
 - 3.2 The README: a row in "What you can ask for", the check in "What it does
   without asking", the new files in "What's inside", "four hooks" in "Install in
   Codex", and the `hooks/` row, which says what Antigravity's hooks do. AGENTS.md:
-  the two exceptions in the author's calls and the owner's decisions, the quiet
-  variable, and the check's note in "Who gets what". The version, 1.3.0, in the
+  the two exceptions in the author's calls and the owner's decisions, and the
+  check's note in "Who gets what". The version, 1.3.0, in the
   three manifests.
 
 ### Marked risks
@@ -312,19 +315,19 @@ How tests control their input:
 | Passing, young and unknown processes never count | Tests of `resources_note` and `resources_kind` | Test |
 | Each `vm` and `dev` name, and a cut Linux name, is matched as "Values" says | Tests of `resources_kind` | Test |
 | A missing tool or bad output drops only its fact | Tests of `resource-check` with fakes on `PATH` | Test |
-| `EMCE_TOOLBOX_QUIET` silences the check | Test of `resource-check` | Test |
-| The review runners set `EMCE_TOOLBOX_QUIET` | Tests of 2.4 | Test |
-| Each harness runs the check for `startup` and `clear` only | Hook tests, one per harness, for each source | Test |
+| The simulator's processes make one resident, named without a size | Tests of `resources_note`, and of `resource-check` with a fake `ps` | Test |
+| Claude Code and Codex run the check for `startup` and `clear` only, and Antigravity at its `SessionStart` | Hook tests, one per harness, for each source where it has them | Test |
 | Antigravity's output is valid JSON, and `{}` with no note or no `jq` | Test | Test |
 | The skill exists under its name, with a description of at most 300 characters | The new test in `tests/test-names.sh` | Test |
 | The skill names no harness word, and passes the build and the name tests | `test-layers.sh`, `test-names.sh`, `test-commands.sh` and `tools/build`, as they stand | Test |
 | The startup text stays within its budget | `test_startup_text_budget`, as it stands | Test |
 | The port keeps every step, rule, trap and survey area of the source | An agent compares the two, section by section, and lists anything missing | Agent run |
-| The skill protects the release branches and reads the local decisions file | An agent runs the skill's steps 1 to 4 in the emce-toolbox repository, with no removals and with a local decisions file in place, and confirms both show in Don't touch | Agent run |
+| The skill protects the release branches and reads the local decisions file | An agent runs the skill's steps 1 to 4 in the emce-toolbox repository, with no removals and with `XDG_CONFIG_HOME` pointed at a temporary folder that holds a decisions file, and confirms both show in Don't touch | Agent run |
 | The collector reads real values on both systems | Run `resource-check` with its thresholds raised, in a built copy, on macOS and on a Linux host | Agent run |
 | Plain words and the skill command start the skill in each harness | Say "let's run machine-cleanup" in a new session of each, and use the skill command each one lists | Hand check |
 | A new session on a low machine opens with the note | Start a session with a threshold raised in a built copy | Hand check |
-| A Gemini review and a Codex review on a low machine carry no note | Run each with a threshold raised in the installed copy, then put it back | Hand check |
+| A session whose request is to run machine-cleanup doesn't open with the note | With the threshold still raised, start one with `Run machine-cleanup.` | Hand check |
+| A Gemini review, a Codex review and an Antigravity subagent's report on a low machine carry no note | Run each with a threshold raised in the installed copy, then put it back | Hand check |
 
 Finished means: every test above passes on macOS and Linux, the builds validate,
 the agent runs are done, and the hand checks are handed to the owner in the
@@ -343,7 +346,7 @@ closing report.
 | Run time | Under 2 seconds; every new hook's timeout is 10 seconds |
 | `vm` names, matched exactly on the executable's name | `com.apple.Virtualization.VirtualMachine`, `OrbStack Helper`, `com.docker.virtualization`, `com.docker.krun`, `vfkit`, `krunkit`, `VBoxHeadless`, `VirtualBoxVM`, `prl_vm_app`, `vmware-vmx` |
 | `vm` names, matched by prefix | `qemu-system-` |
-| `vm` paths | Any process whose path holds `/CoreSimulator/` |
+| `vm` paths | Any process whose path holds `/CoreSimulator/`, which together make the one resident `iOS Simulator` |
 | `dev` names, matched exactly | `node`, `bun`, `deno`, `ruby`, `java`, `beam.smp`, `dotnet`, `php` |
 | `dev` names, matched as a pattern | `python`, `Python` and `python3`, each alone or with a version after it, such as `python3.12` |
 | A cut Linux name | A name of exactly 15 characters also matches any listed name that starts with it |
@@ -354,13 +357,13 @@ closing report.
 The note, where `<reasons>` joins the disk reason and the memory reason with `; `:
 
 ```text
-Resources are low on this machine: <reasons>. If you are talking with the owner, open your first reply with the note below, then go on with the request. If you are a subagent, a reviewer, or a session run from a prompt, ignore this.
+Resources are low on this machine: <reasons>. If you are talking with the owner, open your first reply with the note below, then go on with the request. Ignore this if the request is to run machine-cleanup, or if no person is in this session: a subagent, a reviewer, or a session a script started.
 
 Before I begin: <reasons>. You may want to run machine-cleanup in another session first, with this prompt: `Run machine-cleanup.`
 ```
 
 - Disk reason: `free disk space is down to <n>% (<g> GB free)`.
-- Memory reason: `free memory is down to <n>%, and long-running processes hold <g> GB: <name> (<age>, <g> GB), …`.
+- Memory reason: `free memory is down to <n>%, and long-running processes hold <g> GB: <name> (<age>, <g> GB), …`. The first `<g>` totals every resident, not only those named. `iOS Simulator` shows as `iOS Simulator (<age>)`, with no size.
 - `<age>` is `<n>d` when at least a day, else `<n>h`, rounded down.
 - `<g>` is KiB ÷ 1,048,576, to one decimal place.
 
@@ -372,6 +375,7 @@ Before I begin: <reasons>. You may want to run machine-cleanup in another sessio
 | An elapsed time of each form: `mm:ss`, `hh:mm:ss`, `dd-hh:mm:ss`, and parts of `08` or `09` | `resources_seconds` reads each in base 10 |
 | A cut Linux name, such as `qemu-system-aar` | `resources_kind` |
 | `df` output whose filesystem or mount point has spaces, or that wraps onto two lines | `resources_df` reads the two numbers before the field that ends in `%` |
-| No `memory_pressure`, no `/proc/meminfo`, no `lsof`, no `ps`, or no `jq` | Only that fact is missing, exit 0; Antigravity prints `{}` without `jq` |
+| No `memory_pressure`, no `lsof`, no `ps`, or no `jq` | `resource-check` with fakes: only that fact is missing, exit 0; Antigravity prints `{}` without `jq` |
+| No `/proc/meminfo`, or one without `MemAvailable` | `resources_meminfo` with empty or partial input prints nothing |
 | Free exactly at 15% | No note |
 | A `node` process whose working folder is outside `$HOME` | Doesn't count |
