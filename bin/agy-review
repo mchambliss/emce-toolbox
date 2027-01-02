@@ -181,7 +181,7 @@ reviewer_check() {
 reviewer_run() {
   local conversation=()
   [ -z "$2" ] || conversation=(--conversation "$2")
-  agy -p "$(cat "$1")" --model "$MODEL" --sandbox --settings "$SETTINGS" --output-format json \
+  EMCE_TOOLBOX_NO_DISK_CHECK=1 agy -p "$(cat "$1")" --model "$MODEL" --sandbox --settings "$SETTINGS" --output-format json \
     ${conversation[@]+"${conversation[@]}"} < /dev/null
 }
 

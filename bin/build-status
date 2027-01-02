@@ -16,7 +16,10 @@ if [ "${1:-}" != --here ] &&
 fi
 
 with_ledgers="" without_ledgers=""
-while IFS= read -r tree; do
+rest="$trees$nl"
+while [ -n "$rest" ]; do
+  tree=${rest%%"$nl"*}
+  rest=${rest#*"$nl"}
   [ -n "$tree" ] || continue
   for ledger in "$tree"/.toolbox/*/progress.md; do
     [ -f "$ledger" ] || continue
@@ -27,7 +30,7 @@ while IFS= read -r tree; do
     with_ledgers+="${with_ledgers:+$nl}$build$nl$text$nl"
     without_ledgers+="$build$nl"
   done
-done <<< "$trees"
+done
 
 if [ "${#with_ledgers}" -gt "$limit" ]; then
   printf '%sRead each ledger in full.\n' "$without_ledgers"

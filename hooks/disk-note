@@ -1,0 +1,12 @@
+#!/bin/bash
+
+note=$("${0%/*}/../bin/disk-check" 2> /dev/null) || exit 0
+[ -n "$note" ] || exit 0
+
+# SessionStart calls both interactive and scripted starts "startup".
+# Only the transcript header distinguishes them. Ephemeral runs have no path.
+transcript=$(jq -er '.transcript_path | strings' 2> /dev/null) || exit 0
+[ -f "$transcript" ] || exit 0
+jq -ne 'input | .type == "session_meta" and (.payload.source == "cli" or .payload.source == "vscode")' \
+  2> /dev/null < "$transcript" > /dev/null || exit 0
+printf '%s\n' "$note"

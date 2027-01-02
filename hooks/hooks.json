@@ -21,6 +21,17 @@
             "additionalContextLimit": 0
           }
         ]
+      },
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/bash \"${PLUGIN_ROOT}/hooks/disk-note\"",
+            "timeout": 10,
+            "additionalContextLimit": 0
+          }
+        ]
       }
     ],
     "SubagentStart": [

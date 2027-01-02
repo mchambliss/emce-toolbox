@@ -1,0 +1,22 @@
+#!/bin/bash
+# disk-check: checks free disk space on the volume of $HOME and prints a note
+# when it is low. Fails silent and always exits 0.
+
+set -u
+
+[ -z "${EMCE_TOOLBOX_NO_DISK_CHECK:-}" ] || exit 0
+
+case "${BASH_SOURCE[0]}" in
+  */*) dir=${BASH_SOURCE[0]%/*} ;;
+  *) dir=. ;;
+esac
+. "$dir/../lib/disk.sh" 2> /dev/null || exit 0
+
+[ -n "${HOME:-}" ] || exit 0
+command -v df > /dev/null 2>&1 || exit 0
+out=$(df -Pk "$HOME" 2> /dev/null) || exit 0
+space=$(printf '%s\n' "$out" | disk_space)
+case "$space" in
+  *' '*) disk_note "${space%% *}" "${space#* }" ;;
+esac
+exit 0
