@@ -81,7 +81,8 @@ Two more happen only when you ask. It never offers them:
 - **It opens a pull request** only when you ask for one.
 - **It checks free disk space at session start.** In an interactive session with
   less than 15% free space, the agent opens its first reply by suggesting
-  `machine-cleanup` in another session. At 15% or higher, it adds nothing.
+  `machine-cleanup` in another session. At 15% or higher, it adds nothing. Set
+  `EMCE_TOOLBOX_NO_DISK_CHECK=1` to suppress it in scripted runs.
 - **During a build, it decides questions itself** instead of stopping. The report's
   "Needs your attention" section lists each decision with what it would cost if it's
   wrong. It also lists ideas it didn't act on, review findings still open, and any
