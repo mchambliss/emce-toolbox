@@ -230,9 +230,10 @@ Each of these has led to a wrong proposal before:
 - **Check again first.** Confirm nothing started using each item since the
   survey (a paused session may have resumed).
 - **Go in order:** processes, containers, VMs, files.
-- **Check flags before removing.** Read `--help` when a flag changes what a
-  tool's delete command removes (for example, recent Docker's
-  `docker volume prune` removes only anonymous volumes unless you add `--all`).
+- **Remove only approved items.** Use targeted delete commands such as
+  `docker volume rm NAME`, and read `--help` when a flag changes what a command
+  removes. Never run a prune command unless the owner approved everything it
+  would remove.
 - **Record each unmerged branch's commit ID** before deleting it so it can be
   restored.
 - **Stop when something fails** or an assumption turns out wrong. Leave that
