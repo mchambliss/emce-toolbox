@@ -133,15 +133,15 @@ reads in procedures are the same in each. The rest belongs to the harness:
 - in Antigravity, `rules/AGENTS.md`, which includes the text (agents get all of it
   too, so it says which parts they follow), and `hooks/session-start` through
   `hooks.json` for `bin/disk-check`;
-- in Codex, `hooks/session-start` and `hooks/hooks.json` for the startup text and
-  `bin/disk-check`, and `hooks/agent-start` at SubagentStart, which gives every
+- in Codex, `hooks/session-start` for the startup text, `hooks/disk-note` for
+  interactive sessions, and `hooks/agent-start` at SubagentStart, which gives every
   subagent, the reviewer and unrelated ones too, `habits.md`,
   `contracts/standard.md`, `harness/worktree.md` and `harness/shell.md`.
 
 | Text | Reaches |
 |---|---|
 | `rules.md`, `harness/rules.md`, `harness/shell.md`, `habits.md`, `contracts/standard.md` | Every session |
-| `bin/disk-check`'s note | Every new session, only when disk space is low |
+| `bin/disk-check`'s note | New sessions with the owner, only when disk space is low |
 | `habits.md`, `contracts/standard.md`, `harness/shell.md` | The builder |
 | `harness/shell.md` | The reviewer agent |
 | `harness/worktree.md` | In Antigravity and Codex: every session, the builder and the reviewer agent |

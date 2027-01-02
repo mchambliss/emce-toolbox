@@ -79,9 +79,9 @@ Two more happen only when you ask. It never offers them:
 - **It commits** on the branch you're on, small fast-lane changes included.
 - **It asks first** before it merges into your main branch or pushes anything.
 - **It opens a pull request** only when you ask for one.
-- **It checks free disk space at session start.** When free space is below 15%, the
-  agent opens its first reply with a short note suggesting `machine-cleanup` in
-  another session. When free space is 15% or higher, it adds nothing.
+- **It checks free disk space at session start.** In an interactive session with
+  less than 15% free space, the agent opens its first reply by suggesting
+  `machine-cleanup` in another session. At 15% or higher, it adds nothing.
 - **During a build, it decides questions itself** instead of stopping. The report's
   "Needs your attention" section lists each decision with what it would cost if it's
   wrong. It also lists ideas it didn't act on, review findings still open, and any

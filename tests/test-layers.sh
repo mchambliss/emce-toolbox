@@ -23,6 +23,7 @@ LAYERS_CODEX_PRODUCTS=(Codex codex GPT)
 LAYERS_CODEX=(agy-review spawn_agent followup_task wait_agent fork_turns agent_type reasoning_effort apply_patch
   write_stdin require_escalated CODEX_THREAD_ID additionalContextLimit "<plugin>"
   PLUGIN_ROOT claude-review PLUGIN_DATA codex-rules execpolicy workdir create_thread
+  session_meta vscode
   wait_threads read_thread send_message_to_thread set_thread_archived get_usage_limits)
 LAYERS_HARNESSES="claude-code antigravity codex"
 

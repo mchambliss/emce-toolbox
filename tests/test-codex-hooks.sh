@@ -95,11 +95,19 @@ test_codex_recovery_note_only_after_compaction() {
   assert_contains "${CH_OUT[1]}" "$CH_NOTE" "the note"
 }
 
+ch_disk_event() {
+  local file="$TEST_TMP/session log.jsonl"
+  jq -nc --arg source "$1" '{type:"session_meta", payload:{$source}}' > "$file"
+  jq -nc --arg transcript_path "$file" '{$transcript_path}'
+}
+
 ch_disk_run() {
+  local event
+  event=$(ch_disk_event cli)
   if [ -n "${3:-}" ]; then
-    CH_PATH=$3 ch_run SessionStart "$1" "$2"
+    CH_PATH=$3 ch_run SessionStart "$1" "$2" "$event"
   else
-    ch_run SessionStart "$1" "$2"
+    ch_run SessionStart "$1" "$2" "$event"
   fi
   HOOK_DISK_OUT=(${CH_OUT[@]+"${CH_OUT[@]}"})
 }
@@ -108,6 +116,18 @@ test_codex_disk_check_runs_on_startup_and_clear_only() {
   local root
   root=$(hook_plugin "$CODEX") || return 1
   assert_session_start_disk_check ch_disk_run "$root"
+}
+
+test_codex_disk_note_stays_out_of_scripted_sessions() {
+  local root
+  root=$(hook_plugin "$CODEX") || return 1
+  fake_df 90000000 10000000
+  ch_run SessionStart startup "$root" "$(ch_disk_event exec)"
+  assert_eq "" "${CH_OUT[1]}" "codex exec"
+  ch_run SessionStart startup "$root" '{"transcript_path":null}'
+  assert_eq "" "${CH_OUT[1]}" "ephemeral exec"
+  ch_run SessionStart startup "$root" "$(ch_disk_event vscode)"
+  assert_contains "${CH_OUT[1]}" '10% (9.5 GB free)' "Desktop"
 }
 
 # A Codex session works in a worktree from the main checkout, the event's cwd, so
