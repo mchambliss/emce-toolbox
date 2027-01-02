@@ -52,10 +52,11 @@ test_disk_space_handles_spaces_and_wrapped_lines() {
       '/dev/disk3s5     1000000 600000    400000      60% /Volumes/My Disk' | disk_space
   )" "mount point with spaces"
 
+  : > "$TEST_TMP/50%"
   assert_eq "400000 1000000" "$(
     printf '%s\n' \
       'Filesystem   1024-blocks   Used Available Capacity Mounted on' \
-      'my * share       1000000 600000    400000      60% /Volumes/[a] disk' | disk_space
+      '1 2 *            1000000 600000    400000      60% /Volumes/[a] disk' | disk_space
   )" "spaces and glob characters"
 
   assert_eq "120000 1000000" "$(
