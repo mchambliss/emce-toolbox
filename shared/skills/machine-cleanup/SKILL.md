@@ -57,10 +57,13 @@ resumed, and what each one uses:
 - **Session hosts.** Sessions and panes in terminal multiplexers and session
   hosts that keep sessions alive after a window closes (tmux, screen, zellij,
   herdr, Rex).
-- **Recent transcripts.** Find each installed harness's session and transcript
-  folders on this machine: look for hidden harness folders in `$HOME`,
-  `~/.config` and `~/.local/share` holding projects, sessions, archived
-  sessions, conversations or agent artifact folders.
+- **Recent transcripts.** For each installed harness, find its session and
+  transcript folders: look for a hidden folder in `$HOME`, or a folder under
+  its plain name in `~/.config` and `~/.local/share`, holding projects,
+  sessions, archived sessions, conversations or agent artifact folders. A
+  harness's sessions may sit inside a folder named after another product of the
+  same maker. Confirm you found transcripts for every installed harness, and
+  report any installed harness where you found none.
 
 A session is **in use** if it is running or its transcript changed in the last
 48 hours, including this session (keep its working folder, scratch folder and
