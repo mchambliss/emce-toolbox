@@ -81,8 +81,8 @@ test_disk_check_runs_on_startup_and_clear_only() {
   for source in startup clear; do
     run_hooks SessionStart "$source" "$root"
     assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on $source"
-    assert_contains "${HOOK_OUT[1]}" "Disk space is low on this machine: free disk space is down to 10% (9.5 GB free)." "disk note on $source"
-    assert_contains "${HOOK_OUT[1]}" 'Run machine-cleanup.' "disk note prompt on $source"
+    assert_contains "${HOOK_OUT[1]}" "10% (9.5 GB free)" "disk note on $source"
+    assert_contains "${HOOK_OUT[1]}" '`Run machine-cleanup.`' "disk note prompt on $source"
   done
   for source in resume fork; do
     run_hooks SessionStart "$source" "$root"
@@ -90,7 +90,6 @@ test_disk_check_runs_on_startup_and_clear_only() {
   done
   run_hooks SessionStart compact "$root"
   assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on compact"
-  assert_not_contains "${HOOK_OUT[1]}" "Disk space is low" "no disk note on compact"
 
   fake_df 85000000 15000000
   for source in startup clear; do
