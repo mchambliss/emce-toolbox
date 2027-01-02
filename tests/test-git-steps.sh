@@ -1263,7 +1263,7 @@ gs_unplain() {
   perl -MText::ParseWords=shellwords -e '
     open my $in, "<", $ARGV[0] or die "$ARGV[0]: $!\n";
     my @rules = grep { @$_ } map { [/^prefix_rule\(pattern=\[(.*?)\]/ ? $1 =~ /"((?:[^"\\]|\\.)*)"/g : ()] } <$in>;
-    our %reads = map { $_ => 1 } qw(status log diff show rev-parse for-each-ref check-ignore merge-base);
+    our %reads = map { $_ => 1 } qw(status log diff show rev-parse for-each-ref check-ignore merge-base cherry);
     while (my $command = <STDIN>) {
       chomp $command;
       my $script = $command =~ m{\b(review-check|claude-review|agy-review)\b};
@@ -1296,6 +1296,7 @@ gs_unplain() {
       return 0 unless @words;
       my ($sub, $next) = @words;
       return !($reads{$sub} || ($sub =~ /^(worktree|stash)$/ && ($next // "") eq "list")
+        || ($sub eq "worktree" && ($next // "") eq "prune" && grep { /^(-n|--dry-run)$/ } @words[2 .. $#words])
         || ($sub eq "branch" && grep { /^--(show-current|list)$/ } @words));
     }' "$1"
 }
@@ -1344,17 +1345,20 @@ matches no rule: <plugin>/bin/claude-review --check
 is joined to another: git status --short && git commit -m a
 is joined to another: git rev-parse HEAD; git stash push -m x
 runs git -C: git -C "<worktree>" log -1 && git commit -m a
-matches no rule: env GIT_EDITOR=true git commit' "$(printf '%s\n' \
+matches no rule: env GIT_EDITOR=true git commit
+matches no rule: git worktree prune' "$(printf '%s\n' \
     'cd "<worktree>" && git commit -m a' 'git -C "<main checkout>" commit -m a' 'GIT_EDITOR=true git commit' \
     '"<plugin>/bin/review-check" claude' 'git commit -m "$(cat <message>)"' \
     '<plugin>/bin/review-check claude > "<folder>/log"' 'git commit -m a; git log' \
     'git add a && git commit -m a' 'git add a' 'git rebase --continue' '<plugin>/bin/claude-review --check' \
     'git commit -m "a; b > c"' 'git -c core.editor=true rebase --continue' '<plugin>/bin/review-check claude' \
     'git status --short' 'git -C "<worktree>" status' 'git worktree list' 'git stash list' \
-    'git branch --show-current' 'git' "lockf -k <lock> <command>" \
+    'git branch --show-current' 'git cherry main BRANCH' 'git worktree prune --dry-run' 'git worktree prune -n' \
+    'git' "lockf -k <lock> <command>" \
     'git status --short && git commit -m a' 'git rev-parse HEAD; git stash push -m x' \
     'git -C "<worktree>" log -1 && git commit -m a' 'git status --short && git log -1' \
-    'git commit -m "x && git status"' 'env GIT_EDITOR=true git commit' | gs_unplain "$TEST_TMP/rules")" "the findings"
+    'git commit -m "x && git status"' 'env GIT_EDITOR=true git commit' \
+    'git worktree prune' | gs_unplain "$TEST_TMP/rules")" "the findings"
 }
 
 # An ignored file in the worktree outlives every command of a build, from the
