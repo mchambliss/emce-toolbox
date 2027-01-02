@@ -4,24 +4,25 @@ DISK_THRESHOLD=15
 
 # disk_space: reads `df -Pk` output on stdin and prints `<free KiB> <total KiB>`,
 # where free is Available and total is Used + Available, or nothing.
-disk_space() {
-  local line word prev1="" prev2="" first=1
-  local -a words
+disk_space() (
+  set -f
+  IFS=$' \t'
+  prev1=""
+  prev2=""
+  first=1
   while IFS= read -r line || [ -n "$line" ]; do
     if [ "$first" -eq 1 ]; then
       first=0
       continue
     fi
-    words=()
-    IFS=$' \t' read -r -a words <<< "$line"
-    for word in ${words[@]+"${words[@]}"}; do
+    for word in $line; do
       case "$word" in
         *%)
           case "${word%\%}" in '' | *[!0-9]*) ;; *)
             case "$prev2" in '' | *[!0-9]*) ;; *)
               case "$prev1" in '' | *[!0-9]*) ;; *)
                 printf '%s %s\n' "$((10#$prev1))" "$((10#$prev2 + 10#$prev1))"
-                return 0 ;;
+                exit 0 ;;
               esac ;;
             esac ;;
           esac ;;
@@ -30,8 +31,8 @@ disk_space() {
       prev1=$word
     done
   done
-  return 0
-}
+  exit 0
+)
 
 # disk_note <free KiB> <total KiB>: prints the low-disk-space note when free
 # space is below DISK_THRESHOLD percent, or nothing.
