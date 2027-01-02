@@ -208,6 +208,8 @@ test_antigravity_disk_note_skips_subagents() {
   assert_contains "$(ah_told)" '`Run machine-cleanup.`' "note for a session"
   ah_session_start '{"hookEventName": "SessionStart", "conversationId": "main"}'
   assert_contains "$(ah_told)" '`Run machine-cleanup.`' "note with no root"
+  ah_session_start '{"hookEventName": "SessionStart", "conversationId": "", "rootConversationId": "main"}'
+  assert_contains "$(ah_told)" '`Run machine-cleanup.`' "note with empty conversationId"
   ah_session_start 'not JSON'
   assert_contains "$(ah_told)" '`Run machine-cleanup.`' "note for an event it can't read"
 }

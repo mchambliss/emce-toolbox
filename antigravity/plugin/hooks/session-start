@@ -10,17 +10,17 @@ esac
 
 bin=$(CDPATH= cd -- "$dir/../bin" 2> /dev/null && pwd -P) || nothing
 [ -x "$bin/disk-check" ] || nothing
+
+note=$("$bin/disk-check" 2> /dev/null) || nothing
+[ -n "$note" ] || nothing
 command -v jq > /dev/null 2>&1 || nothing
 
 # A subagent's event names the conversation that started it as its root. The field
 # is undocumented, so an event without it gets the note.
-event=$(cat)
-id=$(printf '%s' "$event" | jq -r '.conversationId | strings' 2> /dev/null)
-root=$(printf '%s' "$event" | jq -r '.rootConversationId | strings' 2> /dev/null)
-[ -z "$id" ] || [ -z "$root" ] || [ "$id" = "$root" ] || nothing
-
-note=$("$bin/disk-check" 2> /dev/null) || nothing
-[ -n "$note" ] || nothing
+if jq -e '(.conversationId | strings) as $id | (.rootConversationId | strings) as $root
+    | $id != "" and $root != "" and $id != $root' > /dev/null 2>&1; then
+  nothing
+fi
 
 inject_message "$note"
 exit 0
