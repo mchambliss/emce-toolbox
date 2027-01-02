@@ -138,6 +138,10 @@ the skill does by itself.
   Linux.
 - The check's logic is two pure functions, so tests drive it with hand-written
   text instead of faking the machine. A thin script runs `df` and calls them.
+- "Free" means what `df` reports as available now. On macOS that leaves out
+  purgeable space, such as local Time Machine snapshots, which Finder counts as
+  available, so near the threshold the note can appear while Finder shows more
+  than 15% free. No portable command reports purgeable space.
 - The check fails silent: when `df` is missing or its output can't be read, it
   prints nothing. It always exits 0.
 - Sessions with no owner are kept quiet by the note's own words, which say to
@@ -284,7 +288,7 @@ closing report.
 |---|---|
 | Threshold | Suggest when free × 100 < 15 × total, where free is Available and total is Used + Available, on the volume of `$HOME` |
 | Percent shown | Whole, rounded down |
-| GB shown | KiB ÷ 1,048,576, to one decimal place |
+| GB shown | KiB ÷ 1,048,576, to one decimal place, rounded down |
 | Run time | Under 1 second; every new hook's timeout is 10 seconds |
 | The skill's prompt in the note | `Run machine-cleanup.` |
 
