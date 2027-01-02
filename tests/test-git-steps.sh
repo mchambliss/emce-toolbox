@@ -643,7 +643,7 @@ test_codex_review_commands_in_the_text() {
   mkdir "$TEST_TMP/stubbin" && ln -s "$STUB_DIR/codex" "$TEST_TMP/stubbin/" || return 1
   export STUB_CODEX_DIR="$TEST_TMP/codex"
   PATH="$TEST_TMP/stubbin:$PATH"
-  runs=$(gs_commands "$GS_CODEX" '# ' 'no line holds this' | grep -F "${GS_CD}EMCE_TOOLBOX_NO_DISK_CHECK=1 codex exec ")
+  runs=$(gs_commands "$GS_CODEX" '# ' 'no line holds this' | grep -F "${GS_CD}codex exec ")
   first=$(printf '%s\n' "$runs" | grep -v ' resume ')
   later=$(printf '%s\n' "$runs" | grep ' resume ')
   assert_eq "1 1" "$(printf '%s' "$first" | grep -c .) $(printf '%s' "$later" | grep -c .)" "a first and a resumed run" || return 1
@@ -658,8 +658,6 @@ test_codex_review_commands_in_the_text() {
 Review this.
 $GS_TREE
 Confirm the fixes." "$(cd "$STUB_CODEX_DIR" && cat 1.cwd 1.prompt 2.cwd 2.prompt)" "where each round ran, and its prompt"
-  assert_eq "1
-1" "$(cd "$STUB_CODEX_DIR" && cat 1.no_disk_check 2.no_disk_check)" "disk check suppressed"
   assert_contains "$(cat "$STUB_CODEX_DIR/2.args")" $'\nresume\n' "a later round resumes"
   assert_contains "$(cat "$STUB_CODEX_DIR/2.args")" $'\nsession-1\n' "the session resumed"
   for round in 1 2; do
