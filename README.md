@@ -1,71 +1,183 @@
 # emce-toolbox
 
-A plugin for design, build and review, for Claude Code, Antigravity and Codex.
+emce-toolbox is a plugin for Claude Code, Antigravity, and Codex that gives your
+coding agent a workflow for planning, building, testing, and reviewing changes. For
+larger work, you talk through what you want and approve a written spec. From there,
+the agent builds it on a separate branch, runs tests, and gets a review from both its
+own model and a second model (such as Gemini or Claude). When it finishes, you get a
+report and decide whether to merge or keep the branch.
 
-- You provide detailed requirements, or bring an idea you want to flesh out.
-- You approve one document, the spec. The build then runs without waiting for you.
-- Plain requests start the right skill. You don't have to name one.
-- Two reviewers check each larger spec and every built branch: the session's own
-  and an outside one. In Claude Code, Claude and Gemini. In Antigravity, Gemini and
-  Claude. In Codex, Codex and Claude. A third can join in on specs when you ask:
-  Codex in Claude Code and Antigravity, Gemini in Codex.
-- Small changes skip all of that.
+It works the same way across all three tools.
 
-The plugins work the same way, and are built from one source. Don't run any of them
-alongside another plugin with its own workflow skills or startup rules: they conflict.
-The sections that name a harness say only what differs.
+## Why use it
 
-## Reviews on Linux
+- **Unattended builds:** Once you approve a spec, the build runs without stopping for
+  questions. If the agent hits an ambiguity, it makes a call and logs the decision in
+  the closing report so you can review it afterward.
+- **Two-model reviews:** Larger specs and every finished branch are reviewed by your
+  agent's own model and an outside model (Gemini when you're in Claude Code; Claude
+  when you're in Antigravity or Codex). A second model often catches mistakes the
+  first one misses.
+- **Testing and verification rules:** New behavior and bug fixes start with a failing
+  test before the code is written. External details like library versions and API
+  behavior are verified live from the web or installed source, and any unfinished or
+  skipped work is called out in the report.
+- **Fast lane for small changes:** Contained fixes skip the spec, separate branch,
+  and reviews so routine edits stay quick.
+- **No commands to memorize:** Ask for what you need as you normally would, and the
+  agent picks the right workflow.
 
-- Claude's reviews, run by `claude-review`, need `bubblewrap`, `socat` and
-  unprivileged user namespaces allowed, or they don't run. The filter from
-  `npm install -g @anthropic-ai/sandbox-runtime` is needed too: without it, a review
-  can reach programs outside its sandbox.
-- Gemini's reviews, run by `agy-review`, need `unshare`, with unprivileged user
-  namespaces allowed.
+It's most useful for larger features in projects with tests, when thoroughness is
+worth the extra time and usage.
 
-## Claude Code
+## How a feature gets built
 
-### What it needs
+1. Start by describing what you want, even if it's just a rough idea. The agent reads
+   the relevant code first so it doesn't ask things it can look up, then asks
+   clarifying questions one at a time when an answer would affect what gets built.
+2. Once the requirements are clear, the agent lays out two or three approaches with
+   their trade-offs, recommends one, and lets you pick the direction.
+3. When you tell it to write the spec, it saves a plan in `docs/specs/` covering the
+   goals, design, tasks, and how each requirement will be checked. Unless the spec is
+   small and low-risk, both models review the draft and the agent fixes what they
+   find. It then shares the spec for your approval, along with a list of any
+   assumptions or extra decisions it made.
+4. Once you approve the spec, the agent runs the build on its own in a separate git
+   worktree and branch. Builder agents implement the tasks in groups, with a reviewer
+   agent checking each group.
+5. Once all tasks are done, both models review the whole branch and your project's
+   full test suite runs.
+6. Finally, you get a closing report covering what changed, any decisions the agent
+   made during the build, and anything left to check by hand, along with the choice
+   to merge into your base branch or keep the branch as-is.
 
-- Claude Code 2.1.339 or later, on macOS or Linux, with `git` and `jq`.
-- Auto mode. In other modes, Claude asks before it opens the plugin's files.
-- For Gemini's reviews, the Antigravity CLI, signed in once by running `agy`. Without
-  Gemini, Claude reviews alone and says so. In Claude Code, Claude is the session's
-  own reviewer and Gemini the outside one.
+Large features are split into **waves**, each sized for one branch and one review.
+Approving the spec covers every wave, and they run one after another automatically
+unless you ask to review each wave first.
+
+## What you can ask for
+
+| You say something like | What happens |
+|---|---|
+| "Add a setting for X" (small and contained) | The **fast lane**: it asks only what it must, makes the change, runs the checks and commits |
+| "Let's build X" or "I have an idea for Y" | Questions, approaches and a spec for you to approve, then the build |
+| The same, ending with "just dive in" | No questions and no approval: a short spec, then straight to the build |
+| The same, as an autonomous run | No questions and no approval: it makes every choice itself, writes a full spec, has it reviewed, then builds. Its choices are in the report |
+| "This is broken" or "this test fails" | It reproduces the problem and finds the cause before it changes anything. The fix comes with a test that shows the bug |
+| "Build the approved spec" or "carry on with the build" | The build, or an unfinished one picked up where it stopped |
+| "Set up tests" or "add CI" | It surveys the project and proposes how to run the tests, with the same commands on your machine and in CI |
+| "Have Gemini review this" or "have Claude review this" | That review, with each finding checked before you see it |
+| "Let's run machine-cleanup" | Surveys leftover processes, containers, VMs, simulators, worktrees, branches, build output, caches and transcripts, proposes what to remove, and removes only what you approve |
+
+Two more happen only when you ask. It never offers them:
+
+- [Parallel sessions](#parallel-sessions), for a large plan.
+- [A third reviewer](#a-third-reviewer) for specs.
+
+## What it does without asking
+
+- **It commits** on the branch you're on, small fast-lane changes included.
+- **It asks first** before it merges into your main branch or pushes anything.
+- **It opens a pull request** only when you ask for one.
+- **It checks free disk space at session start.** In an interactive session with
+  less than 15% free space, the agent opens its first reply by suggesting
+  `machine-cleanup` in another session. At 15% or higher, it adds nothing. Set
+  `EMCE_TOOLBOX_NO_DISK_CHECK=1` to suppress it in scripted runs.
+- **During a build, it decides questions itself** instead of stopping. The report's
+  "Needs your attention" section lists each decision with what it would cost if it's
+  wrong. It also lists ideas it didn't act on, review findings still open, and any
+  task it set aside after three failed attempts.
+
+It still stops for anything destructive, irreversible or security-sensitive.
+
+## Words you'll see
+
+| Word | Means |
+|---|---|
+| Spec | The plan you approve: what to build, why, how, and how each part is checked |
+| Fast lane | The path for small changes: no spec, branch or review |
+| Worktree | A second checkout of your repository, where a build works without touching yours |
+| Wave | One slice of a large spec, built and reviewed on its own branch |
+| Ledger | A build's progress file. It lets a build survive the agent's context being compacted, and lets another session resume it |
+| Ruling | A decision the build made for you |
+| Idea | Something worth doing that was beyond the spec. Noted, not built |
+| Set aside | A task that failed three times. Its work is saved in a git stash, and its commits are reverted |
+| Hand check | Something no test covers, for you to try yourself |
+
+## Requirements
+
+All three harnesses need macOS or Linux, with `git` and `jq`.
+
+Don't run emce-toolbox alongside another plugin that has its own workflow skills or
+startup rules. They conflict.
+
+Each harness reviews with its own model, plus an outside one through that model's
+command-line tool. If the outside one isn't installed and signed in, the agent's own
+model reviews alone, and it tells you so.
+
+| Working in | Own reviewer | Outside reviewer | Third reviewer, if you ask |
+|---|---|---|---|
+| Claude Code | Claude | Gemini, through the Antigravity CLI, `agy` | Codex |
+| Antigravity | Gemini | Claude, through Claude Code, `claude` | Codex |
+| Codex | Codex | Claude, through Claude Code, `claude` | Gemini, through `agy` |
+
+Claude's reviews need `claude` signed in with a Claude subscription. They never use an
+`ANTHROPIC_API_KEY`, so they don't bill API credits.
+
+**Cost.** A build runs several agents, and every larger spec and branch gets two
+reviews, sometimes over more than one round. Larger work draws noticeably on your
+usage limits, with both the agent you work in and the outside reviewer.
+
+### On Linux
+
+The outside reviewers run in a read-only sandbox with no network. It needs:
+
+- **For Claude's reviews:** `bubblewrap`, `socat`, and unprivileged user namespaces
+  allowed. Without them, Claude's reviews don't run. Also install the filter from
+  `npm install -g @anthropic-ai/sandbox-runtime`: without it, a review can reach
+  programs outside its sandbox.
+- **For Gemini's reviews:** `unshare`, with unprivileged user namespaces allowed.
+
+## Install in Claude Code
+
+You need:
+
+- Claude Code 2.1.339 or later.
+- **Auto mode.** In other permission modes, Claude asks before it opens the plugin's
+  files.
+- For Gemini's reviews, the Antigravity CLI, signed in once by running `agy`.
 - For parallel sessions, the Claude desktop app.
 
-### Install
+1. Install the plugin:
 
-In a shell:
+   ```sh
+   claude plugin install emce-toolbox --marketplace mchambliss/emce-toolbox
+   ```
 
-```sh
-claude plugin install emce-toolbox --marketplace mchambliss/emce-toolbox
-```
+2. Add the [auto mode rules](#auto-mode-rules) below to `~/.claude/settings.json`.
+3. Start a new session.
+4. Check the reviews: ask Claude to run `review-check agy`, then `agy-review --check`.
+   Each prints `ok`, or a line that says what's missing.
 
-Then add the auto mode rules below and start a new session. To check the reviews, ask
-Claude to run `review-check agy` and then `agy-review --check`. Each prints `ok`, or a
-line that says what is missing.
-
-To update it:
+To update:
 
 ```sh
 claude plugin marketplace update emce-toolbox
 claude plugin update emce-toolbox@emce-toolbox
 ```
 
-To try a checkout for one session, with Python 3.14 or later:
-
-```sh
-/path/to/emce-toolbox/tools/build claude-code
-claude --plugin-dir /path/to/emce-toolbox/.build/claude-code
-```
-
 ### Auto mode rules
 
-Gemini and Codex reviews need these rules in `~/.claude/settings.json`. Claude
-Code ignores them in a project's settings. Each list keeps `"$defaults"`, or it
-loses Claude Code's built-in rules.
+Without these rules, auto mode can treat sending your code to Gemini or Codex as data
+leaving your machine, and block it. They let Claude run the `agy` and `codex`
+command-line tools, and make Gemini and Codex approved destinations for your
+project's plans, specs, code and diffs. Secrets, credentials and personal data stay
+excluded.
+
+- Put them in `~/.claude/settings.json`. Claude Code ignores them in a project's
+  settings.
+- Keep `"$defaults"` in each list, or you lose Claude Code's built-in rules.
+- If you already have an `autoMode` section, add these entries to its lists.
 
 ```json
 {
@@ -82,157 +194,164 @@ loses Claude Code's built-in rules.
 }
 ```
 
-## Antigravity
+## Install in Antigravity
 
-### What it needs
+You need:
 
-- The Antigravity CLI, `agy` 1.5.27 or later, signed in, on macOS or Linux, with `git` and `jq`.
-- In Antigravity, Gemini is the session's own reviewer and Claude the outside one.
-  For Claude's reviews, `claude`, signed in with a subscription. Without it, Gemini
-  reviews alone and says so.
-- A parallel stream is a subagent, so parallel sessions need no desktop app.
+- The Antigravity CLI, `agy` 1.5.27 or later, signed in.
+- For Claude's reviews, `claude`, signed in with a subscription.
+- Auto mode for a build, and always for parallel sessions and Codex reviews. In other
+  modes, it asks before each command it runs outside its sandbox.
 
-### Install
+1. Install the plugin. This also replaces the older `emce-toolbox-agy` plugin, if you
+   have it:
 
-```sh
-agy plugin install https://github.com/mchambliss/emce-toolbox/tree/antigravity
-```
+   ```sh
+   agy plugin install https://github.com/mchambliss/emce-toolbox/tree/antigravity
+   ```
 
-Run it again to update. It replaces `emce-toolbox-agy`. Then start a new session. To
-check the reviews, ask it to run `review-check claude`. It prints `ok`, or a line
-that says what is missing.
+2. Start a new session.
+3. Check the reviews: ask it to run `review-check claude`. It prints `ok`, or a line
+   that says what's missing.
 
-To try a checkout, which replaces the installed plugin, with Python 3.14 or later:
+To update, run the install command again.
 
-```sh
-/path/to/emce-toolbox/tools/build antigravity
-agy plugin install /path/to/emce-toolbox/.build/antigravity
-```
+## Install in Codex
 
-### Permissions
+You need:
 
-- Use auto mode for a build, and always for parallel sessions and Codex. In other
-  modes it asks before it runs a command outside the sandbox.
-
-## Codex
-
-### What it needs
-
-- Codex 0.177.1 or later, signed in with `codex login`, on macOS or Linux, with `git`
-  and `jq`.
-- Claude's reviews need `claude`, signed in with a subscription. Gemini's, which you
-  ask for, need `agy`, signed in. Without them, Codex reviews alone and says so.
+- Codex 0.177.1 or later, signed in with `codex login`.
+- For Claude's reviews, `claude`, signed in with a subscription. For Gemini's, which
+  run only when you ask, `agy`, signed in.
 - For parallel sessions, the Codex desktop app.
 
-### Install
+1. Install the plugin:
 
-In a shell:
+   ```sh
+   codex plugin marketplace add mchambliss/emce-toolbox --ref codex-plugin
+   codex plugin add emce-toolbox@emce-toolbox
+   ```
 
-```sh
-codex plugin marketplace add mchambliss/emce-toolbox --ref codex-plugin
-codex plugin add emce-toolbox@emce-toolbox
-```
+2. **Trust the plugin's four hooks,** in the desktop app under Settings, then Hooks,
+   or with `/hooks` in the CLI. Until you do, sessions start without the plugin's
+   rules.
+3. Start a session, and ask it to run `review-check claude`. The first time, it fails
+   and prints a command. Run that command in a shell, not in the session. It installs
+   the rules that let the plugin's git commands and scripts run outside Codex's
+   sandbox. Its path depends on your install, so it can't be given here.
+4. Start a new session, since Codex loads rules only when a session starts.
 
-Then trust the plugin's three hooks in the desktop app's Settings, under Hooks, or
-with `/hooks` in the CLI. Untrusted hooks give a session no startup text. Start a
-session. Ask it to run `review-check claude`. Until the rules are installed
-it fails, with the command that installs them for this install: run that command in
-a shell, not in the session. Its path depends on the install, so it can't be given
-here. Codex loads rules when a session starts, so later sessions use them.
-
-To update it:
+To update:
 
 ```sh
 codex plugin marketplace upgrade emce-toolbox
 codex plugin add emce-toolbox@emce-toolbox
 ```
 
-Then trust the hooks again, since a new version changes their hash, and start a new
-session. The rules still work: they name the plugin by a link, which that session moves
-to the new version. If a version needs other rules, `review-check claude` fails with the
-command that installs them.
+Then trust the hooks again, since a new version changes them, and start a new
+session. The rules keep working across updates. If a version needs different ones,
+`review-check claude` fails and prints the command that installs them.
 
-Parallel sessions run as chats in the desktop app, and only there. At kickoff the
-coordinator asks for leave to create the streams' chats and message them.
+## A third reviewer
 
-## Codex reviews, in Claude Code and Antigravity
+Ask for Codex reviews in Claude Code or Antigravity, or for Gemini reviews in Codex.
+For the rest of the session, that model reviews every spec and wave outline too.
 
-Codex reviews need the Codex CLI, signed in with `codex login`. Ask for them, and
-they run for the rest of the session. `review-check codex` prints `ok`, or a line
-that says what is missing.
+- Codex reviews need the Codex CLI, signed in with `codex login`. To check, ask the
+  agent to run `review-check codex`.
+- Gemini reviews in Codex need `agy`, signed in. To check, ask it to run
+  `review-check gemini`.
 
-## How to use it
+## Parallel sessions
 
-| You ask for | What happens |
+For a large plan, several sessions can build at once, each on its own stream of the
+work, while a coordinator session runs them.
+
+1. **Ask for a parallel plan.** It writes a spec cut into streams, for you to approve,
+   and ends the session there.
+2. **Start a coordinator** in your main checkout, and ask it to run the approved
+   plan. It checks the setup, then sends you one message with its questions and the
+   first wave's streams.
+3. **Give it your go.** That covers every wave: merging each stream into your main
+   branch, and approving the outlines that streams write before they build. Say so
+   if you want to see a wave or a stream first.
+
+The coordinator won't start a wave once you've used 80% of your weekly limit, unless
+you tell it to.
+
+| Working in | Streams run as |
 |---|---|
-| A new feature or a big idea | The session asks questions, offers approaches and writes a spec for you to approve |
-| The same, ending "just dive in" | No questions and no approval: a short spec, then the build |
-| The same, as an autonomous run | No questions and no approval: a full spec and its reviews, then the build |
-| A small change | It makes it, runs the checks and commits |
-| Help with a bug or a failing test | It finds the cause before it fixes anything |
-| An approved spec to be built, or a build to go on | A build in its own worktree, reviewed group by group and again at the end. Then you get a report, and one question: merge, or keep the branch? A spec in waves is built straight through, each wave on its own branch, with one report and one question at the end. Say so if you want to see a wave first |
-| Tests or CI | It surveys the project and proposes what it needs |
-| A review by Gemini or Claude | The review, with each finding checked |
-| A plan for parallel sessions | It writes a spec cut into streams, for you to approve, and ends the session there |
-| An approved plan run in parallel sessions | The session coordinates others that build it at the same time. Most streams write their own outline first, then build it. In Claude Code this needs the Claude desktop app, and in Codex the Codex desktop app. In Antigravity your phone hears nothing until every stream has stopped |
-| Codex reviews, in Claude Code and Antigravity. Gemini reviews, in Codex | The third reviewer reads specs too, for the rest of the session. This needs its CLI, signed in |
+| Claude Code | Sessions in the Claude desktop app. Turn on Remote Control to get its notifications on your phone |
+| Antigravity | Subagents, so no desktop app is needed. Your phone hears nothing until every stream has stopped |
+| Codex | Chats in the Codex desktop app, and only there. At kickoff, the coordinator asks for leave to create them and message them |
 
-- The last three happen only when you ask. They are never offered.
-- It commits without asking. It asks before it merges into the main branch or
-  pushes, and opens a pull request only when you ask. In parallel sessions, your go at
-  the start covers the merges of every wave, and lets the coordinator approve the
-  outlines that streams write. Say so if you want to see a wave or a stream first.
-- Specs are in `docs/specs/`. A build keeps its progress in `.toolbox/`, which git
-  ignores, so it survives a compaction and another session can go on with it. Start
-  that session in the main checkout: from another worktree it won't find the build.
+## Where things live
 
-## What each part does
+- **Specs** are in `docs/specs/`, committed to your repository.
+- **Build progress** is in `.toolbox/`, which git ignores. To resume a build in a new
+  session, start that session in your main checkout. From another worktree, it won't
+  find the build.
 
-The paths are those in a plugin as it's installed.
+## What's inside
 
-| Part | Does |
+How the pieces fit together:
+
+- **Every session starts with a short rulebook,** of about 7,000 characters: how to
+  route requests, when to stop and ask, testing habits, and the quality standard.
+  Your own instructions win where they differ.
+- **A request starts a skill.** The skill reads each later step only when it gets
+  there, so the rest costs no context until it's needed.
+- **Contracts say what each output must be,** such as a spec or a review finding.
+  Whoever writes an output gets its contract, and a reviewer judges only against a
+  contract or the spec.
+- **Agents and reviewers start with what they need.** The builder and reviewer
+  agents get their startup text when they start, and `review-prep` fills each review
+  prompt with the contracts it's judged by.
+
+The installed plugin holds:
+
+| Part | What it's for |
 |---|---|
-| `rules.md`, `habits.md` | The rules and the testing habits. Every session starts with these, the standard, and the rules on models and shell commands |
-| `contracts/` | What each output must be: the standard for design and tests, specs, review findings and the build's ledger. `contracts/streams.md` covers parallel plans and stream outlines |
-| `harness/` | Models, plain shell commands, and the reviewers' sandbox |
-| `hooks/` | In Claude Code and Codex, gives sessions and agents the text they start with, and shows an unfinished build after a compaction. In Antigravity, it holds only `compacted` |
-| `rules/` | In Antigravity, `rules/AGENTS.md` gives sessions and agents the text they start with |
-| `skills/` | `brainstorm`, `build`, `diagnose` and `foundations`: the work a request starts |
-| `steps/` | Later stages, read when the session gets there: reviews, the full check, the closing report and landing. Also parallel sessions and the third reviewer |
-| `templates/` | The review prompts, and the documents for parallel sessions |
-| `agents/` | The builder and the reviewer. In Claude Code each has its own model, effort and tools. In Antigravity, only its tools |
-| `bin/` | `build-status` finds unfinished builds. `review-prep` writes a review's prompt, `review-check` checks the auto mode rules in Claude Code, Codex's rules in Codex, and that a reviewer can run in Antigravity, and `agy-review` or `claude-review` runs one in a read-only sandbox |
-| `lib/` | What those scripts share |
+| `rules.md`, `habits.md` | The rulebook and the testing habits that every session starts with |
+| `contracts/` | What each output must be: the quality standard for code and tests, specs, review findings, the build's ledger, and parallel plans |
+| `harness/` | What each harness needs: the models agents use, plain shell commands, and the reviewers' sandbox. In Antigravity and Codex, also how to work in a worktree |
+| `skills/` | The five procedures a request starts: `brainstorm`, `build`, `diagnose`, `foundations` and `machine-cleanup` |
+| `steps/` | Later stages, read when a task gets there: reviews, handling findings, the full check, the closing report and merging. Also parallel sessions and the third reviewer |
+| `templates/` | The review prompts, and the documents that parallel sessions share |
+| `agents/` | The builder and the reviewer. In Claude Code, each sets its own model, effort and tools. In Antigravity, its tools |
+| `hooks/` | In Claude Code and Codex, gives each session and agent its startup text, runs `disk-check` at the start of a new session, and after a compaction tells the agent what to read again, such as an unfinished build's skill and spec. In Antigravity, runs `disk-check` at the start of a new session and handles recovery after a compaction |
+| `rules/` | In Antigravity only: `rules/AGENTS.md` gives each session and agent its startup text |
+| `bin/` | The scripts. `build-status` finds unfinished builds, `disk-check` checks free disk space at session start, and `review-prep` writes a review's prompt. `review-check` checks what a reviewer needs: the auto mode rules in Claude Code, Codex's rules and the reviewer in Codex, and the reviewer in Antigravity. `agy-review` and `claude-review` run the outside reviewers in their sandbox. In Codex, `codex-rules` prints the rules its install step asks for |
+| `lib/` | Code that the scripts and hooks share |
 
-## Changing it
+## Contributing
 
-The plugins are built from the source at https://github.com/mchambliss/emce-toolbox.
-Change it there, since an update replaces what is installed.
+The plugins are built from this repository, all from one source. Change them here,
+not in an installed copy, which the next update replaces.
 
-| Folder of the source | Holds |
-|---|---|
-| `shared/` | What every harness's plugin holds |
-| `common/` | What two harnesses need and the third doesn't |
-| `claude-code/` | What only Claude Code's plugin holds |
-| `antigravity/` | What only Antigravity's plugin holds |
-| `codex/` | What only Codex's plugin holds |
-| `gaps.toml` | Each harness's words for each gap, `{{<name>}}`, in the shared text |
-| `tools/` | `build` makes a plugin in `.build/`, and `release` commits one to the branch it's installed from |
-| `tests/` | The tests |
+Run the offline tests, with Python 3.14 or later:
 
 ```sh
 bash tests/emce-toolbox.test.sh
 ```
 
-runs the offline tests, with Python 3.14 or later. Two more scripts use your
-accounts, so run them by hand:
+To try your changes in Claude Code, for one session:
 
-- `tests/live-smoke.sh` checks that the sandboxes of both outside reviewers hold:
-  Gemini's on your Antigravity account, and Claude's on your Claude account.
-- `tests/scenarios.sh` checks in real Claude Code sessions that requests start the right
-  skill, that the agents get their settings, and that a build survives a compaction.
-  With `--harness antigravity` or `--harness codex`, it checks requests and agents there.
+```sh
+/path/to/emce-toolbox/tools/build claude-code
+claude --plugin-dir /path/to/emce-toolbox/.build/claude-code
+```
 
-`AGENTS.md` says where each file goes and how to release. It has every test command,
-and the rules for changing the plugin's text.
-The plugin is under the MIT license, in `LICENSE`.
+To try them in Antigravity, which replaces the installed plugin:
+
+```sh
+/path/to/emce-toolbox/tools/build antigravity
+agy plugin install /path/to/emce-toolbox/.build/antigravity
+```
+
+[AGENTS.md](AGENTS.md) has the rest: where each file goes, every test command, how to
+release, and the rules for writing the plugin's text.
+
+## License
+
+MIT, in [LICENSE](LICENSE).
