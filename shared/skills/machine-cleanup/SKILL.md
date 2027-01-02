@@ -40,6 +40,9 @@ and clean up in six steps:
   `tools/release` builds onto the `branch` in `build.toml`, or `<harness>` when
   unset. They never merge into main; check every `<harness>/build.toml` and
   never propose removing them.
+- **Unfinished builds.** Run `build-status` in each repository's main checkout.
+  Each build it lists keeps its worktree, branch and `.toolbox/` folder, and the
+  review conversations its ledger names.
 - **Local decisions file:**
   `${XDG_CONFIG_HOME:-$HOME/.config}/emce-toolbox/machine-cleanup.md`. Read it
   when it exists; every item in that Markdown list stays on the don't-touch
