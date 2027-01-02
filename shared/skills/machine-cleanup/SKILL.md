@@ -1,6 +1,6 @@
 ---
 name: machine-cleanup
-description: Use only when the owner asks to clean up the machine, never unprompted. Surveys leftover processes, containers, VMs, simulators, worktrees, branches, build output, caches and transcripts, proposes what to remove, and removes only what the owner approves.
+description: Use only when the owner asks to clean up the machine, never unprompted.
 ---
 
 # Machine cleanup
