@@ -141,7 +141,9 @@ Check every repository in development folders (`~/Development`, `~/code`,
 - **Worktrees:** linked worktrees, stale records
   (`git worktree prune --dry-run`), and in-repo folders such as `.worktrees`
   and hidden harness worktree folders. Check uncommitted changes, unpushed
-  commits and merge status.
+  commits, merge status, and ignored files (`git status --short --ignored`),
+  since `git worktree remove` deletes ignored files silently (flag
+  irreplaceable ones such as `.env` or local databases as Probable).
 - **Merged branches:** `git merge-base --is-ancestor BRANCH main` for normal
   merges, and `git cherry main BRANCH` for squash merges (commits already in
   main are marked `-`). Also look for branches whose upstream is `[gone]`, and
@@ -233,7 +235,8 @@ Each of these has led to a wrong proposal before:
 ## Step 5: Clean up
 
 - **Check again first.** Just before each removal, confirm nothing has started
-  using the item since the survey (a paused session may have resumed).
+  using the item since the survey (a paused session may have resumed), and for
+  worktrees re-check ignored files before running `git worktree remove`.
 - **Go in order:** processes, containers, VMs, files.
 - **Remove only approved items.** Use targeted delete commands such as
   `docker volume rm NAME`, and read `--help` when a flag changes what a command
