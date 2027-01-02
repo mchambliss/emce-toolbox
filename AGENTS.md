@@ -141,7 +141,7 @@ reads in procedures are the same in each. The rest belongs to the harness:
 | Text | Reaches |
 |---|---|
 | `rules.md`, `harness/rules.md`, `harness/shell.md`, `habits.md`, `contracts/standard.md` | Every session |
-| `bin/disk-check`'s note | Every new session (`startup` and `clear` in Claude Code and Codex; `SessionStart` in Antigravity), only when free disk space is below 15% |
+| `bin/disk-check`'s note | Every new session (`startup` and `clear` in Claude Code and Codex; `SessionStart` in Antigravity), only when disk space is low |
 | `habits.md`, `contracts/standard.md`, `harness/shell.md` | The builder |
 | `harness/shell.md` | The reviewer agent |
 | `harness/worktree.md` | In Antigravity and Codex: every session, the builder and the reviewer agent |
@@ -176,8 +176,8 @@ Every build turns up something. Change the plugin only when all three hold:
 - A procedure that is an algorithm goes in a script with tests, not in prose.
 - An optional feature loads only when the owner asks for it. It is never
   offered, and `rules.md` holds no more than its trigger. On the owner's word,
-  `bin/disk-check`'s note when free disk space is below 15% is the one
-  exception, and the only place `machine-cleanup` is offered.
+  `bin/disk-check`'s note when disk space is low is the one exception, and the
+  only place `machine-cleanup` is offered.
 - Write no text for upgrades or other passing states.
 - Dry-run every command before it goes into the text.
 - The files that `hooks/session-start` prints share a size budget, which
