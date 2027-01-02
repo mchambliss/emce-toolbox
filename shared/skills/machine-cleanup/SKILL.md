@@ -140,8 +140,10 @@ Check every repository in development folders (`~/Development`, `~/code`,
   and hidden harness worktree folders. Check uncommitted changes, unpushed
   commits and merge status.
 - **Merged branches:** `git merge-base --is-ancestor BRANCH main` for normal
-  merges, `git cherry main BRANCH` for squash merges (commits already in main
-  are marked `-`), and branches with `[gone]` upstream.
+  merges, and `git cherry main BRANCH` for squash merges (commits already in
+  main are marked `-`). Also look for branches whose upstream is `[gone]`, and
+  check whether each is merged, since the remote branch may have been deleted
+  without a merge.
 - **Unmerged branches:** count commits not in main, last commit date, and
   whether pushed.
 - Stashes, and untracked agent output at the repo root (reviews, plans,
