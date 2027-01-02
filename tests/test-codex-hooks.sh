@@ -119,13 +119,24 @@ test_codex_disk_check_runs_on_startup_and_clear_only() {
 }
 
 test_codex_disk_note_stays_out_of_scripted_sessions() {
-  local root
+  local root file
   root=$(hook_plugin "$CODEX") || return 1
   fake_df 90000000 10000000
   ch_run SessionStart startup "$root" "$(ch_disk_event exec)"
   assert_eq "" "${CH_OUT[1]}" "codex exec"
   ch_run SessionStart startup "$root" '{"transcript_path":null}'
   assert_eq "" "${CH_OUT[1]}" "ephemeral exec"
+  file="$TEST_TMP/subagent log.jsonl"
+  jq -nc '{type:"session_meta", payload:{source:{subagent:{thread_spawn:{depth:1}}}}}' > "$file"
+  ch_run SessionStart startup "$root" "$(jq -nc --arg transcript_path "$file" '{$transcript_path}')"
+  assert_eq "" "${CH_OUT[1]}" "subagent"
+  : > "$TEST_TMP/empty log.jsonl"
+  ch_run SessionStart startup "$root" "$(jq -nc --arg transcript_path "$TEST_TMP/empty log.jsonl" '{$transcript_path}')"
+  assert_eq "" "${CH_OUT[1]}" "empty transcript"
+  ch_run SessionStart startup "$root" "$(jq -nc --arg transcript_path "$TEST_TMP/no such log.jsonl" '{$transcript_path}')"
+  assert_eq "" "${CH_OUT[1]}" "missing transcript"
+  CH_PATH=$(path_without jq) ch_run SessionStart startup "$root" "$(ch_disk_event cli)"
+  assert_eq "" "${CH_OUT[1]}" "without jq"
   ch_run SessionStart startup "$root" "$(ch_disk_event vscode)"
   assert_contains "${CH_OUT[1]}" '10% (9.5 GB free)' "Desktop"
 }
