@@ -90,7 +90,7 @@ what follows, committed:
 
 2. Record the owner's own `emce-toolbox@...` entries in `config.toml` that are
    enabled, and ask the owner to turn each off in the app's Settings for the run.
-3. Ask the owner to trust the plugin's three hooks in Settings, under Hooks, and
+3. Ask the owner to trust the plugin's four hooks in Settings, under Hooks, and
    to say when they have. Then record in `<added>` each file in
    `~/.codex/.hook-trust/` that the saved listing lacks: the baselines Codex keeps
    of the trusted hooks' files.
