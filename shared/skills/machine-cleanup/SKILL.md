@@ -141,10 +141,11 @@ Check every repository in development folders (`~/Development`, `~/code`,
 
 - **Worktrees:** linked worktrees, stale records
   (`git worktree prune --dry-run`), and in-repo folders such as `.worktrees`
-  and hidden harness worktree folders. Check uncommitted changes, unpushed
-  commits, merge status, and ignored files (`git status --short --ignored`),
-  since removing a worktree deletes ignored files silently (flag irreplaceable
-  ones such as `.env` or local databases as Probable).
+  and hidden harness worktree folders. Check unpushed commits and merge status.
+  Run `git status --short --ignored --untracked-files=normal` in each worktree.
+  Check changes and look inside untracked and ignored folders. Removing a
+  worktree silently deletes ignored files. Flag irreplaceable ones such as
+  `.env` or local databases as Probable.
 - **Merged branches:** `git merge-base --is-ancestor BRANCH main` proves a
   normal merge. For possible squash merges, treat `git cherry main BRANCH` as a
   clue only (it compares individual commit patches, ignoring whitespace changes
@@ -239,8 +240,8 @@ Each of these has led to a wrong proposal before:
 ## Step 5: Clean up
 
 - **Check again first.** Just before each removal, confirm nothing has started
-  using the item since the survey (a paused session may have resumed), and for
-  worktrees re-check ignored files before removing one.
+  using the item since the survey (a paused session may have resumed). Repeat
+  the worktree status check before removal. Stop if it reveals new data.
 - **Go in order:** processes, containers, VMs, files.
 - **Remove only approved items.** Use each tool's own targeted delete command
   (such as `git branch -d`, `git -c status.showUntrackedFiles=normal worktree remove`,
