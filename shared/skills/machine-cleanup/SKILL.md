@@ -227,8 +227,8 @@ Each of these has led to a wrong proposal before:
 
 ## Step 5: Clean up
 
-- **Check again first.** Confirm nothing started using each item since the
-  survey (a paused session may have resumed).
+- **Check again first.** Just before each removal, confirm nothing has started
+  using the item since the survey (a paused session may have resumed).
 - **Go in order:** processes, containers, VMs, files.
 - **Remove only approved items.** Use targeted delete commands such as
   `docker volume rm NAME`, and read `--help` when a flag changes what a command
