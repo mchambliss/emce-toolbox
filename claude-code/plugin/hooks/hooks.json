@@ -19,6 +19,17 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/compacted"]
           }
         ]
+      },
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/bash",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/disk-check"],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStart": [

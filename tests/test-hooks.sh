@@ -58,14 +58,51 @@ test_session_start_with_a_file_missing() {
 }
 
 test_recovery_text_only_after_compaction() {
+  local root source out
+  root=$(hook_plugin) || return 1
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 1000 500 500 50%% /\n'"
+  for source in startup resume clear fork; do
+    run_hooks SessionStart "$source" "$root"
+    for out in "${HOOK_OUT[@]}"; do
+      assert_not_contains "$out" "compacted" "recovery text on $source"
+    done
+  done
+  run_hooks SessionStart compact "$root"
+  assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on compact"
+  assert_contains "${HOOK_OUT[1]}" "compacted" "recovery text on compact"
+}
+
+test_disk_check_runs_on_startup_and_clear_only() {
   local root source
   root=$(hook_plugin) || return 1
-  for source in startup resume clear; do
+  assert_eq "10" "$(jq -r '[.hooks.SessionStart[] | select(.matcher == "startup|clear") | .hooks[].timeout] | join(",")' "$PLUGIN/hooks/hooks.json")" \
+    "disk-check timeout"
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 90000000 10000000 90%% /\n'"
+  for source in startup clear; do
+    run_hooks SessionStart "$source" "$root"
+    assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on $source"
+    assert_contains "${HOOK_OUT[1]}" "Disk space is low on this machine: free disk space is down to 10% (9.5 GB free)." "disk note on $source"
+    assert_contains "${HOOK_OUT[1]}" 'Run machine-cleanup.' "disk note prompt on $source"
+  done
+  for source in resume fork; do
     run_hooks SessionStart "$source" "$root"
     assert_eq 1 "${#HOOK_OUT[@]}" "hooks run on $source"
   done
   run_hooks SessionStart compact "$root"
   assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on compact"
+  assert_not_contains "${HOOK_OUT[1]}" "Disk space is low" "no disk note on compact"
+
+  fake_command df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 100000000 85000000 15000000 85%% /\n'"
+  for source in startup clear; do
+    run_hooks SessionStart "$source" "$root"
+    assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on $source"
+    assert_eq "" "${HOOK_OUT[1]}" "no disk note on $source with enough space"
+  done
+
+  HOOK_PATH="$TEST_TMP/no-such-dir" run_hooks SessionStart startup "$root"
+  assert_eq 2 "${#HOOK_OUT[@]}" "hooks run on startup without tools"
+  assert_eq "" "${HOOK_OUT[1]}" "no disk note without df"
 }
 
 test_recovery_text_with_a_build() {
